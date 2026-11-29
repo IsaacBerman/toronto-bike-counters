@@ -1,0 +1,613 @@
+"""Build public/building-age/toronto.pmtiles: every building footprint in
+Toronto tagged with roughly when it was built.
+
+Sources, in order of precedence (later ones override earlier):
+  1. Parcel era from the City's 2003 construction date map, as digitized by
+     Marcel Fortin (U of T Map & Data Library, CC BY-NC 4.0):
+     https://doi.org/10.5683/SP3/UCAWTY
+  2. Footprints in the 2025 3D Massing that don't overlap anything in the
+     2016 3D Massing: built 2016 or later.
+  3. Heritage Register construction year, by its address point: exact year.
+  4. City-owned buildings (SAPRE inventory, City GIS server): exact year.
+  5. Apartment Building Registration YEAR_BUILT, matched by address: exact year.
+  5b. Registered condominiums 2002-2018: registration year, by address.
+  6. Closed "New Building" permits (2000 on), placed by their address point:
+     exact completion year. Last, so a rebuild beats the older record.
+
+Inputs (download into one folder, pass it as the first argument):
+  3dmassing2025/  3DMassingShapefile_2025_WGS84.shp   (Open Data: 3d-massing)
+  3dmassing2016/  3DMassing_2016_WGS84.shp
+  parcels/        Property_Boundaries_Construction_Date.shp  (Borealis, above)
+  permits0016.csv, permits17.csv   (Open Data: building-permits-cleared-permits)
+  addr.csv        (Open Data: address points, 4326 CSV)
+  apt.csv         (Open Data: apartment-building-registration)
+  heritage/       heritage register shapefile (Open Data: heritage-register)
+  sapre.json      ArcGIS JSON from gis.toronto.ca cot_geospatial29/FeatureServer/2,
+                  where=YR_BUILT>0, outSR=4326
+  condos.xlsx     App. 2 by municipal address (Open Data:
+                  registered-residential-non-residential-condominiums)
+
+Needs: pip install pyshp shapely pyproj openpyxl ; brew install tippecanoe
+Run:   python3 scripts/build-building-age.py <input dir>
+"""
+
+import csv
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+
+import numpy as np
+import shapefile
+import shapely
+from pyproj import Transformer
+
+SRC = sys.argv[1]
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'public', 'building-age', 'toronto.pmtiles')
+csv.field_size_limit(10**9)
+
+# Era index → start year. Must match ERAS in app/components/building-age.
+ERA_STARTS = [0, 1901, 1916, 1931, 1946, 1961, 1976, 2004, 2015]
+PARCEL_CLASS = {
+    'Pre-1901': 0, '1901-1915': 1, '1916-1930': 2, '1931-1945': 3,
+    '1946-1960': 4, '1961-1975': 5, '1976-2003': 6,
+}
+
+
+def era_of_year(y):
+    e = 0
+    for i, s in enumerate(ERA_STARTS):
+        if y >= s:
+            e = i
+    return e
+
+
+to_utm = Transformer.from_crs(4326, 26917, always_xy=True)
+
+
+def reproject(geoms, src, dst):
+    t = Transformer.from_crs(src, dst, always_xy=True)
+    return shapely.transform(geoms, lambda xy: np.column_stack(t.transform(xy[:, 0], xy[:, 1])))
+
+
+def read_polys(path):
+    """Polygons from a shapefile, returned in both WGS84 and UTM 17N. The
+    City's files named _WGS84 aren't all WGS84 (2025 is Web Mercator), so
+    go by the .prj."""
+    r = shapefile.Reader(path)
+    geoms = []
+    for s in r.iterShapes():
+        try:
+            g = shapely.geometry.shape(s.__geo_interface__)
+        except Exception:
+            g = shapely.Polygon()
+        geoms.append(g)
+    geoms = shapely.make_valid(np.array(geoms, dtype=object))
+    prj = open(path[:-4] + '.prj').read()
+    src = 3857 if 'Mercator' in prj else 4326
+    wgs = reproject(geoms, src, 4326) if src != 4326 else geoms
+    return wgs, reproject(geoms, src, 26917)
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def polygonal(g):
+    """Drop the lines and points an intersection can leave behind."""
+    if g.geom_type in ('Polygon', 'MultiPolygon'):
+        return g
+    polys = [p for p in shapely.get_parts(g) if p.geom_type in ('Polygon', 'MultiPolygon')]
+    return shapely.union_all(polys) if polys else shapely.Polygon()
+
+
+# --- footprints, cut along lot lines -----------------------------------------------
+# The 3D Massing draws an attached terrace as one polygon, so a row of houses
+# would share one date. Cutting footprints along parcel boundaries gives each
+# lot its own building, which then takes that lot's era.
+log('footprints 2025')
+MASSING = os.path.join(SRC, '3dmassing2025', '3DMassingShapefile_2025_WGS84.shp')
+_, whole = read_polys(MASSING)
+_mr = shapefile.Reader(MASSING)
+_mf = [f[0] for f in _mr.fields[1:]]
+whole_h = np.array([max(r[_mf.index('AVG_HEIGHT')] or 0, r[_mf.index('MAX_HEIGHT')] or 0)
+                    for r in _mr.iterRecords()])
+
+# The massing draws one building as many parts: stacked (podium, tower,
+# penthouse) and side by side (one per roof height). Merge parts that overlap
+# or share an edge, so a building is dated as a whole; cutting along lot lines
+# below splits attached buildings on different lots apart again.
+log('merging building parts')
+solid = ~shapely.is_empty(whole)
+whole, whole_h = whole[solid], whole_h[solid]
+a, b = shapely.STRtree(whole).query(whole, predicate='intersects')
+keep = a < b
+a, b = a[keep], b[keep]
+shared = shapely.intersection(whole[a], whole[b], grid_size=0.01)
+inter = shapely.area(shared)
+small = np.minimum(shapely.area(whole[a]), shapely.area(whole[b]))
+edge = shapely.length(shared)
+link = ((inter > 1) & (inter > 0.05 * small)) | (edge > 2)
+parent = np.arange(len(whole))
+
+
+def root(i):
+    while parent[i] != i:
+        parent[i] = parent[parent[i]]
+        i = parent[i]
+    return i
+
+
+for i, j in zip(a[link], b[link]):
+    ri, rj = root(i), root(j)
+    if ri != rj:
+        parent[max(ri, rj)] = min(ri, rj)
+roots = np.array([root(i) for i in range(len(whole))])
+groups = {}
+for i, r in enumerate(roots):
+    groups.setdefault(r, []).append(i)
+whole = np.array([
+    whole[ix[0]] if len(ix) == 1 else polygonal(shapely.union_all(whole[ix], grid_size=0.01))
+    for ix in groups.values()
+], dtype=object)
+whole_h = np.array([whole_h[ix].max() for ix in groups.values()])
+whole_area = shapely.area(whole)
+log(len(whole), 'buildings after merging parts')
+log(len(whole), 'footprints')
+
+log('parcels')
+pr = shapefile.Reader(os.path.join(SRC, 'parcels', 'Property_Boundaries_Construction_Date.shp'))
+pfields = [f[0] for f in pr.fields[1:]]
+cls_i, type_i = pfields.index('Class_name'), pfields.index('F_TYPE')
+p_geoms, p_era = [], []
+for sr in pr.iterShapeRecords():
+    if sr.record[type_i] == 'CORRIDOR':  # road allowances
+        continue
+    try:
+        p_geoms.append(shapely.geometry.shape(sr.shape.__geo_interface__))  # already UTM 17N
+    except Exception:
+        continue
+    p_era.append(PARCEL_CLASS.get(sr.record[cls_i], -1))
+p_geoms = shapely.make_valid(np.array(p_geoms, dtype=object))
+p_era = np.array(p_era, dtype=np.int16)
+p_tree = shapely.STRtree(p_geoms)
+
+
+log('cutting')
+wi, pi = p_tree.query(whole, predicate='intersects')
+parts = shapely.intersection(whole[wi], p_geoms[pi], grid_size=0.01)
+odd = ~np.isin(shapely.get_type_id(parts), [3, 6])
+parts[odd] = [polygonal(g) for g in parts[odd]]
+part_area = shapely.area(parts)
+keep = part_area > 0.5
+wi, pi, parts, part_area = wi[keep], pi[keep], parts[keep], part_area[keep]
+
+# Footprints and lot lines don't line up exactly, so a building spills a
+# sliver onto its neighbour's lot. Slivers take the lot of the footprint's
+# biggest piece instead of their own.
+order = np.lexsort((-part_area, wi))
+first = np.ones(len(order), bool)
+first[1:] = wi[order][1:] != wi[order][:-1]
+main_parcel = np.full(len(whole), -1)
+main_parcel[wi[order][first]] = pi[order][first]
+sliver = (part_area < 15) & (part_area < 0.25 * whole_area[wi])
+pi = np.where(sliver, main_parcel[wi], pi)
+
+# Footprints mostly off any lot (on road allowances, in parks) stay whole.
+covered = np.zeros(len(whole))
+np.add.at(covered, wi, part_area)
+off = np.where(covered < 0.5 * whole_area)[0]
+
+fp = np.concatenate([parts, whole[off]])
+fp_h = np.concatenate([whole_h[wi], whole_h[off]])  # tallest part, metres
+fp_parcel = np.concatenate([pi, np.full(len(off), -1)])
+fp_area = shapely.area(fp)
+fp_pt = shapely.point_on_surface(fp)
+fp_tree = shapely.STRtree(fp)
+n = len(fp)
+era = np.where(fp_parcel >= 0, p_era[np.maximum(fp_parcel, 0)], -1).astype(np.int16)
+year = np.zeros(n, dtype=np.int16)
+# Heritage register year of the original building at the address. Kept
+# apart from `year` so a facade kept under a newer building can show both.
+old_year = np.zeros(n, dtype=np.int16)
+log(n, 'buildings after cutting; parcel era', sorted(Counter(era.tolist()).items()))
+
+# --- 2. new since 2016 -------------------------------------------------------
+log('footprints 2016')
+_, old = read_polys(os.path.join(SRC, '3dmassing2016', '3DMassing_2016_WGS84.shp'))
+old_tree = shapely.STRtree(old)
+fi, oi = old_tree.query(fp, predicate='intersects')
+overlap = np.zeros(n)
+inter = shapely.area(shapely.intersection(fp[fi], old[oi]))
+np.add.at(overlap, fi, inter)
+# Under a fifth covered by any 2016 footprint, and big enough to be a real
+# building rather than a sliver the two surveys traced differently.
+in2016 = overlap / np.maximum(fp_area, 1)  # share of each building covered in 2016
+new16 = (in2016 < 0.2) & (fp_area > 25)
+era[new16] = 8
+
+# The 2003 map shows what stood on each lot in 2003. A lot it dates before
+# 1946 that now holds a tower over 30 m was almost certainly rebuilt after
+# 2003: buildings that tall from before the war are rare. Mark these as built
+# after 2003 (an estimate); exact sources below override it.
+guess = np.zeros(n, bool)
+parcel_era = np.where(fp_parcel >= 0, p_era[np.maximum(fp_parcel, 0)], -1)
+rebuilt = (parcel_era >= 0) & (parcel_era <= 3) & (fp_h > 30) & (fp_area > 300) & ~new16
+era[rebuilt] = 7
+guess[rebuilt] = True
+log('tall on pre-1946 lot, so after 2003', int(rebuilt.sum()))
+log('new since 2016', int(new16.sum()))
+
+# --- address points ------------------------------------------------------------
+log('address points')
+addr_pt = {}  # ADDRESS_POINT_ID -> (x, y) UTM
+addr_by_text = {}
+addr_no_ward = {}  # for sources without a ward; only unambiguous keys are used
+for r in csv.DictReader(open(os.path.join(SRC, 'addr.csv'), encoding='utf-8')):
+    try:
+        lon, lat = json.loads(r['geometry'])['coordinates'][0]
+    except Exception:
+        continue
+    x, y = to_utm.transform(lon, lat)
+    addr_pt[r['ADDRESS_POINT_ID']] = (x, y)
+    num = r['LO_NUM']
+    street = ' '.join(r['LINEAR_NAME_FULL'].upper().split())
+    ward = r['WARD'].lstrip('0')
+    addr_by_text.setdefault(f'{num} {street} {ward}', (x, y))
+    addr_no_ward.setdefault(f'{num} {street}', set()).add((round(x), round(y)))
+
+
+def match_points(points, years, accept=None, original=False, kinds=None, max_dist=15, earliest=False, name=''):
+    """Give each point's year to the nearest building within 15 m on the same
+    lot (address points often sit on the lot's frontage rather than on the
+    roof). A point on no lot takes the nearest building. Later years win,
+    or earlier ones with `earliest`.
+    `accept(building, year)` can veto a match; the point is then dropped
+    rather than moved to another building, or return 'original' to keep the
+    year only as the building's original date (with `original` set)."""
+    pts = shapely.points(np.array(points))
+    years = np.array(years)
+    order = np.argsort(-years if earliest else years, kind='stable')
+    pts, years = pts[order], years[order]
+    kinds = np.array(kinds)[order] if kinds is not None else [None] * len(pts)
+    pt_parcel = np.full(len(pts), -1)
+    a, b = p_tree.query(pts, predicate='intersects')
+    pt_parcel[a] = b
+    a, b = fp_tree.query(pts, predicate='dwithin', distance=max_dist)
+    ok = (pt_parcel[a] == -1) | (fp_parcel[b] == pt_parcel[a])
+    a, b = a[ok], b[ok]
+    d = shapely.distance(pts[a], fp[b])
+    best = {}
+    for p_i, b_i, dist in zip(a, b, d):
+        if p_i not in best or dist < best[p_i][1]:
+            best[p_i] = (b_i, dist)
+    # Sorted so the winning record on a building is applied last.
+    hits = 0
+    # Holdout test: how often did the map already agree with this source
+    # before it overrode anything?
+    test = Counter()
+    for p_i in sorted(best):
+        b_i = best[p_i][0]
+        truth, had = era_of_year(years[p_i]), era[b_i]
+        test['unknown' if had < 0 else 'same era' if had == truth else
+             'one era off' if abs(had - truth) == 1 else 'further off'] += 1
+        verdict = accept(b_i, years[p_i], kinds[p_i]) if accept else True
+        if verdict and original:
+            old_year[b_i] = years[p_i]
+        if verdict != True:
+            continue
+        hits += 1
+        year[b_i] = years[p_i]
+        era[b_i] = era_of_year(years[p_i])
+        if guess[b_i]:
+            guess_test[b_i] = years[p_i]
+        guess[b_i] = False
+    if name:
+        total = sum(test.values()) or 1
+        log(f'  test vs {name}:', ', '.join(f'{k} {v / total:.0%}' for k, v in test.most_common()))
+    return hits
+
+
+lot_era = era.copy()  # the 2003 map's era, before anything overrides it
+guess_test = {}  # building -> exact year found for a 'rebuilt after 2003' estimate
+
+
+def plausible_old(b_i, y, kind=None):
+    """A heritage register year names the original building at an address,
+    which may now be a fragment kept inside something newer (a chapel inside a
+    hospital, a facade under a tower). It isn't the main date when the
+    footprint is new since 2016, or when the 2003 map dates the lot two or more
+    eras later; it then shows only as the original date."""
+    # A listed house can't be a footprint the size of a hospital wing.
+    if kind[0] == 'Residential' and fp_area[b_i] > 600:
+        return False
+    if new16[b_i]:
+        return 'original'
+    # A listing that names itself as part of a bigger site ("this address
+    # includes the heritage buildings known as...", a retained facade) dates
+    # only that part. Keep it as the original date on anything big.
+    if kind[1] and fp_area[b_i] > 600:
+        return 'original'
+    # Past 3,000 m2 a footprint is usually a complex that took in an older
+    # building (Brookfield Place and its reassembled bank facade). Only public,
+    # religious and school buildings are that big by themselves.
+    if fp_area[b_i] > 3000 and kind[0] not in ('Public', 'Religious', 'Educational'):
+        return 'original'
+    if lot_era[b_i] < 0 or lot_era[b_i] - era_of_year(y) < 2:
+        return True
+    return 'original'
+
+
+def plausible_new(b_i, y, cost=0):
+    """Checks on a non-residential permit before it re-dates a building. One
+    finished in 2019 or later can't already be in the 2016 outlines. And the
+    permit's cost has to be enough to put up the whole building (at least
+    $300 per m2 of footprint); otherwise it was for something smaller on the
+    lot, like a pavilion beside Union Station."""
+    if y >= 2019 and in2016[b_i] >= 0.5:
+        return False
+    return cost >= 300 * fp_area[b_i]
+
+
+# --- 3. heritage register --------------------------------------------------------
+log('heritage register')
+import glob
+hr = shapefile.Reader(glob.glob(os.path.join(SRC, 'heritage', '*.shp'))[0])
+hf = [f[0] for f in hr.fields[1:]]
+PART_OF = re.compile(r'includes|fa[cç]ade|portion|retain|incorporat|remnant', re.I)
+pts, yrs, kinds = [], [], []
+listed_pts = []  # every listing, dated or not
+# Use the point geometry (WGS84). The X_COORDINA/Y_COORDINA columns are in an
+# older datum and land about 220 m south of the building.
+for shp, rec in zip(hr.iterShapes(), hr.iterRecords()):
+    r = dict(zip(hf, rec))
+    if r['BUILDING_T'] == 'Demolished' or str(r['YEAR_DEMOL']).strip():
+        continue
+    if shp.points:
+        listed_pts.append(to_utm.transform(*shp.points[0]))
+    # Ranges ("1913-1927") give the build period; the last year is when the
+    # building was finished.
+    found = re.findall(r'1[6-9]\d\d|20[0-2]\d', str(r['CONSTRUCTI']))
+    if not found or not shp.points:
+        continue
+    pts.append(to_utm.transform(*shp.points[0]))
+    yrs.append(int(found[-1]))
+    kinds.append((r['BUILDING_T'], bool(PART_OF.search(r['DESCRIPTIO'] or ''))))
+# Houses match within 10 m. Larger listed buildings can have their address
+# point on the street edge, so they get 25 m (still on the same lot only).
+kinds = np.array(kinds, dtype=object)
+house = np.array([k[0] == 'Residential' for k in kinds])
+for sel, dist in ((house, 10), (~house, 25)):
+    log('heritage', 'houses' if dist == 10 else 'other', int(sel.sum()), 'matched', match_points(
+        [p for p, k in zip(pts, sel) if k], [y for y, k in zip(yrs, sel) if k],
+        plausible_old, original=True, kinds=kinds[sel], max_dist=dist,
+        earliest=True, name='heritage register'))
+
+# A heritage listing on the lot means the old building is still there, so
+# undo the "tall, so rebuilt after 2003" estimate for it (Casa Loma's towers).
+lp = shapely.points(np.array(listed_pts))
+lp_parcel = np.full(len(lp), -1)
+a, b = p_tree.query(lp, predicate='intersects')
+lp_parcel[a] = b
+a, b = fp_tree.query(lp, predicate='dwithin', distance=25)
+same = (fp_parcel[b] == lp_parcel[a]) | (lp_parcel[a] == -1)
+undo = np.unique(b[same])
+undo = undo[guess[undo]]
+era[undo] = parcel_era[undo]
+guess[undo] = False
+log('estimate undone on heritage-listed buildings', len(undo))
+
+# --- 4. City-owned buildings ------------------------------------------------------
+# SAPRE building inventory (City GIS server, cot_geospatial29 layer 2): City
+# facilities with the year built. A footprint far bigger than the facility's
+# floor area means the point landed on the wrong building.
+log('city buildings')
+pts, yrs, gfa = [], [], []
+for ft in json.load(open(os.path.join(SRC, 'sapre.json'))):
+    a, g = ft['attributes'], ft.get('geometry')
+    if not g or not a['YR_BUILT'] or not 1750 <= a['YR_BUILT'] <= 2026:
+        continue
+    pts.append(to_utm.transform(g['x'], g['y']))
+    yrs.append(a['YR_BUILT'])
+    gfa.append(a['GFA_M2'] or 0)
+
+
+def fits_floor_area(b_i, y, floor_area):
+    return not floor_area or fp_area[b_i] <= 2 * floor_area
+
+
+log('city buildings', len(pts), 'matched', match_points(
+    pts, yrs, fits_floor_area, kinds=gfa, max_dist=25, name='City building inventory'))
+
+# --- 5. apartment registration -------------------------------------------------------
+log('apartments')
+pts, yrs = [], []
+for r in csv.DictReader(open(os.path.join(SRC, 'apt.csv'), encoding='utf-8', errors='replace')):
+    y = r['YEAR_BUILT'].strip()
+    if not y.isdigit() or not 1800 <= int(y) <= 2026:
+        continue
+    m = re.match(r'\s*(\d+)\S*\s+(.*)', r['SITE_ADDRESS'])
+    if not m:
+        continue
+    key = f"{m.group(1)} {' '.join(m.group(2).upper().split())} {r['WARD'].strip().lstrip('0')}"
+    if key in addr_by_text:
+        pts.append(addr_by_text[key])
+        yrs.append(int(y))
+log('apartments', len(pts), 'matched', match_points(pts, yrs, name='apartment registry'))
+
+# --- 5b. registered condominiums ---------------------------------------------------
+# A condo registers once it's built, so registration year stands in for the
+# year it was finished. Fills rebuilds of 2002-2018 the permit files miss.
+log('condos')
+import openpyxl
+pts, yrs = [], []
+ws = openpyxl.load_workbook(os.path.join(SRC, 'condos.xlsx'), read_only=True).worksheets[0]
+for row in ws.iter_rows(values_only=True):
+    if not row or not isinstance(row[0], (int, float)) or not hasattr(row[3], 'year'):
+        continue
+    key = f"{int(row[0])} {' '.join(str(row[1]).upper().split())}"
+    spots = addr_no_ward.get(key, ())
+    if len(spots) == 1:
+        pts.append(next(iter(spots)))
+        yrs.append(row[3].year)
+log('condos', len(pts), 'matched', match_points(pts, yrs, name='condo registrations'))
+
+# --- 6. new building permits -------------------------------------------------------
+log('permits')
+TEMPORARY = re.compile(r'temporary|site office|sales (office|centre|center|pavilion)|trailer|modules?\b|portable|shoring|hoarding|tent\b', re.I)
+SKIP_STRUCT = re.compile(r'garage|access|porch|pavilion|pool|shed|deck|tent|sign|other', re.I)
+HOUSE = re.compile(r'SFD|Semi|Townhouse|Duplex|Unit - |Triplex|New Housing', re.I)
+latest = {}  # address point -> (year, is a house)
+for f in ('permits0016.csv', 'permits17.csv'):
+    for r in csv.DictReader(open(os.path.join(SRC, f), encoding='utf-8', errors='replace')):
+        work = r['WORK']
+        if not (work.startswith('New Building') or work in ('New R Building', 'New NR Building')):
+            continue
+        if r['STATUS'] != 'Closed' or not r['COMPLETED_DATE'][:4].isdigit():
+            continue
+        if SKIP_STRUCT.search(r['STRUCTURE_TYPE'] or '') and 'New Housing' not in r['STRUCTURE_TYPE']:
+            continue
+        if TEMPORARY.search(r['DESCRIPTION'] or ''):
+            continue
+        y = int(r['COMPLETED_DATE'][:4])
+        if not 2000 <= y <= 2026:
+            continue
+        geo = (r['GEO_ID'] or '').strip()
+        if geo in addr_pt and y >= latest.get(geo, (0,))[0]:
+            try:
+                cost = float(r['EST_CONST_COST'] or 0)
+            except ValueError:
+                cost = 0
+            latest[geo] = (y, bool(HOUSE.search(r['STRUCTURE_TYPE'] or '')), cost)
+# A rebuilt house often sits on much the same footprint as the one it
+# replaced, so the 2016 check only applies to everything else.
+for houses in (True, False):
+    geos = [g for g, (y, h, c) in latest.items() if h == houses]
+    log('permit addresses', 'houses' if houses else 'other', len(geos), 'matched', match_points(
+        [addr_pt[g] for g in geos], [latest[g][0] for g in geos], None if houses else plausible_new,
+        kinds=[latest[g][2] for g in geos], name='permits ' + ('houses' if houses else 'other')))
+
+
+log('final', sorted(Counter(era.tolist()).items()))
+if guess_test:
+    after = sum(y > 2003 for y in guess_test.values())
+    log(f'  test of the after-2003 estimate: {after}/{len(guess_test)} checked buildings were built after 2003')
+log('two dates', int(((old_year > 0) & ((era < 0) | (np.vectorize(era_of_year)(old_year) < era))).sum()))
+
+# --- spot checks -------------------------------------------------------------------
+# Well-known buildings and the year the one standing now was finished. Each
+# should land in the right era (or carry it as its original date).
+SPOT_CHECKS = [
+    ('60 Queen St W', 1899, 'Old City Hall'),
+    ('100 Queen St W', 1965, 'City Hall'),
+    ('1 Bedford Rd', 2011, 'One Bedford'),
+    ('1 Austin Ter', 1914, 'Casa Loma'),
+    ('65 Front St W', 1927, 'Union Station'),
+    ('100 King St W', 1975, 'First Canadian Place'),
+    ('1 Blue Jays Way', 1989, 'Rogers Centre'),
+    ('40 Bay St', 1999, 'Scotiabank Arena'),
+    ('220 Yonge St', 1977, 'Eaton Centre'),
+    ('178 Victoria St', 1894, 'Massey Hall'),
+    ('60 Simcoe St', 1982, 'Roy Thomson Hall'),
+    ('157 King St E', 1850, 'St Lawrence Hall'),
+    ('130 Queen St W', 1832, 'Osgoode Hall'),
+    ('25 King St W', 1931, 'Commerce Court North'),
+    ('199 Bay St', 1973, 'Commerce Court West'),
+    ('181 Bay St', 1990, 'Brookfield Place'),
+    ('1 Yonge St', 1970, 'Toronto Star Building'),
+    ('255 Front St W', 1984, 'Convention Centre'),
+    ('81 Bay St', 2021, 'CIBC Square'),
+    ('1 Spadina Cres', 1875, 'Daniels Building'),
+    ('100 Queens Park', 1914, "ROM (Crystal 2007)"),
+    ('317 Dundas St W', 1918, 'AGO (rebuilt 2008)'),
+    ('1 Bloor St E', 2017, 'One Bloor'),
+    ('111 Wellesley St W', 1893, 'Legislative Building'),
+]
+addr_full = {}
+for r in csv.DictReader(open(os.path.join(SRC, 'addr.csv'), encoding='utf-8')):
+    if r['MUNICIPALITY'] == 'TO':
+        try:
+            addr_full[r['ADDRESS_FULL'].upper()] = json.loads(r['geometry'])['coordinates'][0]
+        except Exception:
+            pass
+passed = 0
+for address, built, label in SPOT_CHECKS:
+    lonlat = addr_full.get(address.upper())
+    if not lonlat:
+        log(f'  ?    {label}: no address point for {address}')
+        continue
+    pt = shapely.Point(to_utm.transform(*lonlat))
+    b_i = fp_tree.query_nearest(pt, max_distance=30)
+    if not len(b_i):
+        log(f'  ?    {label}: no building near {address}')
+        continue
+    b_i = b_i[0]
+    want = era_of_year(built)
+    got = int(era[b_i])
+    ok = got == want or (old_year[b_i] and era_of_year(old_year[b_i]) == want)
+    passed += bool(ok)
+    shown = f'{year[b_i]}' if year[b_i] else ('unknown' if got < 0 else f'era {ERA_STARTS[got]}+')
+    if old_year[b_i]:
+        shown += f' (original {old_year[b_i]})'
+    log(f"  {'ok  ' if ok else 'FAIL'} {label}: built {built}, map says {shown}")
+log(f'spot checks: {passed}/{len(SPOT_CHECKS)}')
+
+# --- zoomed-out grid -------------------------------------------------------------
+# Buildings shrink below a pixel when zoomed out, so far-out zooms show an 80 m
+# grid instead, each cell coloured by the era holding the most footprint area.
+GRID = 80
+to_wgs = Transformer.from_crs(26917, 4326, always_xy=True)
+known = era >= 0
+cx = shapely.get_x(fp_pt)[known]
+cy = shapely.get_y(fp_pt)[known]
+cells = {}
+for gx, gy, e, a in zip((cx // GRID).astype(int), (cy // GRID).astype(int), era[known], fp_area[known]):
+    acc = cells.setdefault((gx, gy), np.zeros(len(ERA_STARTS)))
+    acc[e] += a
+log('grid cells', len(cells))
+
+# --- write -------------------------------------------------------------------------
+tmp = os.path.join(SRC, 'buildings.geojsonl')
+with open(tmp, 'w') as out:
+    fp_wgs = reproject(fp, 26917, 4326)
+    for g, e, y, oy, gs in zip(fp_wgs, era, year, old_year, guess):
+        if g.is_empty:
+            continue
+        props = {'e': int(e)}
+        if y:
+            props['y'] = int(y)
+        if gs:
+            props['g'] = 1
+        # Two dates when the original building's era differs from the
+        # current one: drawn as stripes of the older colour.
+        if oy and (e < 0 or era_of_year(oy) < e):
+            props['oy'] = int(oy)
+            props['oe'] = era_of_year(oy)
+        out.write(json.dumps({
+            'type': 'Feature',
+            'properties': props,
+            'tippecanoe': {'layer': 'b', 'minzoom': 13},
+            'geometry': shapely.geometry.mapping(shapely.set_precision(g, 1e-6)),
+        }, separators=(',', ':')) + '\n')
+    for (gx, gy), acc in cells.items():
+        x0, y0 = gx * GRID, gy * GRID
+        xs, ys = to_wgs.transform([x0, x0 + GRID, x0 + GRID, x0, x0], [y0, y0, y0 + GRID, y0 + GRID, y0])
+        out.write(json.dumps({
+            'type': 'Feature',
+            'properties': {'e': int(acc.argmax())},
+            'tippecanoe': {'layer': 'g', 'maxzoom': 13},
+            'geometry': {'type': 'Polygon', 'coordinates': [[[round(x, 6), round(y, 6)] for x, y in zip(xs, ys)]]},
+        }, separators=(',', ':')) + '\n')
+
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
+subprocess.run([
+    'tippecanoe', '-o', OUT, '--force',
+    '-Z', '10', '-z', '16',
+    '--drop-smallest-as-needed', '--coalesce-smallest-as-needed',
+    '--simplification=2', '--detect-shared-borders',
+    '-P', tmp,
+], check=True)
+log('wrote', OUT, os.path.getsize(OUT) // 1024, 'KB')

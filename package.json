@@ -28,6 +28,7 @@
     "next": "15.5.9",
     "papaparse": "^5.5.3",
     "pg": "^8.22.0",
+    "protomaps-leaflet": "^5.1.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "recharts": "^3.2.1"

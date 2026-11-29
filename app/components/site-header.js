@@ -13,6 +13,7 @@ const PAGES = [
   { key: 'slow-zones', href: '/slow-zones', label: 'TTC Slow Zones' },
   { key: 'vision-zero', href: '/vision-zero', label: 'Vision Zero' },
   { key: 'elections', href: '/elections', label: 'Election Results' },
+  { key: 'building-age', href: '/building-age', label: 'Building Age' },
   { key: 'transform-toronto', href: '/transform-toronto', label: 'Transform Toronto' },
   { key: 'council-boards', href: '/council-boards', label: 'Council Appointments' },
   { key: 'downtown-definer', href: '/downtown-definer', label: 'Where is Downtown?' },

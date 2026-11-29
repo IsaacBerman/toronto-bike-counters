@@ -106,6 +106,11 @@ export default function Home() {
             title="Toronto Vision Zero Dashboard"
           />
           <ProjectCard
+            href="/building-age"
+            kind="map"
+            title="Toronto Building Age"
+          />
+          <ProjectCard
             href="/council-boards"
             kind="directory"
             title="Toronto Council Appointments"
