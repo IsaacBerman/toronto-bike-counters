@@ -12,7 +12,10 @@ Sources, in order of precedence (later ones override earlier):
   5. Apartment Building Registration YEAR_BUILT, matched by address: exact year.
   5b. Registered condominiums 2002-2018: registration year, by address.
   6. Closed "New Building" permits (2000 on), placed by their address point:
-     exact completion year. Last, so a rebuild beats the older record.
+     exact completion year. A rebuild beats the older record.
+  7. Landmarks: Wikipedia's tallest-buildings list and Wikidata buildings
+     with an English Wikipedia article (landmarks.json), checked by address,
+     footprint and height.
 
 Inputs (download into one folder, pass it as the first argument):
   3dmassing2025/  3DMassingShapefile_2025_WGS84.shp   (Open Data: 3d-massing)
@@ -24,6 +27,7 @@ Inputs (download into one folder, pass it as the first argument):
   heritage/       heritage register shapefile (Open Data: heritage-register)
   sapre.json      ArcGIS JSON from gis.toronto.ca cot_geospatial29/FeatureServer/2,
                   where=YR_BUILT>0, outSR=4326
+  landmarks.json  built by scripts/building-age-landmarks/ (see its README)
   condos.xlsx     App. 2 by municipal address (Open Data:
                   registered-residential-non-residential-condominiums)
 
@@ -349,6 +353,10 @@ def plausible_new(b_i, y, cost=0):
     lot, like a pavilion beside Union Station."""
     if y >= 2019 and in2016[b_i] >= 0.5:
         return False
+    # A heritage building with the same footprint was renovated, not rebuilt
+    # (Union Station's 2010s revitalization).
+    if year[b_i] and old_year[b_i] == year[b_i] and in2016[b_i] >= 0.5:
+        return False
     return cost >= 300 * fp_area[b_i]
 
 
@@ -416,7 +424,13 @@ for ft in json.load(open(os.path.join(SRC, 'sapre.json'))):
 
 
 def fits_floor_area(b_i, y, floor_area):
-    return not floor_area or fp_area[b_i] <= 2 * floor_area
+    if floor_area and fp_area[b_i] > 2 * floor_area:
+        return False
+    # The inventory sometimes gives a restoration year (St Lawrence Hall:
+    # 1967). A heritage year two or more eras older wins.
+    if year[b_i] and old_year[b_i] == year[b_i] and era_of_year(y) - era_of_year(year[b_i]) >= 2:
+        return False
+    return True
 
 
 log('city buildings', len(pts), 'matched', match_points(
@@ -491,6 +505,89 @@ for houses in (True, False):
         kinds=[latest[g][2] for g in geos], name='permits ' + ('houses' if houses else 'other')))
 
 
+# --- 7. landmarks -------------------------------------------------------------------
+# Notable buildings with a known completion year (Wikipedia's list of tallest
+# buildings in Toronto, and Wikidata items with an English Wikipedia article
+# whose type is a building). Wikidata coordinates are often rough, so a
+# landmark is placed by street address where it has one, otherwise only on a
+# footprint its coordinate falls inside; where a height is listed, the
+# footprint's massing height must roughly agree. Applied last: these are the
+# most reliable dates on the map. Every match is written to
+# landmarks_review.csv beside the inputs.
+STREET_TYPES = {'STREET': 'ST', 'AVENUE': 'AVE', 'BOULEVARD': 'BLVD', 'ROAD': 'RD', 'DRIVE': 'DR',
+                'PLACE': 'PL', 'CRESCENT': 'CRES', 'SQUARE': 'SQ', 'TERRACE': 'TER', 'COURT': 'CRT',
+                'PARKWAY': 'PKWY', 'CIRCLE': 'CRCL', 'GARDENS': 'GDNS', 'HEIGHTS': 'HTS',
+                'EAST': 'E', 'WEST': 'W', 'NORTH': 'N', 'SOUTH': 'S'}
+
+
+def norm_address(a):
+    words = re.sub(r'[^\w\s-]', ' ', a.upper()).split()
+    return ' '.join(STREET_TYPES.get(w, w) for w in words)
+
+
+addr_toronto = {}
+for r in csv.DictReader(open(os.path.join(SRC, 'addr.csv'), encoding='utf-8')):
+    try:
+        lon, lat = json.loads(r['geometry'])['coordinates'][0]
+    except Exception:
+        continue
+    addr_toronto.setdefault(norm_address(r['ADDRESS_FULL']), set()).add(to_utm.transform(lon, lat))
+
+log('landmarks')
+review = []
+applied = 0
+landmark_year = {}  # building -> year from an earlier landmark
+for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
+    b_i, how = None, ''
+    spots = addr_toronto.get(norm_address(lm['addr'])) if lm.get('addr') else None
+    if spots and len(spots) == 1:
+        pt = shapely.Point(next(iter(spots)))
+        par = p_tree.query(pt, predicate='intersects')
+        cand = fp_tree.query(pt, predicate='dwithin', distance=25)
+        cand = [c for c in cand if not len(par) or fp_parcel[c] in par]
+        if cand:
+            b_i = min(cand, key=lambda c: (shapely.distance(pt, fp[c]), -fp_area[c]))
+            how = 'address'
+    if b_i is None and lm.get('lon') is not None:
+        pt = shapely.Point(to_utm.transform(lm['lon'], lm['lat']))
+        inside = fp_tree.query(pt, predicate='intersects')
+        if len(inside):
+            b_i = max(inside, key=lambda c: fp_area[c])
+            how = 'coordinate'
+    status = ''
+    if b_i is None:
+        status = 'no building found'
+    elif lm.get('height') and fp_h[b_i] and not (0.5 * lm['height'] <= fp_h[b_i] <= 1.3 * lm['height']):
+        status = f"height mismatch: listed {lm['height']:.0f} m, footprint {fp_h[b_i]:.0f} m"
+    before = ''
+    if b_i is not None:
+        before = (str(year[b_i]) if year[b_i] else f'era {ERA_STARTS[era[b_i]]}+' if era[b_i] >= 0 else 'unknown')
+        if old_year[b_i]:
+            before += f' (original {old_year[b_i]})'
+    if not status:
+        if old_year[b_i] and era_of_year(old_year[b_i]) < era_of_year(lm['year']):
+            pass  # keeps its stripes: an older part inside a newer landmark
+        # Two landmarks on one footprint are one complex (a tower attached to
+        # a mall): keep both, the newer as the fill and the older as stripes.
+        prev = landmark_year.get(b_i)
+        y_new = max(lm['year'], prev) if prev else lm['year']
+        year[b_i] = y_new
+        era[b_i] = era_of_year(y_new)
+        guess[b_i] = False
+        if prev and prev != lm['year']:
+            old_year[b_i] = min(lm['year'], prev)
+        elif lm.get('original'):
+            old_year[b_i] = lm['original']
+        landmark_year[b_i] = y_new
+        applied += 1
+        status = 'applied'
+    review.append([lm['name'], lm['year'], lm['src'], how, before, status])
+with open(os.path.join(SRC, 'landmarks_review.csv'), 'w', newline='') as fh:
+    w = csv.writer(fh)
+    w.writerow(['name', 'year', 'source', 'placed by', 'map before', 'status'])
+    w.writerows(review)
+log('landmarks', len(review), 'applied', applied, Counter(r[5].split(':')[0] for r in review))
+
 log('final', sorted(Counter(era.tolist()).items()))
 if guess_test:
     after = sum(y > 2003 for y in guess_test.values())
@@ -521,7 +618,7 @@ SPOT_CHECKS = [
     ('255 Front St W', 1984, 'Convention Centre'),
     ('81 Bay St', 2021, 'CIBC Square'),
     ('1 Spadina Cres', 1875, 'Daniels Building'),
-    ('100 Queens Park', 1914, "ROM (Crystal 2007)"),
+    ("100 Queen's Park", 1914, 'ROM (Crystal 2007)'),
     ('317 Dundas St W', 1918, 'AGO (rebuilt 2008)'),
     ('1 Bloor St E', 2017, 'One Bloor'),
     ('111 Wellesley St W', 1893, 'Legislative Building'),

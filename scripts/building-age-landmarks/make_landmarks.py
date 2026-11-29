@@ -1,0 +1,102 @@
+"""Combine the tallest-buildings list and Wikidata into landmarks.json."""
+import json, re
+from collections import defaultdict
+# Types where the date belongs to the building itself, not an organisation.
+BUILDING_TYPES = {
+    'skyscraper', 'building', 'church building', 'university building', 'house', 'hotel',
+    'sports venue', 'stadium', 'arena', 'indoor arena', 'theatre building', 'performing arts building',
+    'building complex', 'built structure', 'office building', 'residential building', 'condominium',
+    'tower', 'commercial building', 'concert hall', 'cathedral', 'basilica', 'synagogue', 'mosque',
+    'castle', 'mansion', 'armoury', 'city hall', 'government building', 'courthouse', 'legislative building',
+    'bank building', 'warehouse', 'factory', 'shopping center', 'shopping mall', 'library building',
+    'music venue', 'event venue', 'convention center', 'movie theater', 'station building', 'train station building',
+    'parish church', 'Anglican church', 'Catholic church building', 'United Church of Canada church',
+    'Presbyterian church', 'Baptist church', 'Methodist church', 'Gothic Revival church', 'Romanesque Revival church',
+    'apartment building', 'mixed-use building', 'high-rise building', 'observation tower', 'water tower',
+    'school building', 'museum building', 'manor house', 'villa', 'heritage building', 'historic house',
+}
+# Reviewed by hand: the Wikidata date is a founding, business-opening,
+# renovation or museum date rather than when the building went up, the
+# building is gone, or the date couldn't be confirmed.
+EXCLUDE = {
+    'Art Gallery of Ontario', 'Knox College', 'Wycliffe College', 'Innis College',
+    'Ontario Institute for Studies in Education', 'First Baptist Church', 'First Unitarian Congregation of Toronto',
+    'Holy Blossom Temple', 'First Narayever Congregation', 'Adath Israel Congregation', 'Music Gallery',
+    'Buddies in Bad Times', 'Russian Youth Theatre', 'Canadian Music Centre', "Lee's Palace", "Hugh's Room Live",
+    'Free Times Cafe', 'Horseshoe Tavern', 'El Mocambo', 'The Drake Hotel', 'Redpath Sugar Refinery',
+    "Queen's Quay Terminal", 'Park Hyatt Toronto', 'Hot Docs Ted Rogers Cinema', 'Jami Mosque', 'Spadina House',
+    'Mackenzie House', 'Lambton House', 'Ashbridge Estate', 'Sunlight Park', 'Old Globe and Mail Building',
+    'Gooderham Building', 'Cadbury chocolate factory, Toronto', 'Knox Presbyterian Church',
+    'Asbury & West United Church', 'Church of St. Mary Magdalene', "St. Volodymyr's Ukrainian Orthodox Cathedral",
+    'Lawrence Allen Centre', 'Q1567534',
+}
+SKIP_NAME = re.compile(r'station$|line \d|school$|collegiate|institute$', re.I)
+b = json.load(open('wd2.json'))['results']['bindings']
+items = defaultdict(lambda: {'dates': {}, 'addr': set(), 'h': set(), 'types': set()})
+for r in b:
+    it = items[r['item']['value']]
+    it['label'] = r['itemLabel']['value']
+    it['coord'] = r['coord']['value']
+    it['dates'].setdefault(r['dateProp']['value'], set()).add(r['date']['value'][:5])
+    if 'addr' in r: it['addr'].add(r['addr']['value'])
+    if 'height' in r: it['h'].add(float(r['height']['value']))
+    if 'typeLabel' in r: it['types'].add(r['typeLabel']['value'])
+out = []
+for qid, it in items.items():
+    if not it['types'] & BUILDING_TYPES or SKIP_NAME.search(it['label']) or it['label'] in EXCLUDE:
+        continue
+    # Opening date wins; inception is used only when it's the single value.
+    ds = it['dates'].get('opening') or it['dates'].get('inception')
+    years = sorted({int(d[:4]) for d in ds if re.match(r'\d{4}', d)})
+    if len(years) != 1 or not 1793 <= years[0] <= 2026:
+        continue
+    m = re.match(r'Point\(([-\d.]+) ([-\d.]+)\)', it['coord'])
+    out.append({'name': it['label'], 'year': years[0], 'lon': float(m.group(1)), 'lat': float(m.group(2)),
+                'addr': sorted(it['addr'])[0].split(',')[0] if it['addr'] else None,
+                'height': max(it['h']) if it['h'] else None, 'src': 'wikidata ' + qid.rsplit('/', 1)[1]})
+for r in json.load(open('tallest_rows.json')):
+    if not r['year'] or r['year'] > 2026 or not (r['addr'] or r['coord']):
+        continue
+    out.append({'name': r['name'], 'year': r['year'], 'lon': r['coord'][1] if r['coord'] else None,
+                'lat': r['coord'][0] if r['coord'] else None, 'addr': r['addr'] or None,
+                'height': r['height'], 'src': 'wikipedia tallest list'})
+# Iconic buildings Wikidata misses or dates badly, checked by hand: address,
+# completion year, and the original building's year where a newer one wraps it.
+MANUAL = [
+    ('Union Station', '65 Front St W', 1927, None),
+    ('Fairmont Royal York', '100 Front St W', 1929, None),
+    ('St. Lawrence Hall', '157 King St E', 1850, None),
+    ('Rogers Centre', '1 Blue Jays Way', 1989, None),
+    ('Art Gallery of Ontario', '317 Dundas St W', 2008, 1918),
+    ('Royal Ontario Museum', "100 Queen's Park", 2007, 1914),
+    ('Royal Conservatory TELUS Centre', '273 Bloor St W', 2009, 1881),
+    ('Gooderham Building', '49 Wellington St E', 1892, None),
+    ('Royal Alexandra Theatre', '260 King St W', 1907, None),
+    ("St. Michael's Cathedral", '65 Bond St', 1848, None),
+    ("Cathedral Church of St. James", '106 King St E', 1853, None),
+    ('Hockey Hall of Fame (Bank of Montreal)', '30 Yonge St', 1885, None),
+    ('University College', "15 King's College Cir", 1859, None),
+    ('BMO Field', "170 Princes' Blvd", 2007, None),
+    ('Ontario Science Centre', '770 Don Mills Rd', 1969, None),
+    ('Sharp Centre for Design', '100 McCaul St', 2004, None),
+    ('Bata Shoe Museum', '327 Bloor St W', 1995, None),
+    ('Gardiner Museum', "111 Queen's Park", 1984, None),
+    ('Toronto Coach Terminal', '610 Bay St', 1931, None),
+    ('R. C. Harris Water Treatment Plant', '2701 Queen St E', 1941, None),
+    ('St. Lawrence Centre for the Arts', '27 Front St E', 1970, None),
+    ('Scarborough Civic Centre', '150 Borough Dr', 1973, None),
+    ('Canada Permanent Building', '320 Bay St', 1930, None),
+]
+for name, addr, yr, orig in MANUAL:
+    out.append({'name': name, 'year': yr, 'lon': None, 'lat': None, 'addr': addr, 'height': None,
+                'src': 'checked by hand', 'original': orig})
+# Hand-checked entries win, then the tallest list, then Wikidata.
+by = {}
+for r in out:
+    k = re.sub(r'\W', '', r['name'].lower())
+    rank = {'checked by hand': 2, 'wikipedia tallest list': 1}.get(r['src'], 0)
+    if k not in by or rank >= by[k][1]:
+        by[k] = (r, rank)
+by = {k: v[0] for k, v in by.items()}
+json.dump(list(by.values()), open('in/landmarks.json', 'w'), indent=0)
+print(len(by), 'landmarks;', sum(1 for r in by.values() if r['addr']), 'with address')

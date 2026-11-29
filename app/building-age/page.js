@@ -59,6 +59,15 @@ export default function BuildingAgePage() {
               {link('https://open.toronto.ca/dataset/heritage-register/', 'Heritage Register')}
             </li>
             <li>
+              All years, City-owned buildings:{' '}
+              {link('https://gis.toronto.ca/arcgis/rest/services/cot_geospatial29/FeatureServer/2', 'City building inventory')}
+            </li>
+            <li>
+              All years, landmarks:{' '}
+              {link('https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Toronto', 'Wikipedia')} and{' '}
+              {link('https://www.wikidata.org/', 'Wikidata')}, checked by hand
+            </li>
+            <li>
               All years, apartments:{' '}
               {link('https://open.toronto.ca/dataset/apartment-building-registration/', 'Apartment Building Registration')}
             </li>

@@ -1,0 +1,13 @@
+SELECT ?item ?itemLabel ?coord ?date ?dateProp ?addr ?height ?typeLabel WHERE {
+  SERVICE wikibase:box { ?item wdt:P625 ?coord .
+    bd:serviceParam wikibase:cornerSouthWest "Point(-79.64 43.58)"^^geo:wktLiteral .
+    bd:serviceParam wikibase:cornerNorthEast "Point(-79.11 43.86)"^^geo:wktLiteral . }
+  ?article schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> .
+  { ?item wdt:P1619 ?date . BIND("opening" AS ?dateProp) }
+  UNION { ?item wdt:P571 ?date . BIND("inception" AS ?dateProp) }
+  OPTIONAL { ?item wdt:P31 ?type . }
+  OPTIONAL { ?item wdt:P6375 ?addr . }
+  OPTIONAL { ?item wdt:P2048 ?height . }
+  FILTER NOT EXISTS { ?item wdt:P576 ?gone . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+}
