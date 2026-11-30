@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pause, Play } from 'lucide-react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
-import { ERAS, UNKNOWN_COLOR, eraColor } from './eras';
+import { ERAS, UNKNOWN_COLOR, builtAlpha, eraColor } from './eras';
 
 const TILES = '/building-age/toronto.pmtiles';
+const FIRST_YEAR = 1800;
+const LAST_YEAR = 2026;
 
 function describe(props) {
   let main = null;
@@ -111,12 +114,51 @@ function Legend({ picked, onPick }) {
   );
 }
 
+// "Built by" slider: the map shows only what stood by the chosen year.
+function YearSlider({ year, onYear, playing, onPlay }) {
+  const value = year ?? LAST_YEAR;
+  return (
+    <div className="flex items-center gap-3 mt-4">
+      <button
+        type="button"
+        onClick={onPlay}
+        className="dd-btn dd-btn-ghost shrink-0"
+        style={{ padding: '0.35rem 0.5rem' }}
+        aria-label={playing ? 'Pause' : 'Play through the years'}
+      >
+        {playing ? <Pause size={16} /> : <Play size={16} />}
+      </button>
+      <input
+        type="range"
+        min={FIRST_YEAR}
+        max={LAST_YEAR}
+        step={1}
+        value={value}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          onYear(v >= LAST_YEAR ? null : v);
+        }}
+        className="flex-1 min-w-0"
+        style={{ accentColor: 'var(--accent)' }}
+        aria-label="Show buildings built by year"
+      />
+      <span className="text-sm tabular-nums shrink-0 text-right" style={{ width: '7.5rem', color: 'var(--ink)' }}>
+        {year === null ? 'All years' : `Built by ${year}`}
+      </span>
+    </div>
+  );
+}
+
 export default function BuildingAgeMap() {
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const pickedRef = useRef(null);
+  const yearRef = useRef(null);
+  const frameRef = useRef(0);
   const [picked, setPicked] = useState(null);
+  const [year, setYear] = useState(null);
+  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -157,7 +199,7 @@ export default function BuildingAgeMap() {
               fill: (z, f) => eraColor(f?.props.e),
               opacity: (z, f) => {
                 const p = pickedRef.current;
-                return p === null || f?.props.e === p ? 0.85 : 0.08;
+                return (p === null || f?.props.e === p ? 0.85 : 0.08) * builtAlpha(f.props, yearRef.current);
               },
               perFeature: true,
             }),
@@ -169,7 +211,7 @@ export default function BuildingAgeMap() {
               fill: (z, f) => eraColor(f?.props.e),
               opacity: (z, f) => {
                 const p = pickedRef.current;
-                return p === null || f?.props.e === p || f?.props.oe === p ? 1 : 0.12;
+                return (p === null || f?.props.e === p || f?.props.oe === p ? 1 : 0.12) * builtAlpha(f.props, yearRef.current);
               },
               perFeature: true,
             }),
@@ -181,7 +223,10 @@ export default function BuildingAgeMap() {
             filter: (z, f) => f.props.oe === i,
             symbolizer: new StripeSymbolizer(stripeCanvas(createPattern, era.color), (f) => {
               const p = pickedRef.current;
-              return p === null || f?.props.e === p || f?.props.oe === p ? 1 : 0.12;
+              // The older part stood from its own year, before the newer one.
+              const y = yearRef.current;
+              const shown = y === null || f.props.oy <= y ? 1 : 0;
+              return (p === null || f?.props.e === p || f?.props.oe === p ? 1 : 0.12) * shown;
             }),
           })),
         ],
@@ -204,7 +249,12 @@ export default function BuildingAgeMap() {
       const show = (e) => {
         const hits = layer.queryTileFeaturesDebug(e.latlng.lng, e.latlng.lat, 1).get('');
         const layerName = map.getZoom() >= 14 ? 'b' : 'g';
-        const f = hits?.find((h) => h.layerName === layerName);
+        // Skip buildings the year slider has hidden.
+        const visible = (props) => {
+          const y = yearRef.current;
+          return builtAlpha(props, y) > 0 || (props.oy && y !== null && props.oy <= y);
+        };
+        const f = hits?.find((h) => h.layerName === layerName && visible(h.feature.props));
         if (!f) {
           map.closeTooltip(tip);
           return;
@@ -230,16 +280,55 @@ export default function BuildingAgeMap() {
     };
   }, []);
 
+  // Redraw at most once a frame while the slider is dragged or playing.
+  const redraw = useCallback(() => {
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      layerRef.current?.rerenderTiles();
+    });
+  }, []);
+
   useEffect(() => {
     pickedRef.current = picked;
-    layerRef.current?.rerenderTiles();
-  }, [picked]);
+    yearRef.current = year;
+    redraw();
+  }, [picked, year, redraw]);
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    const id = setInterval(() => {
+      setYear((y) => {
+        const next = (y ?? FIRST_YEAR - 2) + 2;
+        if (next >= LAST_YEAR) {
+          setPlaying(false);
+          return null;
+        }
+        return next;
+      });
+    }, 150);
+    return () => clearInterval(id);
+  }, [playing]);
+
+  const togglePlay = () => {
+    if (!playing && year === null) setYear(FIRST_YEAR);
+    setPlaying((p) => !p);
+  };
 
   return (
     <div>
       <div className="dd-panel p-3 sm:p-4 mb-3">
         <div className="dd-kicker mb-2" style={{ color: 'var(--ink-2)' }}>Year built</div>
         <Legend picked={picked} onPick={setPicked} />
+        <YearSlider
+          year={year}
+          onYear={(y) => {
+            setPlaying(false);
+            setYear(y);
+          }}
+          playing={playing}
+          onPlay={togglePlay}
+        />
       </div>
       <div
         ref={elRef}
