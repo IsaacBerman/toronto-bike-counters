@@ -10,16 +10,24 @@ const TILES = '/building-age/toronto.pmtiles';
 const FIRST_YEAR = 1800;
 const LAST_YEAR = 2026;
 
+// The year the older part of a two-date building stood from.
+function oldFrom(props) {
+  return props.oy || ERAS[props.oe]?.from || null;
+}
+
 function describe(props) {
   let main = null;
   if (props.y) main = String(props.y);
   else if (props.af) main = `after ${props.af}`;
   else if (props.g) main = 'after 2003 (estimate)';
   else if (ERAS[props.e]) main = ERAS[props.e].label;
-  if (props.oy) {
+  // The older part: an exact year, or only its era.
+  let old = props.oy ? String(props.oy) : null;
+  if (!old && ERAS[props.oe]) old = props.oe === 0 ? 'before 1901' : ERAS[props.oe].label;
+  if (old) {
     return main
-      ? `Building includes elements from ${props.oy}, and ${main}`
-      : `Building includes elements from ${props.oy}`;
+      ? `Building includes elements from ${old}, and ${main}`
+      : `Building includes elements from ${old}`;
   }
   return main ? `Built ${main}` : 'Construction date unknown';
 }
@@ -323,7 +331,7 @@ export default function BuildingAgeMap() {
               const p = pickedRef.current;
               // The older part stood from its own year, before the newer one.
               const y = yearRef.current;
-              const shown = y === null || f.props.oy <= y ? 1 : 0;
+              const shown = y === null || oldFrom(f.props) <= y ? 1 : 0;
               return (p === null || f?.props.e === p || f?.props.oe === p ? 1 : 0.12) * shown;
             }),
           })),
@@ -357,7 +365,8 @@ export default function BuildingAgeMap() {
         // Skip buildings the year slider has hidden.
         const visible = (props) => {
           const y = yearRef.current;
-          return builtAlpha(props, y) > 0 || (props.oy && y !== null && props.oy <= y);
+          const from = oldFrom(props);
+          return builtAlpha(props, y) > 0 || (from && y !== null && from <= y);
         };
         const f = hits?.find((h) => h.layerName === layerName && visible(h.feature.props));
         if (!f) {

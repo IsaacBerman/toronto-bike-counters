@@ -757,6 +757,62 @@ year[take & (yr_new > 0)] = yr_new[take & (yr_new > 0)]
 era[take] = np.where(yr_new[take] > 0, np.vectorize(era_of_year)(np.maximum(yr_new[take], 1)), 8)
 log('older lot dates on mostly-modern buildings replaced by the newest', int(take.sum()))
 
+# --- 8. major house renovations -----------------------------------------------------
+# A closed permit that puts a whole new storey on a house (a bungalow made
+# two storeys, a third floor on top) leaves the original house as a part of
+# a mostly new one: the renovation year becomes the main date and the old
+# date shows as stripes. Hand-checked against four random samples of 50
+# permit descriptions: 93% described a full new storey. Applied after the
+# take-newest step so a renovation can't re-date the neighbours in a row.
+RENO_FLOOR = re.compile(r"(second|2nd|third|3rd)[\s-]*(storey|story|floor|flr)[\s-]*(addition|add'?n|extension)|addition\s+(of|for|to)\s+(a\s+)?(new\s+)?(second|2nd|third|3rd)\s*(storey|story|floor)|new\s+(second|2nd|third|3rd)\s*(storey|story|floor)\b(?!\s*(balcony|deck|rear deck|terrace|walk))|(second|2nd|third|3rd)\s*(storey|story|floor)\s+over\s+(the\s+)?(entire\s+)?existing", re.I)
+# Partial jobs: over a garage or an old addition, at the rear, or small.
+RENO_NOT = re.compile(r"partial|portion|part of|(over|above|on top of) (the |an? )?(existing )?([\w-]+ ){0,3}(garage|porch|kitchen|sunroom|addition|rear)|(at|to|on) (the )?rear|rear (second|2nd|third|3rd)|(first|ground|1st|main)[\s-]*(floor|storey|story)?\s*(and|&|\+)\s*(second|2nd)[\s-]*(floor|storey|story)\s*addition|\b(two|2)\s+(second|2nd)[\s-]*(storey|story|floor)\s+additions|(second|2nd|third|3rd)[\s-]*(storey|story|floor)\s+(rear|side|front)\s+addition|bathroom|washroom|dormer|deck addition|balcony addition|\b(\d{1,2}(\.\d+)?)\s*(m2|sm|sq\.? ?m)\b", re.I)
+RENO_HOUSE = re.compile(r'SFD|Semi|Detached|Duplex|Triplex|Townhouse|Row', re.I)
+RENO_TYPES = {'Small Residential Projects', 'Building Additions/Alterations', 'Residential Building Permit'}
+old_era = np.full(n, -1, dtype=np.int16)  # original era when it has no exact year
+reno = {}  # address point -> latest renovation year
+for f in ('permits0016.csv', 'permits17.csv'):
+    for r in csv.DictReader(open(os.path.join(SRC, f), encoding='utf-8', errors='replace')):
+        d, struct = r['DESCRIPTION'] or '', r['STRUCTURE_TYPE'] or ''
+        if not (r['PERMIT_TYPE'].strip() in RENO_TYPES
+                and r['WORK'].strip() in ('Addition(s)', 'Multiple Projects', 'Interior Alterations')
+                and r['STATUS'].strip() == 'Closed' and r['COMPLETED_DATE'][:4].isdigit()
+                and RENO_HOUSE.search(struct) and RENO_FLOOR.search(d) and not RENO_NOT.search(d)):
+            continue
+        try:
+            if float(r['EST_CONST_COST'] or 0) < 150000:
+                continue
+        except ValueError:
+            continue
+        # Semis mostly have two storeys already: only a third floor counts.
+        if re.search('semi', struct, re.I) and not re.search(r'(third|3rd)[\s-]*(storey|story|floor|flr)', d, re.I):
+            continue
+        geo, y = (r['GEO_ID'] or '').strip(), int(r['COMPLETED_DATE'][:4])
+        if geo in addr_pt and 2000 <= y <= 2026 and y > reno.get(geo, 0):
+            reno[geo] = y
+reno_hits = []
+
+
+def renovate(b_i, y, kind=None):
+    # Only a house with an older date of its own, nothing newer, and no
+    # second date already.
+    if fp_area[b_i] > 600 or era[b_i] < 0 or guess[b_i] or new16[b_i] or after_year[b_i] or old_year[b_i]:
+        return False
+    if (year[b_i] and year[b_i] >= y) or era[b_i] >= era_of_year(y):
+        return False
+    if year[b_i]:
+        old_year[b_i] = year[b_i]
+    else:
+        old_era[b_i] = era[b_i]
+    year[b_i], era[b_i] = y, era_of_year(y)
+    reno_hits.append(b_i)
+    return False  # already applied
+
+
+geos = list(reno)
+match_points([addr_pt[g] for g in geos], [reno[g] for g in geos], renovate, name='major renovations')
+log('major renovations', len(reno), 'permits', len(reno_hits), 'houses re-dated')
+
 log('final', sorted(Counter(era.tolist()).items()))
 if guess_test:
     after = sum(y > 2003 for y in guess_test.values())
@@ -839,7 +895,7 @@ log('grid cells', len(cells))
 tmp = os.path.join(SRC, 'buildings.geojsonl')
 with open(tmp, 'w') as out:
     fp_wgs = reproject(fp, 26917, 4326)
-    for g, e, y, oy, gs, af in zip(fp_wgs, era, year, old_year, guess, after_year):
+    for g, e, y, oy, gs, af, oe in zip(fp_wgs, era, year, old_year, guess, after_year, old_era):
         if g.is_empty:
             continue
         props = {'e': int(e)}
@@ -854,6 +910,8 @@ with open(tmp, 'w') as out:
         if oy and (e < 0 or era_of_year(oy) < e):
             props['oy'] = int(oy)
             props['oe'] = era_of_year(oy)
+        elif oe >= 0 and oe < e:
+            props['oe'] = int(oe)  # older part known only to an era
         out.write(json.dumps({
             'type': 'Feature',
             'properties': props,
