@@ -340,10 +340,22 @@ def match_points(points, years, accept=None, original=False, kinds=None, max_dis
     ok = (pt_parcel[a] == -1) | (fp_parcel[b] == pt_parcel[a])
     a, b = a[ok], b[ok]
     d = shapely.distance(pts[a], fp[b])
-    best = {}
+    best, second = {}, {}
     for p_i, b_i, dist in zip(a, b, d):
         if p_i not in best or dist < best[p_i][1]:
+            if p_i in best:
+                second[p_i] = best[p_i][1]
             best[p_i] = (b_i, dist)
+        elif p_i not in second or dist < second[p_i]:
+            second[p_i] = dist
+    # A point outside every building with two about equally close (within
+    # 3 m of each other) could belong to either: skip it rather than guess.
+    ambiguous = [p_i for p_i, (b_i, dist) in best.items()
+                 if dist > 0.5 and p_i in second and second[p_i] - dist < 3]
+    for p_i in ambiguous:
+        del best[p_i]
+    if name:
+        log(f'  {name}: {len(ambiguous)} skipped as ambiguous')
     # Sorted so the winning record on a building is applied last.
     hits = 0
     # Holdout test: how often did the map already agree with this source
@@ -618,8 +630,12 @@ for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
         cand = fp_tree.query(pt, predicate='dwithin', distance=25)
         cand = [c for c in cand if not len(par) or fp_parcel[c] in par]
         if cand:
-            b_i = min(cand, key=lambda c: (shapely.distance(pt, fp[c]), -fp_area[c]))
-            how = 'address'
+            ds = sorted((shapely.distance(pt, fp[c]), -fp_area[c], c) for c in cand)
+            if ds[0][0] > 0.5 and len(ds) > 1 and ds[1][0] - ds[0][0] < 3:
+                how = 'address (ambiguous)'
+            else:
+                b_i = ds[0][2]
+                how = 'address'
     if b_i is None and lm.get('lon') is not None:
         pt = shapely.Point(to_utm.transform(lm['lon'], lm['lat']))
         inside = fp_tree.query(pt, predicate='intersects')
@@ -637,7 +653,7 @@ for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
                 how = 'near coordinate'
     status = ''
     if b_i is None:
-        status = 'no building found'
+        status = 'ambiguous address' if how == 'address (ambiguous)' else 'no building found'
     elif lm.get('height') and fp_h[b_i] and not (0.5 * lm['height'] <= fp_h[b_i] <= 1.3 * lm['height']):
         status = f"height mismatch: listed {lm['height']:.0f} m, footprint {fp_h[b_i]:.0f} m"
     before = ''
