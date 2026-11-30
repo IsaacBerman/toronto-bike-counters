@@ -13,7 +13,7 @@ BUILDING_TYPES = {
     'parish church', 'Anglican church', 'Catholic church building', 'United Church of Canada church',
     'Presbyterian church', 'Baptist church', 'Methodist church', 'Gothic Revival church', 'Romanesque Revival church',
     'apartment building', 'mixed-use building', 'high-rise building', 'observation tower', 'water tower',
-    'school building', 'museum building', 'manor house', 'villa', 'heritage building', 'historic house',
+    'school building', 'museum building', 'aquarium', 'public aquarium', 'manor house', 'villa', 'heritage building', 'historic house',
 }
 # Reviewed by hand: the Wikidata date is a founding, business-opening,
 # renovation or museum date rather than when the building went up, the
@@ -68,6 +68,7 @@ MANUAL = [
     ('St. Lawrence Hall', '157 King St E', 1850, None),
     ('Rogers Centre', '1 Blue Jays Way', 1989, None),
     ('Scotiabank Arena', '40 Bay St', 1999, None),
+    ("Ripley's Aquarium of Canada", '288 Bremner Blvd', 2013, None),
     ('Art Gallery of Ontario', '317 Dundas St W', 2008, 1918),
     ('Royal Ontario Museum', "100 Queen's Park", 2007, 1914),
     ('Royal Conservatory TELUS Centre', '273 Bloor St W', 2009, 1881),

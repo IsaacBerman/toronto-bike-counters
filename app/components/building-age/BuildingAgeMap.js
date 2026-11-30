@@ -165,7 +165,10 @@ export default function BuildingAgeMap() {
     let cancelled = false;
     (async () => {
       const L = await import('leaflet');
-      import('leaflet/dist/leaflet.css');
+      // Wait for Leaflet's stylesheet: if the map is built before it lands
+      // (common on a client-side visit from the homepage), Leaflet sizes the
+      // map wrong and the building layer draws nothing until a reload.
+      await import('leaflet/dist/leaflet.css');
       // protomaps-leaflet extends the global L rather than importing it.
       window.L = L;
       const { leafletLayer, PolygonSymbolizer, createPattern } = await import('protomaps-leaflet');
@@ -235,6 +238,12 @@ export default function BuildingAgeMap() {
       });
       layer.addTo(map);
       layerRef.current = layer;
+      // Once on screen, size the map to its container and draw the buildings.
+      requestAnimationFrame(() => {
+        if (cancelled) return;
+        map.invalidateSize();
+        layer.rerenderTiles();
+      });
 
       // Street names above the buildings.
       map.createPane('labels');
