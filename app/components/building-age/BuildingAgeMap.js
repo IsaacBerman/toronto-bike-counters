@@ -12,6 +12,7 @@ const LAST_YEAR = 2026;
 function describe(props) {
   let main = null;
   if (props.y) main = String(props.y);
+  else if (props.af) main = `after ${props.af}`;
   else if (props.g) main = 'after 2003 (estimate)';
   else if (ERAS[props.e]) main = ERAS[props.e].label;
   if (props.oy) {

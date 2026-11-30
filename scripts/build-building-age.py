@@ -30,6 +30,7 @@ Inputs (download into one folder, pass it as the first argument):
                   where=YR_BUILT>0, outSR=4326
   massing_first.json  built by scripts/building-age-massing-years.py
   landmarks.json  built by scripts/building-age-landmarks/ (see its README)
+  tobuilt_demolished.json  TOBuilt demolished records with year destroyed
   condos.xlsx     App. 2 by municipal address (Open Data:
                   registered-residential-non-residential-condominiums)
 
@@ -137,7 +138,7 @@ whole, whole_h = whole[solid], whole_h[solid]
 # the older one is gone; drop it so the newest building stands.
 mf_path = os.path.join(SRC, 'massing_first.json')
 if os.path.exists(mf_path):
-    recent_pts = [m for m in json.load(open(mf_path)) if m['first'] >= 2017 and m['src'] in ('Site Plan', 'Site plan', '3D Model')]
+    recent_pts = [m for m in json.load(open(mf_path)) if m['first'] >= 2018 or (m['first'] == 2017 and m['src'] in ('Site Plan', 'Site plan', '3D Model'))]
     rp = shapely.points(np.array([to_utm.transform(m['lon'], m['lat']) for m in recent_pts]))
     a, b = shapely.STRtree(whole).query(rp, predicate='within')
     rp_area = np.array([recent_pts[i]['area'] for i in a])
@@ -260,16 +261,16 @@ in2016 = overlap / np.maximum(fp_area, 1)  # share of each building covered in 2
 new16 = (in2016 < 0.2) & (fp_area > 25)
 
 # The City adds new buildings to the massing each year. A building made up
-# mostly of parts added from a site plan or 3D model in the 2017-2025
-# snapshots went up
+# mostly of parts first added in the 2018-2025 snapshots (2017 only from a
+# site plan or 3D model) went up
 # recently, even where it overlaps an old outline from 2016 (Regent Park).
-# Parts traced from aerial surveys don't count: the City re-traces old
-# buildings (much of downtown in 2023), so those first-seen years are re-surveys.
+# Re-surveys of old buildings (much of downtown re-traced in 2023) are
+# matched to their earlier outline in building-age-massing-years.py.
 # massing_first.json comes from scripts/building-age-massing-years.py; tested
 # against closed permits, 90% of these were finished 2015 or later.
 mf_path = os.path.join(SRC, 'massing_first.json')
 if os.path.exists(mf_path):
-    mf = [m for m in json.load(open(mf_path)) if m['first'] >= 2017 and m['src'] in ('Site Plan', 'Site plan', '3D Model')]
+    mf = [m for m in json.load(open(mf_path)) if m['first'] >= 2018 or (m['first'] == 2017 and m['src'] in ('Site Plan', 'Site plan', '3D Model'))]
     mpts = shapely.points(np.array([to_utm.transform(m['lon'], m['lat']) for m in mf]))
     a, b = fp_tree.query(mpts, predicate='intersects')
     new_area = np.zeros(n)
@@ -420,6 +421,15 @@ log('heritage register')
 import glob
 hr = shapefile.Reader(glob.glob(os.path.join(SRC, 'heritage', '*.shp'))[0])
 hf = [f[0] for f in hr.fields[1:]]
+NOT_A_BUILDING_WORD = re.compile(r'\b(wall|walls|fence|gates?|monument|statue|cenotaph|memorial|bridge)\b', re.I)
+BUILDING_WORD = re.compile(r'\b(hall|house|church|building|centre|center|school|bank|hotel|station|block|terrace|tower|chapel|library|lodge|store|office|theatre)\b', re.I)
+
+
+def not_a_building(description):
+    """True when the listing's first phrase names a wall, gate, monument and
+    so on, not a building (but "Memorial Hall" is a building)."""
+    first = re.split(r'[,;]', description or '', maxsplit=1)[0]
+    return bool(NOT_A_BUILDING_WORD.search(first)) and not BUILDING_WORD.search(first)
 PART_OF = re.compile(r'includes|fa[cç]ade|portion|retain|incorporat|remnant', re.I)
 pts, yrs, kinds = [], [], []
 listed_pts = []  # every listing, dated or not
@@ -428,6 +438,10 @@ listed_pts = []  # every listing, dated or not
 for shp, rec in zip(hr.iterShapes(), hr.iterRecords()):
     r = dict(zip(hf, rec))
     if r['BUILDING_T'] == 'Demolished' or str(r['YEAR_DEMOL']).strip():
+        continue
+    # Walls, gates and monuments aren't buildings; they'd land on the nearest
+    # one (the 1851 asylum wall on CAMH).
+    if not_a_building(r['DESCRIPTIO']):
         continue
     if shp.points:
         listed_pts.append(to_utm.transform(*shp.points[0]))
@@ -631,6 +645,10 @@ for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
         before = (str(year[b_i]) if year[b_i] else f'era {ERA_STARTS[era[b_i]]}+' if era[b_i] >= 0 else 'unknown')
         if old_year[b_i]:
             before += f' (original {old_year[b_i]})'
+    if not status and lm['src'] == 'ACO Toronto TOBuilt' and year[b_i] >= 2000 and lm['year'] < year[b_i]:
+        # A newer permit, condo or massing date means the building TOBuilt
+        # describes was replaced (or wrapped by something newer).
+        status = 'kept newer date'
     if not status:
         if old_year[b_i] and era_of_year(old_year[b_i]) < era_of_year(lm['year']):
             pass  # keeps its stripes: an older part inside a newer landmark
@@ -671,6 +689,35 @@ with open(os.path.join(SRC, 'landmarks_review.csv'), 'w', newline='') as fh:
     w.writerow(['name', 'year', 'source', 'placed by', 'map before', 'status'])
     w.writerows(review)
 log('landmarks', len(review), 'applied', applied, Counter(r[5].split(':')[0] for r in review))
+
+# TOBuilt also records buildings that were destroyed, with the year. Whatever
+# stands at that address now went up later, so a building there with no
+# exact year and an older era gets "built after" that year (the Ford Hotel,
+# destroyed 1974, at 595 Bay).
+after_year = np.zeros(n, dtype=np.int16)
+dem_path = os.path.join(SRC, 'tobuilt_demolished.json')
+if os.path.exists(dem_path):
+    hits = 0
+    for d in json.load(open(dem_path)):
+        if not d.get('destroyed') or not d.get('address'):
+            continue
+        m = re.match(r'\s*(\d+)[A-Za-z]?(?:\s*-\s*\d+[A-Za-z]?)?\s+(.+)', d['address'])
+        spots = addr_toronto.get(norm_address(f'{m.group(1)} {m.group(2)}')) if m else None
+        if not spots or len(spots) != 1:
+            continue
+        pt = shapely.Point(next(iter(spots)))
+        par = p_tree.query(pt, predicate='intersects')
+        cand = [c for c in fp_tree.query(pt, predicate='dwithin', distance=25) if not len(par) or fp_parcel[c] in par]
+        if not cand:
+            continue
+        b_i = min(cand, key=lambda c: shapely.distance(pt, fp[c]))
+        y = d['destroyed']
+        if year[b_i] or (era[b_i] >= 0 and ERA_STARTS[era[b_i]] > y):
+            continue
+        after_year[b_i] = y
+        era[b_i] = era_of_year(min(y + 1, 2026))
+        hits += 1
+    log('built after a destroyed building', hits)
 
 # One joined building, mixed dates: pieces cut along old lot lines can keep
 # the 2003 map's era while another piece has a recent year (Regent Park's
@@ -771,7 +818,7 @@ log('grid cells', len(cells))
 tmp = os.path.join(SRC, 'buildings.geojsonl')
 with open(tmp, 'w') as out:
     fp_wgs = reproject(fp, 26917, 4326)
-    for g, e, y, oy, gs in zip(fp_wgs, era, year, old_year, guess):
+    for g, e, y, oy, gs, af in zip(fp_wgs, era, year, old_year, guess, after_year):
         if g.is_empty:
             continue
         props = {'e': int(e)}
@@ -779,6 +826,8 @@ with open(tmp, 'w') as out:
             props['y'] = int(y)
         if gs:
             props['g'] = 1
+        if af and not y:
+            props['af'] = int(af)
         # Two dates when the original building's era differs from the
         # current one: drawn as stripes of the older colour.
         if oy and (e < 0 or era_of_year(oy) < e):

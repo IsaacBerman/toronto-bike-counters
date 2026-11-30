@@ -28,7 +28,7 @@ export function builtAlpha(props, year) {
   if (props.y) return props.y <= year ? 1 : 0;
   const era = ERAS[props.e];
   if (!era) return 1; // undated buildings stay as they are
-  const to = props.g ? 2026 : era.to; // "after 2003 (estimate)"
+  const to = props.g || props.af ? 2026 : era.to; // open-ended "after" dates
   if (to <= year) return 1;
   return era.from <= year ? 0.3 : 0;
 }

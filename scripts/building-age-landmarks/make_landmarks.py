@@ -67,6 +67,7 @@ MANUAL = [
     ('Fairmont Royal York', '100 Front St W', 1929, None),
     ('St. Lawrence Hall', '157 King St E', 1850, None),
     ('Rogers Centre', '1 Blue Jays Way', 1989, None),
+    ('Scotiabank Arena', '40 Bay St', 1999, None),
     ('Art Gallery of Ontario', '317 Dundas St W', 2008, 1918),
     ('Royal Ontario Museum', "100 Queen's Park", 2007, 1914),
     ('Royal Conservatory TELUS Centre', '273 Bloor St W', 2009, 1881),
@@ -138,5 +139,9 @@ for r in out:
     if k not in by or rank >= by[k][1]:
         by[k] = (r, rank)
 by = {k: v[0] for k, v in by.items()}
+# Applied in order, later ones winning: Wikidata, TOBuilt, the Wikipedia
+# lists, then entries checked by hand.
+RANK = {'checked by hand': 3, 'wikipedia tallest list': 2, 'wikipedia U of T list': 2, 'ACO Toronto TOBuilt': 1}
+by = dict(sorted(by.items(), key=lambda kv: RANK.get(kv[1]['src'], 0)))
 json.dump(list(by.values()), open('in/landmarks.json', 'w'), indent=0)
 print(len(by), 'landmarks;', sum(1 for r in by.values() if r['addr']), 'with address')
