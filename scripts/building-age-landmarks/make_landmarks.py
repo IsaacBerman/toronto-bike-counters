@@ -108,8 +108,8 @@ MANUAL_POINTS = [
     ('Central Technical School Bathurst Building', 1967, -79.409548, 43.663603),
     ('Central Technical School Art Centre (Macy DuBois)', 1962, -79.408709, 43.664003),
     # Regent Park: the building holding Daniels Spectrum (opened 2012),
-    # south-east corner of Dundas and Sackville.
-    ('Daniels Spectrum building', 2012, -79.36199, 43.65927),
+    # 585 Dundas St E (Government of Canada release; Wikidata).
+    ('Daniels Spectrum building', 2012, -79.36207, 43.65991),
 ]
 # Buildings dated only to an era, from the City's aerial photos: the year is
 # an anchor inside the era, not shown. (name, address, anchor year, note)
