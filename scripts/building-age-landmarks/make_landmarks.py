@@ -1,5 +1,5 @@
 """Combine the tallest-buildings list and Wikidata into landmarks.json."""
-import json, re
+import json, os, re
 from collections import defaultdict
 # Types where the date belongs to the building itself, not an organisation.
 BUILDING_TYPES = {
@@ -86,15 +86,30 @@ MANUAL = [
     ('St. Lawrence Centre for the Arts', '27 Front St E', 1970, None),
     ('Scarborough Civic Centre', '150 Borough Dr', 1973, None),
     ('Canada Permanent Building', '320 Bay St', 1930, None),
+    ('Central Technical School', '725 Bathurst St', 1915, None),
 ]
+# Buildings without their own address point, placed by a point inside the
+# footprint: (name, year, lon, lat).
+MANUAL_POINTS = [
+    # Central Technical School's 1960s buildings north of the 1915 main
+    # building (ACO Toronto; City heritage report; Wikipedia).
+    ('Central Technical School Bathurst Building', 1967, -79.409548, 43.663603),
+    ('Central Technical School Art Centre (Macy DuBois)', 1962, -79.408709, 43.664003),
+]
+for name, yr, lon, lat in MANUAL_POINTS:
+    out.append({'name': name, 'year': yr, 'lon': lon, 'lat': lat, 'addr': None, 'height': None,
+                'src': 'checked by hand', 'original': None})
 for name, addr, yr, orig in MANUAL:
     out.append({'name': name, 'year': yr, 'lon': None, 'lat': None, 'addr': addr, 'height': None,
                 'src': 'checked by hand', 'original': orig})
-# Hand-checked entries win, then the tallest list, then Wikidata.
+# U of T buildings (uoft_landmarks.py).
+if os.path.exists('uoft_landmarks.json'):
+    out += json.load(open('uoft_landmarks.json'))
+# Hand-checked entries win, then the Wikipedia lists, then Wikidata.
 by = {}
 for r in out:
     k = re.sub(r'\W', '', r['name'].lower())
-    rank = {'checked by hand': 2, 'wikipedia tallest list': 1}.get(r['src'], 0)
+    rank = {'checked by hand': 2, 'wikipedia tallest list': 1, 'wikipedia U of T list': 1}.get(r['src'], 0)
     if k not in by or rank >= by[k][1]:
         by[k] = (r, rank)
 by = {k: v[0] for k, v in by.items()}

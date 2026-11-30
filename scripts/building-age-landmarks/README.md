@@ -12,7 +12,16 @@ buildings with a known completion year.
 
        curl -H "Accept: application/sparql-results+json" --data-urlencode "query@wikidata.rq" https://query.wikidata.org/sparql -o wd2.json
 
-3. Combine, keeping only building types, dropping the entries reviewed by hand
+3. U of T buildings: Wikipedia's "List of University of Toronto buildings"
+   (built years), located by address or by matching names to OpenStreetMap
+   buildings:
+
+       curl "https://en.wikipedia.org/w/api.php?action=parse&page=List_of_University_of_Toronto_buildings&prop=wikitext&format=json&formatversion=2" -o uoft.json
+       python parse_uoft.py             # -> uoft_rows.json
+       python match_uoft.py             # needs osm_campus.json, osm_utsc.json (see its docstring)
+       python uoft_landmarks.py         # -> uoft_landmarks.json
+
+4. Combine, keeping only building types, dropping the entries reviewed by hand
    as wrong (EXCLUDE), and adding hand-checked iconic buildings (MANUAL):
 
        python make_landmarks.py         # -> in/landmarks.json

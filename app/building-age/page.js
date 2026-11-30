@@ -64,8 +64,9 @@ export default function BuildingAgePage() {
             </li>
             <li>
               All years, landmarks:{' '}
-              {link('https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Toronto', 'Wikipedia')} and{' '}
-              {link('https://www.wikidata.org/', 'Wikidata')}, checked by hand
+              {link('https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Toronto', 'Wikipedia')},{' '}
+              {link('https://www.wikidata.org/', 'Wikidata')} and{' '}
+              {link('https://www.openstreetmap.org/copyright', 'OpenStreetMap')}
             </li>
             <li>
               All years, apartments:{' '}

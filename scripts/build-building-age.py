@@ -208,6 +208,7 @@ off = np.where(covered < 0.5 * whole_area)[0]
 fp = np.concatenate([parts, whole[off]])
 fp_h = np.concatenate([whole_h[wi], whole_h[off]])  # tallest part, metres
 fp_parcel = np.concatenate([pi, np.full(len(off), -1)])
+fp_whole = np.concatenate([wi, off])  # which merged building each piece was cut from
 fp_area = shapely.area(fp)
 fp_pt = shapely.point_on_surface(fp)
 fp_tree = shapely.STRtree(fp)
@@ -537,6 +538,9 @@ log('landmarks')
 review = []
 applied = 0
 landmark_year = {}  # building -> year from an earlier landmark
+siblings = {}
+for i, w_ in enumerate(fp_whole):
+    siblings.setdefault(w_, []).append(i)
 for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
     b_i, how = None, ''
     spots = addr_toronto.get(norm_address(lm['addr'])) if lm.get('addr') else None
@@ -554,6 +558,15 @@ for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
         if len(inside):
             b_i = max(inside, key=lambda c: fp_area[c])
             how = 'coordinate'
+        elif lm.get('near'):
+            # Precise points (the middle of an OpenStreetMap building) can land
+            # in a courtyard: take the nearest footprint within 15 m on the lot.
+            par = p_tree.query(pt, predicate='intersects')
+            cand = [c for c in fp_tree.query(pt, predicate='dwithin', distance=15)
+                    if not len(par) or fp_parcel[c] in par]
+            if cand:
+                b_i = min(cand, key=lambda c: shapely.distance(pt, fp[c]))
+                how = 'near coordinate'
     status = ''
     if b_i is None:
         status = 'no building found'
@@ -578,7 +591,18 @@ for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
             old_year[b_i] = min(lm['year'], prev)
         elif lm.get('original'):
             old_year[b_i] = lm['original']
+        elif lm['src'] == 'checked by hand':
+            # Checked entries also settle the original date: clear one a
+            # misplaced heritage record left behind.
+            old_year[b_i] = 0
         landmark_year[b_i] = y_new
+        # A landmark spanning several lots (the SkyDome) was cut into pieces;
+        # give its date to the other pieces too, where nothing else dates them.
+        for o in siblings.get(fp_whole[b_i], ()):
+            if o != b_i and era[o] < 0 and not year[o]:
+                year[o], era[o] = y_new, era_of_year(y_new)
+                if old_year[b_i]:
+                    old_year[o] = old_year[b_i]
         applied += 1
         status = 'applied'
     review.append([lm['name'], lm['year'], lm['src'], how, before, status])
