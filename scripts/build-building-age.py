@@ -136,7 +136,7 @@ whole, whole_h = whole[solid], whole_h[solid]
 # the older one is gone; drop it so the newest building stands.
 mf_path = os.path.join(SRC, 'massing_first.json')
 if os.path.exists(mf_path):
-    recent_pts = [m for m in json.load(open(mf_path)) if m['first'] >= 2018]
+    recent_pts = [m for m in json.load(open(mf_path)) if m['first'] >= 2018 or (m['first'] == 2017 and m['src'] in ('Site Plan', '3D Model'))]
     rp = shapely.points(np.array([to_utm.transform(m['lon'], m['lat']) for m in recent_pts]))
     a, b = shapely.STRtree(whole).query(rp, predicate='within')
     rp_area = np.array([recent_pts[i]['area'] for i in a])
@@ -259,13 +259,15 @@ in2016 = overlap / np.maximum(fp_area, 1)  # share of each building covered in 2
 new16 = (in2016 < 0.2) & (fp_area > 25)
 
 # The City adds new buildings to the massing each year. A building made up
-# mostly of parts that first appear in the 2018-2025 snapshots went up
+# mostly of parts that first appear in the 2018-2025 snapshots (or in 2017
+# when added from a site plan or 3D model; 2017's survey-derived parts are
+# noise from a dataset version change) went up
 # recently, even where it overlaps an old outline from 2016 (Regent Park).
 # massing_first.json comes from scripts/building-age-massing-years.py; tested
 # against closed permits, 90% of these were finished 2015 or later.
 mf_path = os.path.join(SRC, 'massing_first.json')
 if os.path.exists(mf_path):
-    mf = [m for m in json.load(open(mf_path)) if m['first'] >= 2018]
+    mf = [m for m in json.load(open(mf_path)) if m['first'] >= 2018 or (m['first'] == 2017 and m['src'] in ('Site Plan', '3D Model'))]
     mpts = shapely.points(np.array([to_utm.transform(m['lon'], m['lat']) for m in mf]))
     a, b = fp_tree.query(mpts, predicate='intersects')
     new_area = np.zeros(n)
