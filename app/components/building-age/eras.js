@@ -32,3 +32,27 @@ export function builtAlpha(props, year) {
   if (to <= year) return 1;
   return era.from <= year ? 0.3 : 0;
 }
+
+// Height mode: tallest part of each building, in metres (the `h` property).
+export const HEIGHTS = [
+  { label: 'Under 5 m', short: '<5 m', color: '#1d3557', from: 0 },
+  { label: '5–10 m', short: '5', color: '#1f5a85', from: 5 },
+  { label: '10–20 m', short: '10', color: '#1f82a3', from: 10 },
+  { label: '20–40 m', short: '20', color: '#2aa8a8', from: 20 },
+  { label: '40–80 m', short: '40', color: '#5cc79a', from: 40 },
+  { label: '80–150 m', short: '80', color: '#b3e383', from: 80 },
+  { label: '150 m and up', short: '150', color: '#f4f47c', from: 150 },
+];
+
+export function heightBin(h) {
+  if (!h) return -1;
+  let b = 0;
+  HEIGHTS.forEach((x, i) => {
+    if (h >= x.from) b = i;
+  });
+  return b;
+}
+
+export function heightColor(h) {
+  return HEIGHTS[heightBin(h)]?.color ?? UNKNOWN_COLOR;
+}

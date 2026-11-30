@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play, X } from 'lucide-react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
-import { ERAS, UNKNOWN_COLOR, builtAlpha, eraColor } from './eras';
+import { ERAS, HEIGHTS, UNKNOWN_COLOR, builtAlpha, eraColor, heightBin, heightColor } from './eras';
 import { buildingsInBoundary } from './boundaryStats';
 
 const TILES = '/building-age/toronto.pmtiles';
@@ -34,14 +34,15 @@ function oldFrom(props) {
   return props.oy || ERAS[props.oe]?.from || null;
 }
 
-function describe(props) {
+function describe(props, mode) {
   const text = describeDate(props);
   const main = SOURCES[props.s];
   const old = SOURCES[props.os];
   let src = null;
   if (main && old && old !== main) src = `Sources: ${old} (older part), ${main}`;
   else if (main || old) src = `Source: ${main || old}`;
-  return src ? `${text}<br><span style="opacity:0.7;font-size:11px">${src}</span>` : text;
+  const height = mode === 'height' && props.h ? `<br>Height ${props.h} m` : '';
+  return `${text}${height}${src ? `<br><span style="opacity:0.7;font-size:11px">${src}</span>` : ''}`;
 }
 
 function describeDate(props) {
@@ -104,12 +105,13 @@ class StripeSymbolizer {
 
 const STRIPE_SWATCH = `repeating-linear-gradient(-45deg, ${ERAS[0].color} 0 2px, ${ERAS[8].color} 2px 6px)`;
 
-// The legend is also the filter: pick an era to dim the rest.
-function Legend({ picked, onPick }) {
+// The legend is also the filter: pick an era (or height band) to dim the rest.
+function Legend({ mode, picked, onPick }) {
+  const items = mode === 'height' ? HEIGHTS : ERAS;
   return (
     <div>
-      <div className="flex w-full" role="group" aria-label="Filter by era built">
-        {ERAS.map((era, i) => {
+      <div className="flex w-full" role="group" aria-label={mode === 'height' ? 'Filter by height' : 'Filter by era built'}>
+        {items.map((era, i) => {
           const on = picked === null || picked === i;
           return (
             <button
@@ -136,12 +138,14 @@ function Legend({ picked, onPick }) {
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="flex items-center gap-1.5">
             <span className="inline-block w-3 h-3" style={{ background: UNKNOWN_COLOR }} />
-            Unknown
+            {mode === 'height' ? 'No height' : 'Unknown'}
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-3" style={{ background: STRIPE_SWATCH }} />
-            Older building kept inside a newer one
-          </span>
+          {mode === 'age' && (
+            <span className="flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3" style={{ background: STRIPE_SWATCH }} />
+              Older building kept inside a newer one
+            </span>
+          )}
         </span>
         {picked !== null && (
           <button type="button" className="dd-link-accent" onClick={() => onPick(null)}>
@@ -191,7 +195,7 @@ function YearSlider({ year, onYear, playing, onPlay }) {
 const pct = (n) => `${Math.round(n * 100)}%`;
 
 // Shares of building footprint area inside a drawn boundary.
-function BoundaryPanel({ result, year, onClose }) {
+function BoundaryPanel({ result, year, mode, onClose }) {
   let body;
   if (result.status === 'loading') body = <p className="text-sm">Measuring…</p>;
   else if (result.status === 'error') body = <p className="text-sm">{result.message}</p>;
@@ -202,7 +206,14 @@ function BoundaryPanel({ result, year, onClose }) {
     else {
       const byEra = ERAS.map((_, i) => items.reduce((s, b) => s + (b.e === i ? b.a : 0), 0));
       const dated = byEra.reduce((s, a) => s + a, 0);
-      const unknown = total - dated;
+      const rowItems = mode === 'height' ? HEIGHTS : ERAS;
+      const byRow = mode === 'height'
+        ? HEIGHTS.map((_, i) => items.reduce((s, b) => s + (heightBin(b.h) === i ? b.a : 0), 0))
+        : byEra;
+      const unknown = total - byRow.reduce((s, a) => s + a, 0);
+      const withH = items.filter((b) => b.h);
+      const hArea = withH.reduce((s, b) => s + b.a, 0);
+      const avgH = hArea ? withH.reduce((s, b) => s + b.h * b.a, 0) / hArea : 0;
       let sure = 0;
       let maybe = 0;
       for (const b of items) {
@@ -225,22 +236,22 @@ function BoundaryPanel({ result, year, onClose }) {
           )}
           <table className="w-full text-sm tabular-nums">
             <tbody>
-              {ERAS.map((era, i) => (
+              {rowItems.map((era, i) => (
                 <tr key={era.label}>
                   <td className="py-0.5 pr-2">
                     <span className="inline-block w-3 h-3 mr-2 align-middle" style={{ background: era.color }} />
                     {era.label}
                   </td>
                   <td className="py-0.5 w-24">
-                    <span className="block h-2" style={{ width: pct(byEra[i] / total), background: era.color }} />
+                    <span className="block h-2" style={{ width: pct(byRow[i] / total), background: era.color }} />
                   </td>
-                  <td className="py-0.5 pl-2 text-right">{pct(byEra[i] / total)}</td>
+                  <td className="py-0.5 pl-2 text-right">{pct(byRow[i] / total)}</td>
                 </tr>
               ))}
               <tr>
                 <td className="py-0.5 pr-2">
                   <span className="inline-block w-3 h-3 mr-2 align-middle" style={{ background: UNKNOWN_COLOR }} />
-                  Unknown
+                  {mode === 'height' ? 'No height' : 'Unknown'}
                 </td>
                 <td className="py-0.5 w-24">
                   <span className="block h-2" style={{ width: pct(unknown / total), background: UNKNOWN_COLOR }} />
@@ -249,6 +260,9 @@ function BoundaryPanel({ result, year, onClose }) {
               </tr>
             </tbody>
           </table>
+          {avgH > 0 && (
+            <p className="text-sm mt-2 tabular-nums">Average height {Math.round(avgH)} m</p>
+          )}
           <p className="text-xs mt-2" style={{ color: 'var(--ink-3)' }}>
             Share of building footprint area{year !== null ? '. Built by year counts dated buildings only' : ''}.
           </p>
@@ -279,12 +293,14 @@ export default function BuildingAgeMap() {
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const pickedRef = useRef(null);
+  const modeRef = useRef('age');
   const yearRef = useRef(null);
   const frameRef = useRef(0);
   const leafletRef = useRef(null);
   const drawRef = useRef(null); // { points: [latlng], group }
   const drawingRef = useRef(false);
   const [picked, setPicked] = useState(null);
+  const [mode, setMode] = useState('age');
   const [drawing, setDrawing] = useState(false);
   const [pointCount, setPointCount] = useState(0);
   const [result, setResult] = useState(null);
@@ -331,9 +347,14 @@ export default function BuildingAgeMap() {
             dataLayer: 'g',
             maxzoom: 13,
             symbolizer: new PolygonSymbolizer({
-              fill: (z, f) => eraColor(f?.props.e),
+              fill: (z, f) => (modeRef.current === 'height' ? heightColor(f?.props.h) : eraColor(f?.props.e)),
               opacity: (z, f) => {
                 const p = pickedRef.current;
+                if (modeRef.current === 'height') {
+                  if (!f?.props.h) return 0;
+                  return (p === null || heightBin(f.props.h) === p ? 0.85 : 0.08) * builtAlpha(f.props, yearRef.current);
+                }
+                if (!(f?.props.e >= 0)) return 0;
                 return (p === null || f?.props.e === p ? 0.85 : 0.08) * builtAlpha(f.props, yearRef.current);
               },
               perFeature: true,
@@ -343,9 +364,13 @@ export default function BuildingAgeMap() {
             dataLayer: 'b',
             minzoom: 14,
             symbolizer: new PolygonSymbolizer({
-              fill: (z, f) => eraColor(f?.props.e),
+              fill: (z, f) => (modeRef.current === 'height' ? heightColor(f?.props.h) : eraColor(f?.props.e)),
               opacity: (z, f) => {
                 const p = pickedRef.current;
+                if (modeRef.current === 'height') {
+                  const b = heightBin(f?.props.h);
+                  return (p === null || b === p || b < 0 ? 1 : 0.12) * builtAlpha(f.props, yearRef.current);
+                }
                 return (p === null || f?.props.e === p || f?.props.oe === p || f?.props.e < 0 ? 1 : 0.12) * builtAlpha(f.props, yearRef.current);
               },
               perFeature: true,
@@ -357,6 +382,7 @@ export default function BuildingAgeMap() {
             minzoom: 14,
             filter: (z, f) => f.props.oe === i,
             symbolizer: new StripeSymbolizer(stripeCanvas(createPattern, era.color), (f) => {
+              if (modeRef.current === 'height') return 0;
               const p = pickedRef.current;
               // The older part stood from its own year, before the newer one.
               const y = yearRef.current;
@@ -402,7 +428,16 @@ export default function BuildingAgeMap() {
           map.closeTooltip(tip);
           return;
         }
-        tip.setLatLng(e.latlng).setContent(layerName === 'g' ? `Mostly ${ERAS[f.feature.props.e].label}` : describe(f.feature.props));
+        const fp = f.feature.props;
+        let content;
+        if (layerName === 'b') content = describe(fp, modeRef.current);
+        else if (modeRef.current === 'height') content = fp.h ? `Average height ${fp.h} m` : null;
+        else content = ERAS[fp.e] ? `Mostly ${ERAS[fp.e].label}` : null;
+        if (!content) {
+          map.closeTooltip(tip);
+          return;
+        }
+        tip.setLatLng(e.latlng).setContent(content);
         if (!map.hasLayer(tip)) tip.addTo(map);
       };
       map.on('mousemove', show);
@@ -540,8 +575,9 @@ export default function BuildingAgeMap() {
   useEffect(() => {
     pickedRef.current = picked;
     yearRef.current = year;
+    modeRef.current = mode;
     redraw();
-  }, [picked, year, redraw]);
+  }, [picked, year, mode, redraw]);
 
   useEffect(() => {
     if (!playing) return undefined;
@@ -566,8 +602,28 @@ export default function BuildingAgeMap() {
   return (
     <div>
       <div className="dd-panel p-3 sm:p-4 mb-3">
-        <div className="dd-kicker mb-2" style={{ color: 'var(--ink-2)' }}>Year built</div>
-        <Legend picked={picked} onPick={setPicked} />
+        <div className="flex gap-4 mb-2" role="group" aria-label="Colour buildings by">
+          {[['age', 'Year built'], ['height', 'Height']].map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => {
+                setMode(m);
+                setPicked(null);
+              }}
+              className="dd-kicker"
+              style={{
+                color: mode === m ? 'var(--ink)' : 'var(--ink-3)',
+                borderBottom: mode === m ? '2px solid var(--ink)' : '2px solid transparent',
+                paddingBottom: 2,
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <Legend mode={mode} picked={picked} onPick={setPicked} />
         <YearSlider
           year={year}
           onYear={(y) => {
@@ -584,7 +640,7 @@ export default function BuildingAgeMap() {
           className="w-full rounded-sm overflow-hidden"
           style={{ height: 'min(78vh, 820px)', background: '#0e0e0e' }}
         />
-        {result && <BoundaryPanel result={result} year={year} onClose={cancelBoundary} />}
+        {result && <BoundaryPanel result={result} year={year} mode={mode} onClose={cancelBoundary} />}
       </div>
       <div className="flex flex-wrap items-center gap-3 mt-3 text-sm" style={{ color: 'var(--ink-3)' }}>
         {drawing ? (

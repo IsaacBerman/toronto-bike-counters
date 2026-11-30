@@ -208,6 +208,12 @@ for sr in pr.iterShapeRecords():
         continue
     p_era.append(PARCEL_CLASS.get(sr.record[cls_i], -1))
 p_geoms = shapely.make_valid(np.array(p_geoms, dtype=object))
+# The lot map is in the original NAD83 datum; the massing and address points
+# are WGS84. In Toronto that puts the lots about 1 m south of the buildings,
+# enough to cut a strip off a house onto the next lot (two colours on one
+# house). Measured across 14 neighbourhoods by the shift that leaves the
+# fewest thin strips: 1.0 m north, 0.2 m west, the same everywhere.
+p_geoms = shapely.transform(p_geoms, lambda xy: xy + [-0.2, 1.0])
 p_era = np.array(p_era, dtype=np.int16)
 p_tree = shapely.STRtree(p_geoms)
 
@@ -930,16 +936,26 @@ cells = {}
 for gx, gy, e, a in zip((cx // GRID).astype(int), (cy // GRID).astype(int), era[known], fp_area[known]):
     acc = cells.setdefault((gx, gy), np.zeros(len(ERA_STARTS)))
     acc[e] += a
-log('grid cells', len(cells))
+# Height mode: each cell's footprint-weighted average height, over every
+# building with a height (dated or not).
+hcells = {}
+has_h = fp_h > 0
+for gx, gy, h, a in zip((shapely.get_x(fp_pt)[has_h] // GRID).astype(int), (shapely.get_y(fp_pt)[has_h] // GRID).astype(int),
+                        fp_h[has_h], fp_area[has_h]):
+    acc = hcells.setdefault((gx, gy), np.zeros(2))
+    acc += (h * a, a)
+log('grid cells', len(cells), 'with heights', len(hcells))
 
 # --- write -------------------------------------------------------------------------
 tmp = os.path.join(SRC, 'buildings.geojsonl')
 with open(tmp, 'w') as out:
     fp_wgs = reproject(fp, 26917, 4326)
-    for g, e, y, oy, gs, af, oe, ds, os_ in zip(fp_wgs, era, year, old_year, guess, after_year, old_era, date_src, old_src):
+    for g, e, y, oy, gs, af, oe, ds, os_, h in zip(fp_wgs, era, year, old_year, guess, after_year, old_era, date_src, old_src, fp_h):
         if g.is_empty:
             continue
         props = {'e': int(e)}
+        if h > 0:
+            props['h'] = int(round(h))  # tallest part, metres
         if e >= 0 and ds:
             props['s'] = int(ds)
         if y:
@@ -963,12 +979,16 @@ with open(tmp, 'w') as out:
             'tippecanoe': {'layer': 'b', 'minzoom': 13},
             'geometry': shapely.geometry.mapping(shapely.set_precision(g, 1e-6)),
         }, separators=(',', ':')) + '\n')
-    for (gx, gy), acc in cells.items():
+    for gx, gy in set(cells) | set(hcells):
         x0, y0 = gx * GRID, gy * GRID
         xs, ys = to_wgs.transform([x0, x0 + GRID, x0 + GRID, x0, x0], [y0, y0, y0 + GRID, y0 + GRID, y0])
+        cp = {'e': int(cells[gx, gy].argmax()) if (gx, gy) in cells else -1}
+        if (gx, gy) in hcells:
+            hs, ha = hcells[gx, gy]
+            cp['h'] = int(round(hs / ha))
         out.write(json.dumps({
             'type': 'Feature',
-            'properties': {'e': int(acc.argmax())},
+            'properties': cp,
             'tippecanoe': {'layer': 'g', 'maxzoom': 13},
             'geometry': {'type': 'Polygon', 'coordinates': [[[round(x, 6), round(y, 6)] for x, y in zip(xs, ys)]]},
         }, separators=(',', ':')) + '\n')
