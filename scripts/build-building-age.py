@@ -584,6 +584,12 @@ for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
         # a mall): keep both, the newer as the fill and the older as stripes.
         prev = landmark_year.get(b_i)
         y_new = max(lm['year'], prev) if prev else lm['year']
+        if lm.get('approx'):
+            # Dated to an era only (from aerial photos): no exact year.
+            year[b_i], era[b_i], old_year[b_i], guess[b_i] = 0, era_of_year(lm['year']), 0, False
+            applied += 1
+            review.append([lm['name'], lm['year'], lm['src'], how, before, 'applied (era only)'])
+            continue
         year[b_i] = y_new
         era[b_i] = era_of_year(y_new)
         guess[b_i] = False

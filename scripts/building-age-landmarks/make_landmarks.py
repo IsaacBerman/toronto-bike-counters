@@ -87,6 +87,14 @@ MANUAL = [
     ('Scarborough Civic Centre', '150 Borough Dr', 1973, None),
     ('Canada Permanent Building', '320 Bay St', 1930, None),
     ('Central Technical School', '725 Bathurst St', 1915, None),
+    # Hospitals (opening years from hospital and Infrastructure Ontario releases).
+    ('Humber River Hospital', '1235 Wilson Ave', 2015, None),
+    ('CAMH Bell Gateway Building', '100 Stokes St', 2012, None),
+    ('Bridgepoint Hospital', '1 Bridgepoint Dr', 2013, None),
+    ('Mount Sinai Hospital', '600 University Ave', 1974, None),
+    ('North York General Hospital', '4001 Leslie St', 1968, None),
+    ('Baycrest Jewish Home for the Aged (Posluns Building)', '3560 Bathurst St', 1968, None),
+    ('Hospital for Sick Children (Atrium; Black Wing 1951)', '555 University Ave', 1993, 1951),
 ]
 # Buildings without their own address point, placed by a point inside the
 # footprint: (name, year, lon, lat).
@@ -96,6 +104,17 @@ MANUAL_POINTS = [
     ('Central Technical School Bathurst Building', 1967, -79.409548, 43.663603),
     ('Central Technical School Art Centre (Macy DuBois)', 1962, -79.408709, 43.664003),
 ]
+# Buildings dated only to an era, from the City's aerial photos: the year is
+# an anchor inside the era, not shown. (name, address, anchor year, note)
+MANUAL_ERA = [
+    # Kensington Health site: Doctors Hospital tower in the 1999 photo; the
+    # southern building finished by 2003; the northern one built 2003-2005.
+    ('Kensington Health Centre', '25 Brunswick Ave', 2002),
+    ('Kensington Gardens long-term care', '45 Brunswick Ave', 2004),
+]
+for name, addr, yr in MANUAL_ERA:
+    out.append({'name': name, 'year': yr, 'lon': None, 'lat': None, 'addr': addr, 'height': None,
+                'src': 'checked by hand', 'original': None, 'approx': True})
 for name, yr, lon, lat in MANUAL_POINTS:
     out.append({'name': name, 'year': yr, 'lon': lon, 'lat': lat, 'addr': None, 'height': None,
                 'src': 'checked by hand', 'original': None})
