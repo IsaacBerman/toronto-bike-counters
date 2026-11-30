@@ -551,7 +551,7 @@ export default function BuildingAgeMap() {
       <div className="flex flex-wrap items-center gap-3 mt-3 text-sm" style={{ color: 'var(--ink-3)' }}>
         {drawing ? (
           <>
-            <button type="button" className="dd-btn" onClick={() => finishRef.current()} disabled={pointCount < 3}>
+            <button type="button" className="dd-btn dd-btn-primary" onClick={() => finishRef.current()} disabled={pointCount < 3}>
               Finish boundary
             </button>
             <button type="button" className="dd-btn dd-btn-ghost" onClick={cancelBoundary}>
@@ -561,7 +561,7 @@ export default function BuildingAgeMap() {
           </>
         ) : (
           <>
-            <button type="button" className="dd-btn" onClick={startDrawing}>
+            <button type="button" className="dd-btn dd-btn-primary" onClick={startDrawing}>
               {result ? 'Draw a new boundary' : 'Draw a boundary'}
             </button>
             {result && (
