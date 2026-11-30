@@ -127,11 +127,14 @@ for name, addr, yr, orig in MANUAL:
 # U of T buildings (uoft_landmarks.py).
 if os.path.exists('uoft_landmarks.json'):
     out += json.load(open('uoft_landmarks.json'))
+# ACO Toronto TOBuilt (tobuilt_landmarks.py).
+if os.path.exists('tobuilt_landmarks.json'):
+    out += json.load(open('tobuilt_landmarks.json'))
 # Hand-checked entries win, then the Wikipedia lists, then Wikidata.
 by = {}
 for r in out:
     k = re.sub(r'\W', '', r['name'].lower())
-    rank = {'checked by hand': 2, 'wikipedia tallest list': 1, 'wikipedia U of T list': 1}.get(r['src'], 0)
+    rank = {'checked by hand': 3, 'wikipedia tallest list': 2, 'wikipedia U of T list': 2, 'ACO Toronto TOBuilt': 1}.get(r['src'], 0)
     if k not in by or rank >= by[k][1]:
         by[k] = (r, rank)
 by = {k: v[0] for k, v in by.items()}

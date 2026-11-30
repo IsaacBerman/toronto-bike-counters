@@ -21,7 +21,13 @@ buildings with a known completion year.
        python match_uoft.py             # needs osm_campus.json, osm_utsc.json (see its docstring)
        python uoft_landmarks.py         # -> uoft_landmarks.json
 
-4. Combine, keeping only building types, dropping the entries reviewed by hand
+4. ACO Toronto's TOBuilt database (https://www.acotoronto.ca/tobuilt.php,
+   "An Open Source Database"; facts only, credited on the page):
+
+       python aco_crawl.py              # ~19,200 pages, polite, resumable -> tobuilt.jsonl
+       python tobuilt_landmarks.py      # completed, dated, with a street number -> tobuilt_landmarks.json
+
+5. Combine, keeping only building types, dropping the entries reviewed by hand
    as wrong (EXCLUDE), and adding hand-checked iconic buildings (MANUAL):
 
        python make_landmarks.py         # -> in/landmarks.json
