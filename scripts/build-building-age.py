@@ -250,6 +250,12 @@ year = np.zeros(n, dtype=np.int16)
 # Heritage register year of the original building at the address. Kept
 # apart from `year` so a facade kept under a newer building can show both.
 old_year = np.zeros(n, dtype=np.int16)
+# Where each date came from, as a code. The tooltip names them, so these must
+# match SOURCES in app/components/building-age/BuildingAgeMap.js.
+S_2003, S_MASSING, S_HEIGHT, S_HERITAGE, S_CITY, S_APT, S_CONDO, S_PERMIT, \
+    S_WIKIDATA, S_TOBUILT, S_WIKIPEDIA, S_HAND, S_RENO = range(1, 14)
+date_src = np.where(era >= 0, S_2003, 0).astype(np.int8)
+old_src = np.zeros(n, dtype=np.int8)
 log(n, 'buildings after cutting; parcel era', sorted(Counter(era.tolist()).items()))
 
 # --- 2. new since 2016 -------------------------------------------------------
@@ -293,6 +299,7 @@ mostly_new = new_by_whole[fp_whole] >= 0.5 * whole_area[fp_whole]
 log('pieces of mostly-new buildings marked new', int((mostly_new & ~new16).sum()))
 new16 |= mostly_new
 era[new16] = 8
+date_src[new16] = S_MASSING
 
 # The 2003 map shows what stood on each lot in 2003. A lot it dates before
 # 1946 that now holds a tower over 30 m was almost certainly rebuilt after
@@ -303,6 +310,7 @@ parcel_era = np.where(fp_parcel >= 0, p_era[np.maximum(fp_parcel, 0)], -1)
 rebuilt = (parcel_era >= 0) & (parcel_era <= 3) & (fp_h > 30) & (fp_area > 300) & ~new16
 era[rebuilt] = 7
 guess[rebuilt] = True
+date_src[rebuilt] = S_HEIGHT
 log('tall on pre-1946 lot, so after 2003', int(rebuilt.sum()))
 log('new since 2016', int(new16.sum()))
 
@@ -325,7 +333,7 @@ for r in csv.DictReader(open(os.path.join(SRC, 'addr.csv'), encoding='utf-8')):
     addr_no_ward.setdefault(f'{num} {street}', set()).add((round(x), round(y)))
 
 
-def match_points(points, years, accept=None, original=False, kinds=None, max_dist=15, earliest=False, name=''):
+def match_points(points, years, accept=None, original=False, kinds=None, max_dist=15, earliest=False, name='', source=0):
     """Give each point's year to the nearest building within 15 m on the same
     lot (address points often sit on the lot's frontage rather than on the
     roof). A point on no lot takes the nearest building. Later years win,
@@ -374,10 +382,12 @@ def match_points(points, years, accept=None, original=False, kinds=None, max_dis
         verdict = accept(b_i, years[p_i], kinds[p_i]) if accept else True
         if verdict and original:
             old_year[b_i] = years[p_i]
+            old_src[b_i] = source
         if verdict != True:
             continue
         hits += 1
         year[b_i] = years[p_i]
+        date_src[b_i] = source
         era[b_i] = era_of_year(years[p_i])
         if guess[b_i]:
             guess_test[b_i] = years[p_i]
@@ -478,7 +488,7 @@ for sel, dist in ((house, 10), (~house, 25)):
     log('heritage', 'houses' if dist == 10 else 'other', int(sel.sum()), 'matched', match_points(
         [p for p, k in zip(pts, sel) if k], [y for y, k in zip(yrs, sel) if k],
         plausible_old, original=True, kinds=kinds[sel], max_dist=dist,
-        earliest=True, name='heritage register'))
+        earliest=True, name='heritage register', source=S_HERITAGE))
 
 # A heritage listing on the lot means the old building is still there, so
 # undo the "tall, so rebuilt after 2003" estimate for it (Casa Loma's towers).
@@ -492,6 +502,7 @@ undo = np.unique(b[same])
 undo = undo[guess[undo]]
 era[undo] = parcel_era[undo]
 guess[undo] = False
+date_src[undo] = np.where(era[undo] >= 0, S_2003, 0)
 log('estimate undone on heritage-listed buildings', len(undo))
 
 # --- 4. City-owned buildings ------------------------------------------------------
@@ -520,7 +531,7 @@ def fits_floor_area(b_i, y, floor_area):
 
 
 log('city buildings', len(pts), 'matched', match_points(
-    pts, yrs, fits_floor_area, kinds=gfa, max_dist=25, name='City building inventory'))
+    pts, yrs, fits_floor_area, kinds=gfa, max_dist=25, name='City building inventory', source=S_CITY))
 
 # --- 5. apartment registration -------------------------------------------------------
 log('apartments')
@@ -536,7 +547,7 @@ for r in csv.DictReader(open(os.path.join(SRC, 'apt.csv'), encoding='utf-8', err
     if key in addr_by_text:
         pts.append(addr_by_text[key])
         yrs.append(int(y))
-log('apartments', len(pts), 'matched', match_points(pts, yrs, name='apartment registry'))
+log('apartments', len(pts), 'matched', match_points(pts, yrs, name='apartment registry', source=S_APT))
 
 # --- 5b. registered condominiums ---------------------------------------------------
 # A condo registers once it's built, so registration year stands in for the
@@ -553,7 +564,7 @@ for row in ws.iter_rows(values_only=True):
     if len(spots) == 1:
         pts.append(next(iter(spots)))
         yrs.append(row[3].year)
-log('condos', len(pts), 'matched', match_points(pts, yrs, name='condo registrations'))
+log('condos', len(pts), 'matched', match_points(pts, yrs, name='condo registrations', source=S_CONDO))
 
 # --- 6. new building permits -------------------------------------------------------
 log('permits')
@@ -588,7 +599,7 @@ for houses in (True, False):
     geos = [g for g, (y, h, c) in latest.items() if h == houses]
     log('permit addresses', 'houses' if houses else 'other', len(geos), 'matched', match_points(
         [addr_pt[g] for g in geos], [latest[g][0] for g in geos], None if houses else plausible_new,
-        kinds=[latest[g][2] for g in geos], name='permits ' + ('houses' if houses else 'other')))
+        kinds=[latest[g][2] for g in geos], name='permits ' + ('houses' if houses else 'other'), source=S_PERMIT))
 
 
 # --- 7. landmarks -------------------------------------------------------------------
@@ -623,6 +634,17 @@ log('landmarks')
 review = []
 applied = 0
 landmark_year = {}  # building -> year from an earlier landmark
+landmark_src = {}  # building -> that landmark's source code
+
+
+def landmark_code(src):
+    if src.startswith('wikidata'):
+        return S_WIKIDATA
+    if src.startswith('ACO'):
+        return S_TOBUILT
+    if src.startswith('wikipedia'):
+        return S_WIKIPEDIA
+    return S_HAND
 siblings = {}
 for i, w_ in enumerate(fp_whole):
     siblings.setdefault(w_, []).append(i)
@@ -680,28 +702,38 @@ for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
         if lm.get('approx'):
             # Dated to an era only (from aerial photos): no exact year.
             year[b_i], era[b_i], old_year[b_i], guess[b_i] = 0, era_of_year(lm['year']), 0, False
+            date_src[b_i], old_src[b_i] = landmark_code(lm['src']), 0
             applied += 1
             review.append([lm['name'], lm['year'], lm['src'], how, before, 'applied (era only)'])
             continue
+        code = landmark_code(lm['src'])
         year[b_i] = y_new
         era[b_i] = era_of_year(y_new)
         guess[b_i] = False
+        prev_code = landmark_src.get(b_i, code)
+        date_src[b_i] = code if y_new == lm['year'] else prev_code
         if prev and prev != lm['year']:
             old_year[b_i] = min(lm['year'], prev)
+            old_src[b_i] = code if lm['year'] < prev else prev_code
         elif lm.get('original'):
             old_year[b_i] = lm['original']
+            old_src[b_i] = code
         elif lm['src'] == 'checked by hand':
             # Checked entries also settle the original date: clear one a
             # misplaced heritage record left behind.
             old_year[b_i] = 0
+            old_src[b_i] = 0
         landmark_year[b_i] = y_new
+        landmark_src[b_i] = date_src[b_i]
         # A landmark spanning several lots (the SkyDome) was cut into pieces;
         # give its date to the other pieces too, where nothing else dates them.
         for o in siblings.get(fp_whole[b_i], ()):
             if o != b_i and era[o] < 0 and not year[o]:
                 year[o], era[o] = y_new, era_of_year(y_new)
+                date_src[o] = date_src[b_i]
                 if old_year[b_i]:
                     old_year[o] = old_year[b_i]
+                    old_src[o] = old_src[b_i]
         applied += 1
         status = 'applied'
     review.append([lm['name'], lm['year'], lm['src'], how, before, status])
@@ -737,6 +769,7 @@ if os.path.exists(dem_path):
             continue
         after_year[b_i] = y
         era[b_i] = era_of_year(min(y + 1, 2026))
+        date_src[b_i] = S_TOBUILT
         hits += 1
     log('built after a destroyed building', hits)
 
@@ -753,6 +786,12 @@ np.maximum.at(newest, fp_whole, np.where(modern, year, 0))
 lot_only = (year == 0) & (old_year == 0) & (era < 7) & ~guess
 take = lot_only & (modern_area[fp_whole] >= 0.3 * whole_area[fp_whole]) & (modern_area[fp_whole] > 0)
 yr_new = newest[fp_whole]
+# The source of that newest piece (or of the massing, when none has a year).
+newest_src = np.full(len(whole), S_MASSING, dtype=np.int8)
+for i in np.where(modern & (year > 0))[0]:
+    if year[i] == newest[fp_whole[i]]:
+        newest_src[fp_whole[i]] = date_src[i]
+date_src[take] = newest_src[fp_whole[take]]
 year[take & (yr_new > 0)] = yr_new[take & (yr_new > 0)]
 era[take] = np.where(yr_new[take] > 0, np.vectorize(era_of_year)(np.maximum(yr_new[take], 1)), 8)
 log('older lot dates on mostly-modern buildings replaced by the newest', int(take.sum()))
@@ -804,7 +843,9 @@ def renovate(b_i, y, kind=None):
         old_year[b_i] = year[b_i]
     else:
         old_era[b_i] = era[b_i]
+    old_src[b_i] = date_src[b_i]
     year[b_i], era[b_i] = y, era_of_year(y)
+    date_src[b_i] = S_RENO
     reno_hits.append(b_i)
     return False  # already applied
 
@@ -895,10 +936,12 @@ log('grid cells', len(cells))
 tmp = os.path.join(SRC, 'buildings.geojsonl')
 with open(tmp, 'w') as out:
     fp_wgs = reproject(fp, 26917, 4326)
-    for g, e, y, oy, gs, af, oe in zip(fp_wgs, era, year, old_year, guess, after_year, old_era):
+    for g, e, y, oy, gs, af, oe, ds, os_ in zip(fp_wgs, era, year, old_year, guess, after_year, old_era, date_src, old_src):
         if g.is_empty:
             continue
         props = {'e': int(e)}
+        if e >= 0 and ds:
+            props['s'] = int(ds)
         if y:
             props['y'] = int(y)
         if gs:
@@ -912,6 +955,8 @@ with open(tmp, 'w') as out:
             props['oe'] = era_of_year(oy)
         elif oe >= 0 and oe < e:
             props['oe'] = int(oe)  # older part known only to an era
+        if 'oe' in props and os_:
+            props['os'] = int(os_)
         out.write(json.dumps({
             'type': 'Feature',
             'properties': props,

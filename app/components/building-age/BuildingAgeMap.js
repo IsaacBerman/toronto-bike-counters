@@ -10,12 +10,41 @@ const TILES = '/building-age/toronto.pmtiles';
 const FIRST_YEAR = 1800;
 const LAST_YEAR = 2026;
 
+// Where a date came from: the `s` and `os` codes in the tiles, set by
+// scripts/build-building-age.py (S_2003 = 1 ... S_RENO = 13).
+const SOURCES = [
+  null,
+  'U of T construction dates map',
+  '3D Massing (new since 2016)',
+  'estimate from building height',
+  'Heritage Register',
+  'City building inventory',
+  'Apartment Building Registration',
+  'Registered Condominiums',
+  'building permit',
+  'Wikidata',
+  'TOBuilt (ACO Toronto)',
+  'Wikipedia',
+  'Wikipedia',
+  'building permit (new storey added)',
+];
+
 // The year the older part of a two-date building stood from.
 function oldFrom(props) {
   return props.oy || ERAS[props.oe]?.from || null;
 }
 
 function describe(props) {
+  const text = describeDate(props);
+  const main = SOURCES[props.s];
+  const old = SOURCES[props.os];
+  let src = null;
+  if (main && old && old !== main) src = `Sources: ${old} (older part), ${main}`;
+  else if (main || old) src = `Source: ${main || old}`;
+  return src ? `${text}<br><span style="opacity:0.7;font-size:11px">${src}</span>` : text;
+}
+
+function describeDate(props) {
   let main = null;
   if (props.y) main = String(props.y);
   else if (props.af) main = `after ${props.af}`;
