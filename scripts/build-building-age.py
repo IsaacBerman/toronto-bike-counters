@@ -129,6 +129,29 @@ whole_h = np.array([max(r[_mf.index('AVG_HEIGHT')] or 0, r[_mf.index('MAX_HEIGHT
 log('merging building parts')
 solid = ~shapely.is_empty(whole)
 whole, whole_h = whole[solid], whole_h[solid]
+
+# The massing keeps some demolished buildings: a replacement is added as new
+# parts on top of the old outline (Regent Park). Where a part first added in
+# 2018 or later overlaps an older part by a fifth of the older part's area,
+# the older one is gone; drop it so the newest building stands.
+mf_path = os.path.join(SRC, 'massing_first.json')
+if os.path.exists(mf_path):
+    recent_pts = [m for m in json.load(open(mf_path)) if m['first'] >= 2018]
+    rp = shapely.points(np.array([to_utm.transform(m['lon'], m['lat']) for m in recent_pts]))
+    a, b = shapely.STRtree(whole).query(rp, predicate='within')
+    rp_area = np.array([recent_pts[i]['area'] for i in a])
+    same = np.abs(shapely.area(whole[b]) - rp_area) <= 0.1 * np.maximum(rp_area, 1)
+    recent_part = np.zeros(len(whole), bool)
+    recent_part[b[same]] = True
+    a, b = shapely.STRtree(whole).query(whole, predicate='intersects')
+    pick = (a != b) & recent_part[a] & ~recent_part[b]
+    a, b = a[pick], b[pick]
+    inter = shapely.area(shapely.intersection(whole[a], whole[b], grid_size=0.01))
+    gone = np.unique(b[inter > 0.2 * shapely.area(whole[b])])
+    keep = np.ones(len(whole), bool)
+    keep[gone] = False
+    whole, whole_h = whole[keep], whole_h[keep]
+    log('demolished parts under newer ones dropped', len(gone))
 a, b = shapely.STRtree(whole).query(whole, predicate='intersects')
 keep = a < b
 a, b = a[keep], b[keep]
@@ -250,6 +273,15 @@ if os.path.exists(mf_path):
     recent = (new_area >= 0.5 * fp_area) & (fp_area > 25)
     log('mostly 2018+ massing parts', int(recent.sum()), 'of which not already new since 2016', int((recent & ~new16).sum()))
     new16 |= recent
+
+# A new building that straddles old lot lines gets cut into pieces, and a
+# piece on its own may not look new. If most of the joined building is new,
+# every piece is.
+new_by_whole = np.zeros(len(whole))
+np.add.at(new_by_whole, fp_whole, np.where(new16, fp_area, 0))
+mostly_new = new_by_whole[fp_whole] >= 0.5 * whole_area[fp_whole]
+log('pieces of mostly-new buildings marked new', int((mostly_new & ~new16).sum()))
+new16 |= mostly_new
 era[new16] = 8
 
 # The 2003 map shows what stood on each lot in 2003. A lot it dates before
@@ -635,6 +667,23 @@ with open(os.path.join(SRC, 'landmarks_review.csv'), 'w', newline='') as fh:
     w.writerow(['name', 'year', 'source', 'placed by', 'map before', 'status'])
     w.writerows(review)
 log('landmarks', len(review), 'applied', applied, Counter(r[5].split(':')[0] for r in review))
+
+# One joined building, mixed dates: pieces cut along old lot lines can keep
+# the 2003 map's era while another piece has a recent year (Regent Park's
+# new blocks). Where modern pieces (an exact year from 2004 on, or new since
+# 2016) make up at least 30% of the joined building, the other pieces that
+# only have a lot era take the newest date. Exact and heritage dates stay.
+modern = ((year >= 2004) | new16) & (era >= 0)
+modern_area = np.zeros(len(whole))
+np.add.at(modern_area, fp_whole, np.where(modern, fp_area, 0))
+newest = np.zeros(len(whole), dtype=np.int16)
+np.maximum.at(newest, fp_whole, np.where(modern, year, 0))
+lot_only = (year == 0) & (old_year == 0) & (era < 7) & ~guess
+take = lot_only & (modern_area[fp_whole] >= 0.3 * whole_area[fp_whole]) & (modern_area[fp_whole] > 0)
+yr_new = newest[fp_whole]
+year[take & (yr_new > 0)] = yr_new[take & (yr_new > 0)]
+era[take] = np.where(yr_new[take] > 0, np.vectorize(era_of_year)(np.maximum(yr_new[take], 1)), 8)
+log('older lot dates on mostly-modern buildings replaced by the newest', int(take.sum()))
 
 log('final', sorted(Counter(era.tolist()).items()))
 if guess_test:
