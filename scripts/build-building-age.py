@@ -6,7 +6,8 @@ Sources, in order of precedence (later ones override earlier):
      Marcel Fortin (U of T Map & Data Library, CC BY-NC 4.0):
      https://doi.org/10.5683/SP3/UCAWTY
   2. Footprints in the 2025 3D Massing that don't overlap anything in the
-     2016 3D Massing: built 2016 or later.
+     2016 3D Massing, or are mostly made of parts first added in the 2018-2025
+     yearly snapshots (massing_first.json): built 2015 or later.
   3. Heritage Register construction year, by its address point: exact year.
   4. City-owned buildings (SAPRE inventory, City GIS server): exact year.
   5. Apartment Building Registration YEAR_BUILT, matched by address: exact year.
@@ -27,6 +28,7 @@ Inputs (download into one folder, pass it as the first argument):
   heritage/       heritage register shapefile (Open Data: heritage-register)
   sapre.json      ArcGIS JSON from gis.toronto.ca cot_geospatial29/FeatureServer/2,
                   where=YR_BUILT>0, outSR=4326
+  massing_first.json  built by scripts/building-age-massing-years.py
   landmarks.json  built by scripts/building-age-landmarks/ (see its README)
   condos.xlsx     App. 2 by municipal address (Open Data:
                   registered-residential-non-residential-condominiums)
@@ -232,6 +234,22 @@ np.add.at(overlap, fi, inter)
 # building rather than a sliver the two surveys traced differently.
 in2016 = overlap / np.maximum(fp_area, 1)  # share of each building covered in 2016
 new16 = (in2016 < 0.2) & (fp_area > 25)
+
+# The City adds new buildings to the massing each year. A building made up
+# mostly of parts that first appear in the 2018-2025 snapshots went up
+# recently, even where it overlaps an old outline from 2016 (Regent Park).
+# massing_first.json comes from scripts/building-age-massing-years.py; tested
+# against closed permits, 90% of these were finished 2015 or later.
+mf_path = os.path.join(SRC, 'massing_first.json')
+if os.path.exists(mf_path):
+    mf = [m for m in json.load(open(mf_path)) if m['first'] >= 2018]
+    mpts = shapely.points(np.array([to_utm.transform(m['lon'], m['lat']) for m in mf]))
+    a, b = fp_tree.query(mpts, predicate='intersects')
+    new_area = np.zeros(n)
+    np.add.at(new_area, b, np.array([mf[i]['area'] for i in a]))
+    recent = (new_area >= 0.5 * fp_area) & (fp_area > 25)
+    log('mostly 2018+ massing parts', int(recent.sum()), 'of which not already new since 2016', int((recent & ~new16).sum()))
+    new16 |= recent
 era[new16] = 8
 
 # The 2003 map shows what stood on each lot in 2003. A lot it dates before
