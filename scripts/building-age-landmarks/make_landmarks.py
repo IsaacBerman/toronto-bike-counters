@@ -107,9 +107,9 @@ MANUAL_POINTS = [
     # building (ACO Toronto; City heritage report; Wikipedia).
     ('Central Technical School Bathurst Building', 1967, -79.409548, 43.663603),
     ('Central Technical School Art Centre (Macy DuBois)', 1962, -79.408709, 43.664003),
-    # Regent Park phase 1 (TOBuilt: 246/252 Sackville St, not in the City's
-    # address points).
-    ('Dundas-Sackville Apartments', 2009, -79.36199, 43.65927),
+    # Regent Park: the building holding Daniels Spectrum (opened 2012),
+    # south-east corner of Dundas and Sackville.
+    ('Daniels Spectrum building', 2012, -79.36199, 43.65927),
 ]
 # Buildings dated only to an era, from the City's aerial photos: the year is
 # an anchor inside the era, not shown. (name, address, anchor year, note)
