@@ -13,7 +13,7 @@ BUILDING_TYPES = {
     'parish church', 'Anglican church', 'Catholic church building', 'United Church of Canada church',
     'Presbyterian church', 'Baptist church', 'Methodist church', 'Gothic Revival church', 'Romanesque Revival church',
     'apartment building', 'mixed-use building', 'high-rise building', 'observation tower', 'water tower',
-    'school building', 'museum building', 'aquarium', 'public aquarium', 'manor house', 'villa', 'heritage building', 'historic house',
+    'school building', 'museum building', 'aquarium', 'public aquarium', 'tower block', 'manor house', 'villa', 'heritage building', 'historic house',
 }
 # Reviewed by hand: the Wikidata date is a founding, business-opening,
 # renovation or museum date rather than when the building went up, the
@@ -30,6 +30,9 @@ EXCLUDE = {
     'Asbury & West United Church', 'Church of St. Mary Magdalene', "St. Volodymyr's Ukrainian Orthodox Cathedral",
     'Lawrence Allen Centre', 'Q1567534',
 }
+# Types whose inception is usually the institution's founding, but whose
+# opening date is the building's: accepted only with an opening date.
+OPENING_ONLY_TYPES = {'public library', 'museum', 'art museum', 'prison', 'fixed construction'}
 SKIP_NAME = re.compile(r'station$|line \d|school$|collegiate|institute$', re.I)
 b = json.load(open('wd2.json'))['results']['bindings']
 items = defaultdict(lambda: {'dates': {}, 'addr': set(), 'h': set(), 'types': set()})
@@ -43,7 +46,8 @@ for r in b:
     if 'typeLabel' in r: it['types'].add(r['typeLabel']['value'])
 out = []
 for qid, it in items.items():
-    if not it['types'] & BUILDING_TYPES or SKIP_NAME.search(it['label']) or it['label'] in EXCLUDE:
+    ok_type = bool(it['types'] & BUILDING_TYPES) or (bool(it['types'] & OPENING_ONLY_TYPES) and 'opening' in it['dates'])
+    if not ok_type or SKIP_NAME.search(it['label']) or it['label'] in EXCLUDE:
         continue
     # Opening date wins; inception is used only when it's the single value.
     ds = it['dates'].get('opening') or it['dates'].get('inception')
@@ -111,6 +115,8 @@ MANUAL_POINTS = [
     # Regent Park: the building holding Daniels Spectrum (opened 2012),
     # 585 Dundas St E (Government of Canada release; Wikidata).
     ('Daniels Spectrum building', 2012, -79.36207, 43.65991),
+    # CP (John Street) Roundhouse, 1929 (heritage register; TOBuilt).
+    ('John Street Roundhouse', 1929, -79.38656, 43.64084),
 ]
 # Buildings dated only to an era, from the City's aerial photos: the year is
 # an anchor inside the era, not shown. (name, address, anchor year, note)

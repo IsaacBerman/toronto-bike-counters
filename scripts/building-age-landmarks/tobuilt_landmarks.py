@@ -31,9 +31,20 @@ for line in open('tobuilt.jsonl'):
     why['kept'] += 1
 # Campus and site records (U of T, Black Creek Pioneer Village, the
 # Distillery) share one address across many buildings; they can't be placed.
-shared = {a for a, c in Counter(o['addr'].upper() for o in out).items() if c > 1}
-why['shared address'] = sum(1 for o in out if o['addr'].upper() in shared)
-why['kept'] -= why['shared address']
-out = [o for o in out if o['addr'].upper() not in shared]
+# If every record at a shared address has the same year, that year holds for
+# whichever building it lands on (the Roundhouse and its towers, all 1929):
+# keep one.
+from collections import defaultdict
+by_addr = defaultdict(list)
+for o in out:
+    by_addr[o['addr'].upper()].append(o)
+kept = []
+for a, os_ in by_addr.items():
+    if len(os_) == 1 or len({o['year'] for o in os_}) == 1:
+        kept.append(os_[0])
+    else:
+        why['shared address'] += len(os_)
+why['kept'] = len(kept)
+out = kept
 json.dump(out, open('tobuilt_landmarks.json', 'w'))
 print(dict(why))

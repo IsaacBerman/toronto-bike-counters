@@ -149,7 +149,12 @@ if os.path.exists(mf_path):
     pick = (a != b) & recent_part[a] & ~recent_part[b]
     a, b = a[pick], b[pick]
     inter = shapely.area(shapely.intersection(whole[a], whole[b], grid_size=0.01))
-    gone = np.unique(b[inter > 0.2 * shapely.area(whole[b])])
+    # Total cover of each older part by newer ones: it's gone only if they
+    # cover at least half of it (a small addition doesn't erase the
+    # Roundhouse).
+    cover = np.zeros(len(whole))
+    np.add.at(cover, b, inter)
+    gone = np.where(cover >= 0.5 * shapely.area(whole))[0]
     keep = np.ones(len(whole), bool)
     keep[gone] = False
     whole, whole_h = whole[keep], whole_h[keep]
