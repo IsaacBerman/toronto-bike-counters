@@ -211,7 +211,7 @@ export default function BuildingAgeMap() {
               fill: (z, f) => eraColor(f?.props.e),
               opacity: (z, f) => {
                 const p = pickedRef.current;
-                return (p === null || f?.props.e === p || f?.props.oe === p ? 1 : 0.12) * builtAlpha(f.props, yearRef.current);
+                return (p === null || f?.props.e === p || f?.props.oe === p || f?.props.e < 0 ? 1 : 0.12) * builtAlpha(f.props, yearRef.current);
               },
               perFeature: true,
             }),

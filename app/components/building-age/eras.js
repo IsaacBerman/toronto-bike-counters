@@ -22,12 +22,12 @@ export function eraColor(e) {
 // How visible a building is when the map shows only what stood by `year`
 // (null: no year chosen). A known year is in or out. An era-only building is
 // faded while `year` falls inside its era, since it may or may not have been
-// built yet. Undated buildings drop out.
+// built yet. Undated buildings are never filtered.
 export function builtAlpha(props, year) {
   if (year === null) return 1;
   if (props.y) return props.y <= year ? 1 : 0;
   const era = ERAS[props.e];
-  if (!era) return 0;
+  if (!era) return 1; // undated buildings stay as they are
   const to = props.g ? 2026 : era.to; // "after 2003 (estimate)"
   if (to <= year) return 1;
   return era.from <= year ? 0.3 : 0;
