@@ -95,6 +95,9 @@ MANUAL = [
     ('North York General Hospital', '4001 Leslie St', 1968, None),
     ('Baycrest Jewish Home for the Aged (Posluns Building)', '3560 Bathurst St', 1968, None),
     ('Hospital for Sick Children (Atrium; Black Wing 1951)', '555 University Ave', 1993, 1951),
+    # One merged footprint: McLaughlin Pavilion 1935, East Wing 2005,
+    # Krembil Discovery Tower 2013.
+    ('Toronto Western Hospital (McLaughlin Pavilion 1935 to Krembil Tower 2013)', '399 Bathurst St', 2013, 1935),
 ]
 # Buildings without their own address point, placed by a point inside the
 # footprint: (name, year, lon, lat).
