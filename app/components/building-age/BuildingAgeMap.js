@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { Pause, Play, X } from 'lucide-react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
 import { ERAS, UNKNOWN_COLOR, builtAlpha, eraColor } from './eras';
+import { buildingsInBoundary } from './boundaryStats';
 
 const TILES = '/building-age/toronto.pmtiles';
 const FIRST_YEAR = 1800;
@@ -150,6 +151,92 @@ function YearSlider({ year, onYear, playing, onPlay }) {
   );
 }
 
+const pct = (n) => `${Math.round(n * 100)}%`;
+
+// Shares of building footprint area inside a drawn boundary.
+function BoundaryPanel({ result, year, onClose }) {
+  let body;
+  if (result.status === 'loading') body = <p className="text-sm">Measuring…</p>;
+  else if (result.status === 'error') body = <p className="text-sm">{result.message}</p>;
+  else {
+    const items = result.items;
+    const total = items.reduce((s, b) => s + b.a, 0);
+    if (!total) body = <p className="text-sm">No buildings inside this boundary.</p>;
+    else {
+      const byEra = ERAS.map((_, i) => items.reduce((s, b) => s + (b.e === i ? b.a : 0), 0));
+      const dated = byEra.reduce((s, a) => s + a, 0);
+      const unknown = total - dated;
+      let sure = 0;
+      let maybe = 0;
+      for (const b of items) {
+        if (!ERAS[b.e] || year === null) continue;
+        const alpha = builtAlpha(b, year);
+        if (alpha === 1) sure += b.a;
+        else if (alpha > 0) maybe += b.a;
+      }
+      body = (
+        <>
+          {year !== null && dated > 0 && (
+            <p className="mb-3">
+              <span className="text-2xl font-bold tabular-nums">{pct(sure / dated)}</span> built by {year}
+              {maybe > 0 && (
+                <span className="block text-xs" style={{ color: 'var(--ink-3)' }}>
+                  up to {pct((sure + maybe) / dated)} counting buildings dated only to a range
+                </span>
+              )}
+            </p>
+          )}
+          <table className="w-full text-sm tabular-nums">
+            <tbody>
+              {ERAS.map((era, i) => (
+                <tr key={era.label}>
+                  <td className="py-0.5 pr-2">
+                    <span className="inline-block w-3 h-3 mr-2 align-middle" style={{ background: era.color }} />
+                    {era.label}
+                  </td>
+                  <td className="py-0.5 w-24">
+                    <span className="block h-2" style={{ width: pct(byEra[i] / total), background: era.color }} />
+                  </td>
+                  <td className="py-0.5 pl-2 text-right">{pct(byEra[i] / total)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td className="py-0.5 pr-2">
+                  <span className="inline-block w-3 h-3 mr-2 align-middle" style={{ background: UNKNOWN_COLOR }} />
+                  Unknown
+                </td>
+                <td className="py-0.5 w-24">
+                  <span className="block h-2" style={{ width: pct(unknown / total), background: UNKNOWN_COLOR }} />
+                </td>
+                <td className="py-0.5 pl-2 text-right">{pct(unknown / total)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="text-xs mt-2" style={{ color: 'var(--ink-3)' }}>
+            Share of building footprint area{year !== null ? '. Built by year counts dated buildings only' : ''}.
+          </p>
+        </>
+      );
+    }
+  }
+  return (
+    <div
+      role="dialog"
+      aria-label="Buildings inside your boundary"
+      className="dd-panel absolute top-3 right-3 z-[1000] p-3 sm:p-4"
+      style={{ width: 'min(20rem, calc(100% - 1.5rem))', maxHeight: 'calc(100% - 1.5rem)', overflowY: 'auto', color: 'var(--ink)' }}
+    >
+      <div className="flex items-center justify-between mb-2">
+        <div className="dd-kicker" style={{ color: 'var(--ink-2)' }}>Inside your boundary</div>
+        <button type="button" onClick={onClose} aria-label="Close and clear boundary" className="p-1">
+          <X size={16} />
+        </button>
+      </div>
+      {body}
+    </div>
+  );
+}
+
 export default function BuildingAgeMap() {
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -157,7 +244,13 @@ export default function BuildingAgeMap() {
   const pickedRef = useRef(null);
   const yearRef = useRef(null);
   const frameRef = useRef(0);
+  const leafletRef = useRef(null);
+  const drawRef = useRef(null); // { points: [latlng], group }
+  const drawingRef = useRef(false);
   const [picked, setPicked] = useState(null);
+  const [drawing, setDrawing] = useState(false);
+  const [pointCount, setPointCount] = useState(0);
+  const [result, setResult] = useState(null);
   const [year, setYear] = useState(null);
   const [playing, setPlaying] = useState(false);
 
@@ -183,6 +276,7 @@ export default function BuildingAgeMap() {
         zoomSnap: 0.5,
       });
       mapRef.current = map;
+      leafletRef.current = L;
 
       L.tileLayer(cartoTileUrl('dark_nolabels'), {
         attribution: CARTO_ATTRIBUTION,
@@ -257,6 +351,7 @@ export default function BuildingAgeMap() {
 
       const tip = L.tooltip({ direction: 'top', offset: [0, -6], opacity: 1 });
       const show = (e) => {
+        if (drawingRef.current) return;
         const hits = layer.queryTileFeaturesDebug(e.latlng.lng, e.latlng.lat, 1).get('');
         const layerName = map.getZoom() >= 14 ? 'b' : 'g';
         // Skip buildings the year slider has hidden.
@@ -273,7 +368,13 @@ export default function BuildingAgeMap() {
         if (!map.hasLayer(tip)) tip.addTo(map);
       };
       map.on('mousemove', show);
-      map.on('click', show);
+      map.on('click', (e) => {
+        if (drawingRef.current) addPointRef.current(e.latlng);
+        else show(e);
+      });
+      map.on('dblclick', () => {
+        if (drawingRef.current) finishRef.current();
+      });
       map.on('mouseout', () => map.closeTooltip(tip));
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -289,6 +390,105 @@ export default function BuildingAgeMap() {
       }
     };
   }, []);
+
+  // --- drawing a boundary ---------------------------------------------------
+  const addPointRef = useRef(() => {});
+  const finishRef = useRef(() => {});
+
+  const clearDrawing = useCallback(() => {
+    drawRef.current?.group.remove();
+    drawRef.current = null;
+    setPointCount(0);
+  }, []);
+
+  const startDrawing = () => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!L || !map) return;
+    clearDrawing();
+    setResult(null);
+    drawRef.current = { points: [], group: L.layerGroup().addTo(map) };
+    drawingRef.current = true;
+    setDrawing(true);
+    map.doubleClickZoom.disable();
+    map.getContainer().style.cursor = 'crosshair';
+    map.closeTooltip();
+  };
+
+  const stopDrawing = useCallback(() => {
+    drawingRef.current = false;
+    setDrawing(false);
+    const map = mapRef.current;
+    if (map) {
+      map.doubleClickZoom.enable();
+      map.getContainer().style.cursor = '';
+    }
+  }, []);
+
+  const redrawShape = (closed) => {
+    const L = leafletRef.current;
+    const d = drawRef.current;
+    d.group.clearLayers();
+    const style = { color: '#ffffff', weight: 2, dashArray: closed ? null : '4 4', fillOpacity: closed ? 0.06 : 0, interactive: false };
+    if (closed) L.polygon(d.points, style).addTo(d.group);
+    else L.polyline(d.points, style).addTo(d.group);
+    if (closed) return;
+    d.points.forEach((p, i) => {
+      const m = L.circleMarker(p, { radius: i === 0 ? 6 : 4, color: '#ffffff', weight: 2, fillColor: '#111', fillOpacity: 1, bubblingMouseEvents: false });
+      // Clicking the first point closes the shape.
+      if (i === 0) m.on('click', (e) => {
+        L.DomEvent.stop(e);
+        finishRef.current();
+      });
+      m.addTo(d.group);
+    });
+  };
+
+  addPointRef.current = (latlng) => {
+    const d = drawRef.current;
+    const map = mapRef.current;
+    if (!d || !map) return;
+    // A double-click also sends two clicks: ignore repeats on the same spot.
+    const last = d.points[d.points.length - 1];
+    if (last && map.latLngToContainerPoint(last).distanceTo(map.latLngToContainerPoint(latlng)) < 6) return;
+    d.points.push(latlng);
+    setPointCount(d.points.length);
+    redrawShape(false);
+  };
+
+  finishRef.current = async () => {
+    const d = drawRef.current;
+    if (!d || d.points.length < 3) return;
+    stopDrawing();
+    redrawShape(true);
+    setResult({ status: 'loading' });
+    try {
+      const items = await buildingsInBoundary(TILES, d.points.map((p) => [p.lng, p.lat]));
+      if (drawRef.current === d) setResult({ status: 'done', items });
+    } catch (err) {
+      if (drawRef.current !== d) return;
+      setResult({
+        status: 'error',
+        message: err.message === 'too big' ? 'That area is too large. Draw a smaller boundary.' : 'Could not read the buildings. Try again.',
+      });
+    }
+  };
+
+  const cancelBoundary = () => {
+    stopDrawing();
+    clearDrawing();
+    setResult(null);
+  };
+
+  useEffect(() => {
+    if (!drawing) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') cancelBoundary();
+      if (e.key === 'Enter') finishRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   // Redraw at most once a frame while the slider is dragged or playing.
   const redraw = useCallback(() => {
@@ -340,11 +540,39 @@ export default function BuildingAgeMap() {
           onPlay={togglePlay}
         />
       </div>
-      <div
-        ref={elRef}
-        className="w-full rounded-sm overflow-hidden"
-        style={{ height: 'min(78vh, 820px)', background: '#0e0e0e' }}
-      />
+      <div className="relative">
+        <div
+          ref={elRef}
+          className="w-full rounded-sm overflow-hidden"
+          style={{ height: 'min(78vh, 820px)', background: '#0e0e0e' }}
+        />
+        {result && <BoundaryPanel result={result} year={year} onClose={cancelBoundary} />}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 mt-3 text-sm" style={{ color: 'var(--ink-3)' }}>
+        {drawing ? (
+          <>
+            <button type="button" className="dd-btn" onClick={() => finishRef.current()} disabled={pointCount < 3}>
+              Finish boundary
+            </button>
+            <button type="button" className="dd-btn dd-btn-ghost" onClick={cancelBoundary}>
+              Cancel
+            </button>
+            <span>Click the map to add points. Click the first point or double-click to finish.</span>
+          </>
+        ) : (
+          <>
+            <button type="button" className="dd-btn" onClick={startDrawing}>
+              {result ? 'Draw a new boundary' : 'Draw a boundary'}
+            </button>
+            {result && (
+              <button type="button" className="dd-btn dd-btn-ghost" onClick={cancelBoundary}>
+                Clear
+              </button>
+            )}
+            {!result && <span>See what share of the buildings inside it come from each period.</span>}
+          </>
+        )}
+      </div>
     </div>
   );
 }
