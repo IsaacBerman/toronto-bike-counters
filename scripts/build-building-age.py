@@ -155,6 +155,12 @@ for site in osm_fixes['replace']:
     whole = np.concatenate([whole[~stale], np.array(parts, dtype=object)])
     whole_h = np.concatenate([whole_h[~stale], [p['h'] for p in site['parts']]])
     log(f"OSM: {site['name']}: {int(stale.sum())} massing parts replaced by {len(parts)}")
+for site in osm_fixes.get('clear', []):
+    area = shapely.union_all([osm_poly(c) for c in site['parts']])
+    over = shapely.area(shapely.intersection(whole, area, grid_size=0.01))
+    gone = over >= 0.3 * shapely.area(whole)
+    whole, whole_h = whole[~gone], whole_h[~gone]
+    log(f"OSM: {site['name']}: {int(gone.sum())} massing parts on construction sites dropped")
 _tree = shapely.STRtree(whole)
 for st in osm_fixes['stations']:
     g = osm_poly(st['coords'])
@@ -525,6 +531,10 @@ def not_a_building(description):
 PART_OF = re.compile(r'includes|fa[cç]ade|portion|retain|incorporat|remnant', re.I)
 pts, yrs, kinds = [], [], []
 listed_pts = []  # every listing, dated or not
+# Listings whose point sits on the wrong building of a shared lot: (lon, lat)
+# inside the listed one. 90 Croatia St is Kent School (1907); its point is on
+# the old Brockton school, now the new Bloor Collegiate.
+HERITAGE_POINT_FIX = {'90  CROATIA ST': (-79.43560, 43.65900)}
 # Use the point geometry (WGS84). The X_COORDINA/Y_COORDINA columns are in an
 # older datum and land about 220 m south of the building.
 for shp, rec in zip(hr.iterShapes(), hr.iterRecords()):
@@ -535,6 +545,8 @@ for shp, rec in zip(hr.iterShapes(), hr.iterRecords()):
     # one (the 1851 asylum wall on CAMH).
     if not_a_building(r['DESCRIPTIO']):
         continue
+    if r['ADDRESS'] in HERITAGE_POINT_FIX:
+        shp.points = [HERITAGE_POINT_FIX[r['ADDRESS']]]
     if shp.points:
         listed_pts.append(to_utm.transform(*shp.points[0]))
     # Ranges ("1913-1927") give the build period; the last year is when the
@@ -765,6 +777,11 @@ for lm in station_lms + landmarks:
     if not status and lm.get('station') and (new16[b_i] or (year[b_i] > lm['year'] and date_src[b_i] in (S_PERMIT, S_CONDO, S_APT))):
         # A station rebuilt or given a new entrance since it opened.
         status = 'kept newer date'
+    if not status and date_src[b_i] == S_OSM_SITE and era_of_year(lm['year']) < era[b_i]:
+        # A site rebuilt since 2016 that keeps the old building's facade (Bloor
+        # Collegiate at Bloor and Dufferin): the landmark is the older part.
+        old_year[b_i], old_src[b_i] = lm['year'], landmark_code(lm['src'])
+        status = 'older part of rebuilt site'
     if not status and lm['src'] == 'ACO Toronto TOBuilt' and year[b_i] >= 2000 and lm['year'] < year[b_i]:
         # A newer permit, condo or massing date means the building TOBuilt
         # describes was replaced (or wrapped by something newer).

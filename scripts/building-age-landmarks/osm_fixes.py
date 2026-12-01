@@ -6,6 +6,7 @@ Writes osm_fixes.json (put it in the build's input folder):
   building parts (with heights from height or building:levels) replace the
   massing parts they cover. Mirvish Village: the 2025 massing still has the
   Honest Ed's-era outlines, under 30 m; the towers are up to 26 storeys.
+- clear: construction sites. The massing parts they cover are gone.
 - stations: TTC rapid transit station buildings (Lines 1, 2, 4, 5, 6) with
   their opening year from Wikidata, matched to OSM station buildings by name
   within 400 m of the Wikidata point. Station buildings the massing leaves
@@ -34,6 +35,15 @@ REPLACE = {
     'Mirvish Village': list(range(1099470440, 1099470452)) + list(range(1099471437, 1099471453))
     + list(range(1099472426, 1099472435)) + list(range(1292219052, 1292219060))
     + list(range(1292220785, 1292220790)),
+    # Bloor and Dufferin: the new Bloor Collegiate (opened 2025) on the old
+    # Brockton site, and the 12-storey building on the old Bloor CI site.
+    # The massing still has both old schools.
+    'Bloor and Dufferin': [1383203515, 1462722728],
+}
+# Construction sites: the massing parts they cover are torn down, so the
+# build drops them. Kent School's south wing at Bloor and Dufferin.
+CLEAR = {
+    'Bloor and Dufferin': [1575665158],
 }
 
 
@@ -78,12 +88,15 @@ def dist_m(a, b):
 
 
 def main(out_dir):
-    out = {'replace': [], 'stations': []}
+    out = {'replace': [], 'clear': [], 'stations': []}
     for name, ids in REPLACE.items():
         els = overpass(f'[out:json][timeout:120];way(id:{",".join(map(str, ids))});out geom tags;')
         parts = [{'coords': ring(e), 'h': height(e['tags'])} for e in els if len(ring(e)) >= 4]
         print(name, len(parts), 'parts', file=sys.stderr)
         out['replace'].append({'name': name, 'parts': parts})
+    for name, ids in CLEAR.items():
+        els = overpass(f'[out:json][timeout:120];way(id:{",".join(map(str, ids))});out geom tags;')
+        out['clear'].append({'name': name, 'parts': [ring(e) for e in els if len(ring(e)) >= 4]})
 
     q = open(os.path.join(os.path.dirname(__file__), 'ttc_stations.rq')).read()
     url = WIKIDATA + '?' + urllib.parse.urlencode({'query': q, 'format': 'json'})
