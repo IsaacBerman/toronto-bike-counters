@@ -1,0 +1,8 @@
+SELECT DISTINCT ?s ?sLabel ?open ?coord ?lineLabel WHERE {
+  ?op rdfs:label "Toronto Transit Commission"@en .
+  ?line wdt:P137 ?op .
+  ?s wdt:P81 ?line .
+  OPTIONAL { ?s wdt:P1619 ?open . }
+  OPTIONAL { ?s wdt:P625 ?coord . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+}

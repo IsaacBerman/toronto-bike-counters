@@ -11,7 +11,7 @@ const FIRST_YEAR = 1800;
 const LAST_YEAR = 2026;
 
 // Where a date came from: the `s` and `os` codes in the tiles, set by
-// scripts/build-building-age.py (S_2003 = 1 ... S_RENO = 13).
+// scripts/build-building-age.py (S_2003 = 1 ... S_OSM_SITE = 14).
 const SOURCES = [
   null,
   'U of T construction dates map',
@@ -27,6 +27,7 @@ const SOURCES = [
   'Wikipedia',
   'Wikipedia',
   'building permit (new storey added)',
+  'OpenStreetMap (site rebuilt since 2016)',
 ];
 
 // The year the older part of a two-date building stood from.

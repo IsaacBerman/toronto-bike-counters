@@ -131,6 +131,41 @@ log('merging building parts')
 solid = ~shapely.is_empty(whole)
 whole, whole_h = whole[solid], whole_h[solid]
 
+# Fixes from OpenStreetMap (scripts/building-age-landmarks/osm_fixes.py):
+# sites rebuilt since the massing was traced (Mirvish Village) swap their
+# stale massing parts for OSM's, and TTC station buildings the massing leaves
+# out are added. Added stations aren't "new since 2016": the massing simply
+# never had them.
+osm_fix_path = os.path.join(SRC, 'osm_fixes.json')
+osm_fixes = json.load(open(osm_fix_path)) if os.path.exists(osm_fix_path) else {'replace': [], 'stations': []}
+
+
+def osm_poly(coords):
+    return shapely.make_valid(shapely.Polygon([to_utm.transform(*c) for c in coords]))
+
+
+station_added = []
+rebuilt_sites = []  # outlines of sites known to be rebuilt
+for site in osm_fixes['replace']:
+    parts = [osm_poly(p['coords']) for p in site['parts']]
+    area = shapely.union_all(parts)
+    rebuilt_sites.append(area)
+    over = shapely.area(shapely.intersection(whole, area, grid_size=0.01))
+    stale = over >= 0.3 * shapely.area(whole)
+    whole = np.concatenate([whole[~stale], np.array(parts, dtype=object)])
+    whole_h = np.concatenate([whole_h[~stale], [p['h'] for p in site['parts']]])
+    log(f"OSM: {site['name']}: {int(stale.sum())} massing parts replaced by {len(parts)}")
+_tree = shapely.STRtree(whole)
+for st in osm_fixes['stations']:
+    g = osm_poly(st['coords'])
+    hit = _tree.query(g, predicate='intersects')
+    cov = shapely.area(shapely.intersection(g, shapely.union_all(whole[hit]))) / max(g.area, 1) if len(hit) else 0
+    if cov < 0.3:
+        station_added.append(g)
+        whole = np.append(whole, np.array([g], dtype=object))
+        whole_h = np.append(whole_h, st['h'])
+log('OSM: station buildings added', len(station_added))
+
 # The massing keeps some demolished buildings: a replacement is added as new
 # parts on top of the old outline (Regent Park). Where a part first added in
 # 2017 or later from a site plan or 3D model overlaps an older part by a
@@ -159,6 +194,8 @@ if os.path.exists(mf_path):
     keep[gone] = False
     whole, whole_h = whole[keep], whole_h[keep]
     log('demolished parts under newer ones dropped', len(gone))
+# Kept for per-piece heights after cutting.
+part_geom, part_h = whole.copy(), whole_h.copy()
 a, b = shapely.STRtree(whole).query(whole, predicate='intersects')
 keep = a < b
 a, b = a[keep], b[keep]
@@ -251,6 +288,19 @@ fp_area = shapely.area(fp)
 fp_pt = shapely.point_on_surface(fp)
 fp_tree = shapely.STRtree(fp)
 n = len(fp)
+# For display, each piece's height comes from the massing parts actually
+# over it, so a house joined to a tower keeps its own height. (fp_h, the
+# joined building's tallest part, stays for the checks against listed
+# heights.) A part counts where it
+# covers at least a fifth of the piece; otherwise the joined building's
+# tallest part stands in.
+pa, pb = shapely.STRtree(part_geom).query(fp, predicate='intersects')
+p_inter = shapely.area(shapely.intersection(fp[pa], part_geom[pb], grid_size=0.01))
+ok = p_inter >= 0.2 * fp_area[pa]
+own_h = np.zeros(n)
+np.maximum.at(own_h, pa[ok], part_h[pb[ok]])
+fp_h_own = np.where(own_h > 0, own_h, fp_h)
+del part_geom, part_h, pa, pb, p_inter
 era = np.where(fp_parcel >= 0, p_era[np.maximum(fp_parcel, 0)], -1).astype(np.int16)
 year = np.zeros(n, dtype=np.int16)
 # Heritage register year of the original building at the address. Kept
@@ -259,7 +309,7 @@ old_year = np.zeros(n, dtype=np.int16)
 # Where each date came from, as a code. The tooltip names them, so these must
 # match SOURCES in app/components/building-age/BuildingAgeMap.js.
 S_2003, S_MASSING, S_HEIGHT, S_HERITAGE, S_CITY, S_APT, S_CONDO, S_PERMIT, \
-    S_WIKIDATA, S_TOBUILT, S_WIKIPEDIA, S_HAND, S_RENO = range(1, 14)
+    S_WIKIDATA, S_TOBUILT, S_WIKIPEDIA, S_HAND, S_RENO, S_OSM_SITE = range(1, 15)
 date_src = np.where(era >= 0, S_2003, 0).astype(np.int8)
 old_src = np.zeros(n, dtype=np.int8)
 log(n, 'buildings after cutting; parcel era', sorted(Counter(era.tolist()).items()))
@@ -304,8 +354,17 @@ np.add.at(new_by_whole, fp_whole, np.where(new16, fp_area, 0))
 mostly_new = new_by_whole[fp_whole] >= 0.5 * whole_area[fp_whole]
 log('pieces of mostly-new buildings marked new', int((mostly_new & ~new16).sum()))
 new16 |= mostly_new
+if station_added:
+    in_station = shapely.contains(shapely.union_all(station_added).buffer(0.5), fp_pt)
+    new16 &= ~in_station
+# Sites known to be rebuilt are new, whatever stood there in 2016; older
+# heritage dates there then show as the original part.
+for site in rebuilt_sites:
+    new16 |= shapely.contains(site.buffer(0.5), fp_pt)
 era[new16] = 8
 date_src[new16] = S_MASSING
+for site in rebuilt_sites:
+    date_src[new16 & shapely.contains(site.buffer(0.5), fp_pt)] = S_OSM_SITE
 
 # The 2003 map shows what stood on each lot in 2003. A lot it dates before
 # 1946 that now holds a tower over 30 m was almost certainly rebuilt after
@@ -654,7 +713,16 @@ def landmark_code(src):
 siblings = {}
 for i, w_ in enumerate(fp_whole):
     siblings.setdefault(w_, []).append(i)
-for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
+landmarks = json.load(open(os.path.join(SRC, 'landmarks.json')))
+# TTC stations go in with the Wikidata landmarks (first, so anything better
+# placed or checked by hand overrides them), at a point inside the station's
+# OSM building.
+station_lms = []
+for st in osm_fixes['stations']:
+    pt = shapely.point_on_surface(shapely.Polygon(st['coords']))
+    station_lms.append({'name': st['name'], 'year': st['year'], 'lon': pt.x, 'lat': pt.y, 'addr': None,
+                        'height': None, 'src': 'wikidata ' + st['qid'], 'original': None, 'station': True})
+for lm in station_lms + landmarks:
     b_i, how = None, ''
     spots = addr_toronto.get(norm_address(lm['addr'])) if lm.get('addr') else None
     if spots and len(spots) == 1:
@@ -694,6 +762,9 @@ for lm in json.load(open(os.path.join(SRC, 'landmarks.json'))):
         before = (str(year[b_i]) if year[b_i] else f'era {ERA_STARTS[era[b_i]]}+' if era[b_i] >= 0 else 'unknown')
         if old_year[b_i]:
             before += f' (original {old_year[b_i]})'
+    if not status and lm.get('station') and (new16[b_i] or (year[b_i] > lm['year'] and date_src[b_i] in (S_PERMIT, S_CONDO, S_APT))):
+        # A station rebuilt or given a new entrance since it opened.
+        status = 'kept newer date'
     if not status and lm['src'] == 'ACO Toronto TOBuilt' and year[b_i] >= 2000 and lm['year'] < year[b_i]:
         # A newer permit, condo or massing date means the building TOBuilt
         # describes was replaced (or wrapped by something newer).
@@ -939,9 +1010,9 @@ for gx, gy, e, a in zip((cx // GRID).astype(int), (cy // GRID).astype(int), era[
 # Height mode: each cell's footprint-weighted average height, over every
 # building with a height (dated or not).
 hcells = {}
-has_h = fp_h > 0
+has_h = fp_h_own > 0
 for gx, gy, h, a in zip((shapely.get_x(fp_pt)[has_h] // GRID).astype(int), (shapely.get_y(fp_pt)[has_h] // GRID).astype(int),
-                        fp_h[has_h], fp_area[has_h]):
+                        fp_h_own[has_h], fp_area[has_h]):
     acc = hcells.setdefault((gx, gy), np.zeros(2))
     acc += (h * a, a)
 log('grid cells', len(cells), 'with heights', len(hcells))
@@ -950,7 +1021,7 @@ log('grid cells', len(cells), 'with heights', len(hcells))
 tmp = os.path.join(SRC, 'buildings.geojsonl')
 with open(tmp, 'w') as out:
     fp_wgs = reproject(fp, 26917, 4326)
-    for g, e, y, oy, gs, af, oe, ds, os_, h in zip(fp_wgs, era, year, old_year, guess, after_year, old_era, date_src, old_src, fp_h):
+    for g, e, y, oy, gs, af, oe, ds, os_, h in zip(fp_wgs, era, year, old_year, guess, after_year, old_era, date_src, old_src, fp_h_own):
         if g.is_empty:
             continue
         props = {'e': int(e)}
