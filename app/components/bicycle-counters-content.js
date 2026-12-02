@@ -461,8 +461,8 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
             <p className="text-xs mt-3" style={{ color: 'var(--ink-3)' }}>
               Showing {measureLabel.toLowerCase()} trips. This split is recorded from{' '}
               {fmtDay(selectedCounterData.coverage.from)} to {fmtDay(selectedCounterData.coverage.to)}.
-              {bikeType !== 'all' && ' Bike model is recorded from January 2024.'}
-              {' '}The live feed reports totals only, so filtered views end where the published data does.
+              {bikeType !== 'all' && ' Bike model data starts in January 2024.'}
+              {' '}The live feed only has totals, so filtered views stop at the end of the published data.
             </p>
           )}
         </div>

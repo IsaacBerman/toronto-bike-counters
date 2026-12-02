@@ -75,7 +75,7 @@ function CountTooltip({ active, payload, metric, picked }) {
         </tbody>
       </table>
       {metric === 'share' && (
-        <p className="text-xs mt-2" style={{ color: INK3 }}>Bars show share; counts shown for reference.</p>
+        <p className="text-xs mt-2" style={{ color: INK3 }}>Bars show each mode&rsquo;s share. Counts are listed for reference.</p>
       )}
     </div>
   );

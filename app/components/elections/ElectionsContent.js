@@ -862,7 +862,7 @@ export default function ElectionsContent({ preview = {} }) {
                 <a href="https://gis.toronto.ca/arcgis/rest/services/cot_geospatial6/FeatureServer/40" target="_blank" rel="noopener noreferrer" className="dd-link-accent">
                   advance voting locations
                 </a>
-                . Turnout uses the eligible voters the City reported on election night.
+                . Turnout is based on the number of eligible voters the City reported on election night.
               </>
             ) : '.'}
           </p>

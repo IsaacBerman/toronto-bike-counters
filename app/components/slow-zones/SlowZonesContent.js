@@ -722,7 +722,7 @@ export default function SlowZonesContent({ initialHistory = null }) {
               {chartTab === 'delay' && (
                 <ChartBlock
                   title="Estimated delay per day"
-                  subtitle="Added minutes riding through every zone once, from slow-track length and speed cut"
+                  subtitle="Minutes added to a trip through every zone once, based on slow-track length and the speed cut"
                 >
                   <ResponsiveContainer width="100%" height={260}>
                     <AreaChart data={perDay} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
@@ -915,7 +915,7 @@ export default function SlowZonesContent({ initialHistory = null }) {
                 instead of the normal speed,{' '}
                 <code>t = L × (1/v_reduced − 1/v_normal)</code>, where L is the zone&rsquo;s
                 &ldquo;length of defect&rdquo;.
-                The length already totals a row&rsquo;s multiple patches (&ldquo;x2&rdquo;,
+                That length already includes every patch in a row (&ldquo;x2&rdquo;,
                 &ldquo;x3&rdquo;), so no multiplier is applied.
               </p>
               <p className="mb-2">

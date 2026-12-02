@@ -309,7 +309,7 @@ export default function IntersectionMap({
 
   const filtering = pickedModes.length > 0;
   const caption = filtering
-    ? `Circles show ${describeModes(pickedModes)} only, and circle size is the number counted. Sizes rescale as you filter.`
+    ? `Circles show ${describeModes(pickedModes)} only, and circle size is the number counted. Sizes change as you filter.`
     : 'Each pie is split by mode. Bigger pies mean more traffic counted.';
 
   return (

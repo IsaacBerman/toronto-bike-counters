@@ -314,7 +314,7 @@ export default function TravelExplorer({ initialData = null }) {
             />
             {ageActive && (
               <p className="text-xs mt-2 leading-relaxed" style={{ color: INK3 }}>
-                Fixed at all distances. The survey&rsquo;s age and trip-length breakdowns are
+                Distance stays at all distances while an age group is picked. The survey&rsquo;s age and trip-length breakdowns are
                 separate tables, so a school stage can&rsquo;t be filtered by distance. Pick <b style={{ color: INK2 }}>All ages</b> to filter by distance again.
               </p>
             )}
@@ -353,7 +353,7 @@ export default function TravelExplorer({ initialData = null }) {
                 </span>
               </label>
               <p className="text-xs" style={{ color: INK3 }}>
-                {isCity ? 'Click a ward to focus it' : 'Click the map or a ward to change focus'}
+                {isCity ? 'Click a ward to see its numbers' : 'Click the map or a ward to change focus'}
               </p>
             </div>
             <WardMap

@@ -977,8 +977,8 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
                     </button>
                     <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
                       {zonePaintMode
-                        ? 'Sweep across areas to combine them. Pinch or scroll still zooms.'
-                        : 'Tap an area to select it. Drag moves the map.'}
+                        ? 'Sweep across areas to combine them. You can still pinch or scroll to zoom.'
+                        : 'Tap an area to select it, or drag to move the map.'}
                     </span>
                   </div>
                   <CityMap

@@ -381,7 +381,7 @@ export default function BikeShareWards({ embedded = false, ward: controlledWard,
               </span>
             </label>
             <p className="text-xs" style={{ color: INK3 }}>
-              {isCity ? 'Click a ward to profile it' : 'Click the map to change ward'}
+              {isCity ? 'Click a ward to see its profile' : 'Click the map to change ward'}
             </p>
           </div>
           <WardMap
@@ -551,7 +551,7 @@ export default function BikeShareWards({ embedded = false, ward: controlledWard,
           {hasModel && (
             <ChartBlock
               title="Classic against e-bike"
-              subtitle="The archive records a bike model only from 2024"
+              subtitle="Bike model data starts in 2024"
             >
               {/* Only three years carry a bike model, which is too few to read
                   as an area — bars there, and the shape only once the monthly

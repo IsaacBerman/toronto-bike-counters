@@ -532,7 +532,7 @@ export default function VideoCounterContent() {
           <Upload size={26} style={{ color: 'var(--accent)' }} />
           <span className="dd-title text-lg">Drop a video here, or choose a file</span>
           <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
-            MP4, MOV or WebM. Anything your browser can play.
+            MP4, MOV, WebM or any other format your browser can play.
           </span>
           <input
             type="file"
@@ -829,7 +829,7 @@ export default function VideoCounterContent() {
                 analyse {totalFrames} frames{tiles > 1 ? ` in ${1 + tiles * tiles} passes each` : ''};
                 expect roughly {Math.ceil((totalFrames * passesPerFrame) / 12)}–
                 {Math.ceil((totalFrames * passesPerFrame) / 4)} seconds depending on your machine.
-                The download will run {formatTime(media.duration / speed)} and has no audio track.
+                The downloaded video will be {formatTime(media.duration / speed)} long, with no sound.
               </p>
             )}
 
