@@ -1,6 +1,7 @@
 // tripTypeBreakdownChart.js
 'use client';
 
+import BikeshareFleetCharts from './bikeshareFleetCharts';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 // Two categorical pairs, so two hues each — taken from the same validated set
@@ -124,10 +125,12 @@ export default function TripTypeBreakdownChart({ breakdown }) {
         />
       </section>
 
+      <BikeshareFleetCharts />
+
       <p className="text-xs px-4 pb-2" style={{ color: 'var(--ink-3)' }}>
-        Only whole months are shown. Trip-type splits come from the City&rsquo;s
-        published ridership files and end with that data. The live feed covering
-        later days reports totals only.
+        Only whole months are shown. Trip-type splits and fleet counts come from
+        the City&rsquo;s published ridership files and end with that data. The
+        live feed covering later days reports totals only.
       </p>
     </div>
   );
