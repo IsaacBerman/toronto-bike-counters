@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import {
   CX, CY, R_TIRE, R_OUT, R_IN, R_HUB, pt, bandPath, SPOKES, TREAD, TOWER, useEased,
 } from '../elections/needle';
@@ -87,6 +88,9 @@ function RidingCard({ riding, live, history, loading }) {
   const sorted = [...cands].sort((x, y) => y.votes - x.votes
     || (prev[y.key] ?? 0) - (prev[x.key] ?? 0));
   const needle = live?.needle;
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? sorted : sorted.slice(0, 3);
+  const hidden = sorted.length - 3;
   // The bars' scale: just past the highest share now or in 2025.
   const top = Math.max(0.2, ...sorted.map((c) => (total ? c.votes / total : 0)), ...sorted.map((c) => prev[c.key] ?? 0)) * 1.05;
 
@@ -114,7 +118,7 @@ function RidingCard({ riding, live, history, loading }) {
           <>
             <Dial riding={riding} needle={needle} candidates={cands} />
             <ul className="mt-3 space-y-2.5">
-              {sorted.map((c) => {
+              {shown.map((c) => {
                 const share = total ? c.votes / total : 0;
                 const before = prev[c.key];
                 const color = colorOf(c.key);
@@ -142,6 +146,14 @@ function RidingCard({ riding, live, history, loading }) {
                 );
               })}
             </ul>
+            {hidden > 0 && (
+              <button type="button" onClick={() => setShowAll((s) => !s)} aria-expanded={showAll}
+                className="mt-2 flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--ink-2)' }}>
+                {showAll ? 'Show top 3' : `Show all ${sorted.length} candidates`}
+                <ChevronDown size={14} aria-hidden="true" className="transition-transform"
+                  style={{ transform: showAll ? 'rotate(180deg)' : undefined }} />
+              </button>
+            )}
             <div className="flex items-center gap-1.5 mt-2 text-xs" style={{ color: 'var(--ink-3)' }}>
               <span className="inline-block w-0.5 h-3" style={{ background: 'var(--ink)' }} /> 2025 result
               {total > 0 && <span className="ml-auto" style={{ fontVariantNumeric: 'tabular-nums' }}>{fmt(total)} votes counted</span>}
