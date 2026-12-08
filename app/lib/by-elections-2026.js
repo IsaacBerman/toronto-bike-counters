@@ -184,11 +184,8 @@ export function computeRidingNeedle(riding, live) {
   }
 
   const PRIOR_POLLS = 4; // 2025's weight, in polls
-  const POLL_SPREAD = 0.25; // how much one poll's margin differs from another's
-  // How far the polls still out could vote from the ones counted. We don't
-  // know which polls are in (one end of the riding, advance polls or not),
-  // so this is kept wide: 20 points of margin.
-  const EARLY_BIAS = 0.2;
+  const POLL_SPREAD = 0.2; // how much one poll's margin differs from another's
+  const EARLY_BIAS = 0.08; // the counted polls not being typical of the rest
   const prior = (prev[a] ?? 0) - (prev[b] ?? 0);
   const rest = (n * counted + PRIOR_POLLS * prior) / (n + PRIOR_POLLS);
   const projected = f * counted + (1 - f) * rest;
