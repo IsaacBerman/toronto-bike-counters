@@ -65,6 +65,7 @@ export default function ByElectionsContent() {
             </p>
           )}
         </div>
+        {data?.ridings && <Headline ridings={data.ridings} />}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {RIDINGS.map((r) => (
             <RidingCard
@@ -76,6 +77,65 @@ export default function ByElectionsContent() {
             />
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Every party's votes across the six ridings, its share, and the change
+// from 2025. Mid-count, some ridings are further along than others, so the
+// 2025 share is weighted the same way: each riding's 2025 result counts in
+// proportion to the votes counted there so far. Once every riding is in,
+// that's each riding's 2025 result weighted by tonight's turnout.
+function Headline({ ridings }) {
+  const parties = new Map();
+  let total = 0;
+  for (const live of ridings) {
+    const riding = RIDINGS.find((r) => r.num === live.num);
+    const cands = live.candidates ?? [];
+    const n = cands.reduce((s, c) => s + c.votes, 0);
+    if (!riding || !n) continue;
+    total += n;
+    const prev = prevShares(riding);
+    const add = (key, votes, before) => {
+      const p = parties.get(key) ?? { votes: 0, before: 0 };
+      p.votes += votes;
+      p.before += before;
+      parties.set(key, p);
+    };
+    for (const c of cands) add(PARTIES[c.key] ? c.key : 'other', c.votes, 0);
+    for (const [key, share] of Object.entries(prev)) add(PARTIES[key] ? key : 'other', 0, share * n);
+  }
+  if (!total) return null;
+  const rows = [...parties].sort((x, y) => (x[0] === 'other') - (y[0] === 'other') || y[1].votes - x[1].votes);
+  const counted = ridings.reduce((s, r) => s + (r.pollsReported ?? 0), 0);
+  const polls = ridings.reduce((s, r) => s + (r.polls ?? 0), 0);
+
+  return (
+    <div className="mb-4 dd-panel-ruled p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
+        <h2 className="dd-title text-lg" style={{ color: 'var(--ink)' }}>All six ridings</h2>
+        <p className="text-xs" style={{ color: 'var(--ink-3)', fontVariantNumeric: 'tabular-nums' }}>
+          {fmt(total)} votes counted{polls ? ` · ${fmt(counted)} of ${fmt(polls)} polls` : ''} · change from 2025 in the same ridings
+        </p>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        {rows.map(([key, p]) => {
+          const share = p.votes / total;
+          const change = share - p.before / total;
+          return (
+            <div key={key} className="pl-2.5" style={{ borderLeft: `4px solid ${colorOf(key)}` }}>
+              <div className="text-xs font-semibold" style={{ color: 'var(--ink-2)' }}>{PARTIES[key]?.short ?? 'Others'}</div>
+              <div className="dd-title text-2xl" style={{ color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{pct1(share)}</div>
+              <div className="text-xs" style={{ color: 'var(--ink-3)', fontVariantNumeric: 'tabular-nums' }}>
+                <span className="font-semibold" style={{ color: 'var(--ink-2)' }}>
+                  {change >= 0 ? '+' : '−'}{(Math.abs(change) * 100).toFixed(1)}
+                </span>
+                {' · '}{fmt(p.votes)} votes
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -131,6 +191,11 @@ function RidingCard({ riding, live, history, loading }) {
                       </span>
                       <span className="shrink-0 text-xs" style={{ color: 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>
                         {fmt(c.votes)} · <span className="font-semibold" style={{ color: 'var(--ink)' }}>{total ? pct1(share) : '–'}</span>
+                        {total > 0 && before != null && (
+                          <span className="ml-1" title="Change from 2025" style={{ color: 'var(--ink-3)' }}>
+                            {share >= before ? '+' : '−'}{(Math.abs(share - before) * 100).toFixed(1)}
+                          </span>
+                        )}
                       </span>
                     </div>
                     <div className="relative h-2.5 mt-1 rounded-sm" style={{ background: 'var(--line)' }}
