@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import {
   CX, CY, R_TIRE, R_OUT, R_IN, R_HUB, pt, bandPath, SPOKES, TREAD, TOWER, useEased,
 } from '../elections/needle';
@@ -12,6 +12,16 @@ import {
 const fmt = (n) => Number(n ?? 0).toLocaleString('en-CA');
 const pct1 = (v) => `${(v * 100).toFixed(1)}%`;
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' });
+
+// The candidate a riding's dial has at over 99% (or the winner once every
+// poll is in), or null.
+function calledFor(needle) {
+  if (!needle || needle.waiting) return null;
+  if (needle.allIn) return needle.p >= 0.5 ? needle.a : needle.b;
+  if (needle.p >= 0.995) return needle.a;
+  if (needle.p <= 0.005) return needle.b;
+  return null;
+}
 
 // A key's label: the party's short name, or the candidate's surname for
 // independents and small parties.
@@ -67,7 +77,11 @@ export default function ByElectionsContent() {
         </div>
         {data?.ridings && <Headline ridings={data.ridings} />}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {RIDINGS.map((r) => (
+          {/* Races called at over 99% move to the end. */}
+          {[...RIDINGS].sort((x, y) => {
+            const called = (r) => Boolean(calledFor(data?.ridings?.find((z) => z.num === r.num)?.needle));
+            return called(x) - called(y);
+          }).map((r) => (
             <RidingCard
               key={r.num}
               riding={r}
@@ -149,6 +163,7 @@ function RidingCard({ riding, live, history, loading }) {
     || (prev[y.key] ?? 0) - (prev[x.key] ?? 0));
   const needle = live?.needle;
   const [showAll, setShowAll] = useState(false);
+  const winner = calledFor(needle);
   const shown = showAll ? sorted : sorted.slice(0, 3);
   const hidden = sorted.length - 3;
   // The bars' scale: just past the highest share now or in 2025.
@@ -187,6 +202,9 @@ function RidingCard({ riding, live, history, loading }) {
                     <div className="flex items-baseline justify-between gap-2 text-sm">
                       <span className="min-w-0 truncate">
                         <span className="font-semibold" style={{ color: 'var(--ink)' }}>{c.name}</span>
+                        {c.key === winner && (
+                          <Check size={15} strokeWidth={3} className="inline-block ml-1 -mt-0.5" style={{ color: colorOf(c.key) }} aria-label="Projected winner" />
+                        )}
                         <span className="text-xs ml-1.5" style={{ color: 'var(--ink-3)' }}>{PARTIES[c.key]?.short ?? c.party}</span>
                       </span>
                       <span className="shrink-0 text-xs" style={{ color: 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>
