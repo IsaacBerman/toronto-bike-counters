@@ -374,39 +374,65 @@ function NightCharts({ riding, history, live, candidates }) {
   const leadSpan = marginSpan(rows.map((r) => r.lead));
   const projSpan = marginSpan(rows.map((r) => r.projected));
 
+  // Once a race is called, the charts stop at 11 p.m. (or at the call, if
+  // later); the latest count sits on the right, past a dashed line.
+  const winner = calledFor(needle);
+  let timed = rows;
+  let final = null;
+  if (winner) {
+    const isCalled = (r) => r.p != null && (winner === a ? r.p >= 0.995 : r.p <= 0.005);
+    let callAt = rows.length - 1;
+    while (callAt > 0 && isCalled(rows[callAt - 1])) callAt--;
+    const cut = Math.max(rows[callAt].t, CHART_CUTOFF);
+    const keep = rows.filter((r) => r.t <= cut);
+    if (keep.length && keep.length < rows.length) {
+      timed = keep;
+      final = rows[rows.length - 1];
+    }
+  }
+
   return (
     <>
-      <NightChart title="Chance of winning" rows={rows} value={(r) => r.p} lo={0} hi={1} mid={0.5}
+      <NightChart title="Chance of winning" rows={timed} final={final} value={(r) => r.p} lo={0} hi={1} mid={0.5}
         ticks={[{ v: 1, label: '100%' }, { v: 0.5, label: '50/50' }, { v: 0, label: '100%' }]}
         sides={sides} text={chanceText} />
-      <NightChart title="Projected margin" rows={rows} value={(r) => r.projected} lo={-projSpan} hi={projSpan} mid={0}
+      <NightChart title="Projected margin" rows={timed} final={final} value={(r) => r.projected} lo={-projSpan} hi={projSpan} mid={0}
         ticks={ptsTicks(projSpan)} sides={sides} text={marginText} />
-      <NightChart title="Lead in votes counted" rows={rows} value={(r) => r.lead} lo={-leadSpan} hi={leadSpan} mid={0}
+      <NightChart title="Lead in votes counted" rows={timed} final={final} value={(r) => r.lead} lo={-leadSpan} hi={leadSpan} mid={0}
         ticks={ptsTicks(leadSpan)} sides={sides} text={marginText} />
     </>
   );
 }
 
+const CHART_CUTOFF = Date.parse('2026-12-07T23:00:00-05:00');
 const W = 300;
 const H = 110;
 const M = { l: 30, r: 8, t: 8, b: 18 };
 
 // One line over the night, shaded in the leader's colour above `mid` and the
 // runner-up's below. Points with no value break the line.
-function NightChart({ title, rows, value, lo, hi, mid, ticks, sides, text }) {
+// With `final` (a called race), `rows` end at the call and `final`, the
+// latest count, is drawn on its own past a dashed line on the right.
+function NightChart({ title, rows: timedRows, final, value, lo, hi, mid, ticks, sides, text }) {
   const clipId = useId();
   const [hover, setHover] = useState(null);
+  const rows = final ? [...timedRows, final] : timedRows;
+  const nTimed = timedRows.length;
   const vals = rows.map(value);
   const times = rows.map((r) => r.t);
   const t0 = times[0];
-  const t1 = Math.max(times[times.length - 1], t0 + 60 * 1000);
-  const xs = times.map((t) => M.l + ((t - t0) / (t1 - t0)) * (W - M.l - M.r));
+  const t1 = Math.max(times[nTimed - 1], t0 + 60 * 1000);
+  const plotW = W - M.l - M.r;
+  // The jump to the latest count: a small fixed gap, not to scale.
+  const lateW = final ? 0.08 * plotW : 0;
+  const cutX = M.l + plotW - lateW;
+  const xs = times.map((t, i) => (i < nTimed ? M.l + ((t - t0) / (t1 - t0)) * (plotW - lateW) : W - M.r - 4));
   const y = (v) => M.t + ((hi - Math.min(hi, Math.max(lo, v))) / (hi - lo)) * (H - M.t - M.b);
 
   // Each unbroken run as its own line and shaded area.
   const runs = [];
   vals.forEach((v, i) => {
-    if (v == null) return;
+    if (v == null || i >= nTimed) return;
     if (i === 0 || vals[i - 1] == null) runs.push([]);
     runs[runs.length - 1].push(i);
   });
@@ -450,8 +476,30 @@ function NightChart({ title, rows, value, lo, hi, mid, ticks, sides, text }) {
               <path d={lineOf(run)} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
             </g>
           ))}
+          {final && (() => {
+            const fv = vals[nTimed];
+            const pv = vals[nTimed - 1];
+            const fy = fv != null ? y(fv) : null;
+            return (
+              <g>
+                <line x1={cutX} x2={cutX} y1={M.t} y2={H - M.b} stroke="var(--ink-3)" strokeDasharray="2 2" />
+                {fv != null && pv != null && (
+                  <line x1={xs[nTimed - 1]} y1={y(pv)} x2={xs[nTimed]} y2={fy} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="3 3" />
+                )}
+                {fv != null && (
+                  <>
+                    <circle cx={xs[nTimed]} cy={fy} r="3.5" fill="var(--ink)" />
+                    <text x={W - M.r} y={fy < M.t + 16 ? fy + 13 : fy - 7} fontSize="9" fontWeight="700" textAnchor="end"
+                      fill="var(--ink)" stroke="var(--panel)" strokeWidth="3" paintOrder="stroke">{text(fv)}</text>
+                  </>
+                )}
+              </g>
+            );
+          })()}
           <text x={M.l} y={H - 4} fontSize="9" fill="var(--ink-3)">{clock(t0)}</text>
-          <text x={W - M.r} y={H - 4} fontSize="9" textAnchor="end" fill="var(--ink-3)">{clock(t1)}</text>
+          <text x={final ? cutX - 2 : W - M.r} y={H - 4} fontSize="9" textAnchor="end" fill="var(--ink-3)">
+            {clock(t1)}
+          </text>
           {hover != null && (
             <g>
               <line x1={xs[hover]} x2={xs[hover]} y1={M.t} y2={H - M.b} stroke="var(--ink-3)" />
@@ -469,7 +517,7 @@ function NightChart({ title, rows, value, lo, hi, mid, ticks, sides, text }) {
               color: '#fff',
               fontVariantNumeric: 'tabular-nums',
             }}>
-            {clock(times[hover])} · {vals[hover] != null ? text(vals[hover]) : 'no reading'}
+            {hover >= nTimed ? 'Latest' : clock(times[hover])} · {vals[hover] != null ? text(vals[hover]) : 'no reading'}
             <div>{fmt(rows[hover].polls)} polls in</div>
           </div>
         )}
