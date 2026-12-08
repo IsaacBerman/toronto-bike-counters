@@ -29,20 +29,20 @@ const LABELS = [[0.025, 'Safe'], [0.5, 'Toss-up'], [0.975, 'Safe']];
 // The dial is the top half of a bike wheel: a tire around the outside, the
 // probability bands as the rim, laced spokes and a hub. The pointer is the CN
 // Tower, turning on the hub.
-const CX = 160;
-const CY = 168;
-const R_TIRE = 146; // centre line of the tire
-const R_OUT = 140; // outer edge of the rim (the bands)
-const R_IN = 112; // inner edge of the rim
-const R_HUB = 11;
+export const CX = 160;
+export const CY = 168;
+export const R_TIRE = 146; // centre line of the tire
+export const R_OUT = 140; // outer edge of the rim (the bands)
+export const R_IN = 112; // inner edge of the rim
+export const R_HUB = 11;
 
 // p = 0 is the far left (the challenger), 1 the far right (Chow).
-const pt = (p, r) => {
+export const pt = (p, r) => {
   const a = Math.PI * (1 - p);
   return [CX + r * Math.cos(a), CY - r * Math.sin(a)];
 };
 
-function bandPath(p0, p1) {
+export function bandPath(p0, p1) {
   const [x0, y0] = pt(p0, R_OUT);
   const [x1, y1] = pt(p1, R_OUT);
   const [x2, y2] = pt(p1, R_IN);
@@ -52,7 +52,7 @@ function bandPath(p0, p1) {
 
 // Spokes leave the hub at a tangent, alternately leading and trailing, so
 // they cross the way a laced wheel's do. Only the top half is drawn.
-const SPOKES = Array.from({ length: 19 }, (_, i) => i / 18).flatMap((p, i) => {
+export const SPOKES = Array.from({ length: 19 }, (_, i) => i / 18).flatMap((p, i) => {
   const [x1, y1] = pt(p, R_IN - 1);
   const lean = (i % 2 ? 1 : -1) * 0.075;
   const [x0, y0] = pt(Math.min(1, Math.max(0, p + lean * 6)), R_HUB - 3);
@@ -60,7 +60,7 @@ const SPOKES = Array.from({ length: 19 }, (_, i) => i / 18).flatMap((p, i) => {
 });
 
 // Tire tread: short ticks across the tire.
-const TREAD = Array.from({ length: 37 }, (_, i) => i / 36).map((p) => {
+export const TREAD = Array.from({ length: 37 }, (_, i) => i / 36).map((p) => {
   const [x0, y0] = pt(p, R_TIRE - 2.5);
   const [x1, y1] = pt(p, R_TIRE + 2.5);
   return { x0, y0, x1, y1 };
@@ -71,7 +71,7 @@ const TREAD = Array.from({ length: 37 }, (_, i) => i / 36).map((p) => {
 // 60–66% of the way up, the SkyPod at about 80%, the antenna above that.
 const L = R_OUT - 4;
 const at = (f) => (-f * L).toFixed(1);
-const TOWER = [
+export const TOWER = [
   'M-7,0',
   `L-2.8,${at(0.58)}`, `L-6,${at(0.6)}`, `L-12,${at(0.62)}`, `L-12,${at(0.65)}`, `L-5,${at(0.67)}`,
   `L-1.8,${at(0.68)}`, `L-1.8,${at(0.79)}`, `L-4.2,${at(0.8)}`, `L-4.2,${at(0.825)}`, `L-1.2,${at(0.835)}`,
@@ -91,7 +91,7 @@ const clock = (ms) => new Date(ms).toLocaleTimeString('en-CA', { timeZone: 'Amer
 // SVG's own rotate(), which every browser pivots correctly — CSS rotation of
 // SVG shapes has swung around the wrong point in older mobile Safari.
 // People who've asked for reduced motion get the new value straight away.
-function useEased(target, ms = 1200) {
+export function useEased(target, ms = 1200) {
   const [value, setValue] = useState(target);
   const current = useRef(target);
   useEffect(() => {
