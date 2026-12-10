@@ -11,6 +11,23 @@ import ChartTooltipFrame from './chartTooltipFrame';
 // fresh object on every render.
 const TOOLTIP_POSITION = { y: 0 };
 
+// Phones in portrait (narrow) or landscape (short, touch). Three bars for each
+// of up to 24 hours leaves each bar only a few pixels wide there, so the bar
+// chart gives back the side margins and most of the gaps between bars.
+const COMPACT_QUERY = '(max-width: 767px), (max-height: 500px) and (pointer: coarse)';
+
+function useCompactChart() {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(COMPACT_QUERY);
+    const update = () => setCompact(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return compact;
+}
+
 
 // Helper function to get current time in EST
 const getCurrentESTTime = () => {
@@ -149,6 +166,7 @@ export default function HourlyBarChart({ data }) {
   const [cumulativeData, setCumulativeData] = useState([]);
   const [currentESTTime, setCurrentESTTime] = useState(null);
   const { chartRef, tooltipActive, restoreTooltip } = useTapAwayDismiss();
+  const compact = useCompactChart();
 
   useEffect(() => {
     setIsChartReady(false);
@@ -344,7 +362,9 @@ export default function HourlyBarChart({ data }) {
             <ResponsiveContainer width="100%" height={500}>
               <BarChart 
                 data={barChartData} 
-                margin={{ top: 20, right: 30, left: 30, bottom: 60 }}
+                margin={compact ? { top: 20, right: 4, left: 0, bottom: 60 } : { top: 20, right: 30, left: 30, bottom: 60 }}
+                barCategoryGap={compact ? '6%' : '10%'}
+                barGap={compact ? 0 : 4}
                 onMouseMove={restoreTooltip}
                 onTouchMove={restoreTooltip}
               >
@@ -359,7 +379,9 @@ export default function HourlyBarChart({ data }) {
                   tick={{ fontSize: 11 }}
                 />
                 <YAxis 
-                  label={{ value: 'Number of Trips', angle: -90, position: 'insideLeft', offset: -5 }}
+                  width={compact ? 40 : 60}
+                  tick={compact ? { fontSize: 10 } : undefined}
+                  label={compact ? undefined : { value: 'Number of Trips', angle: -90, position: 'insideLeft', offset: -5 }}
                 />
                 <Tooltip 
                   content={<BarTooltip />} 
@@ -385,19 +407,19 @@ export default function HourlyBarChart({ data }) {
                   dataKey="todayTrips" 
                   fill="#3b82f6" 
                   name="Today's Trips"
-                  radius={[4, 4, 0, 0]}
+                  radius={compact ? [2, 2, 0, 0] : [4, 4, 0, 0]}
                 />
                 <Bar 
                   dataKey="avgTrips" 
                   fill="#10b981" 
                   name="2-Week Average"
-                  radius={[4, 4, 0, 0]}
+                  radius={compact ? [2, 2, 0, 0] : [4, 4, 0, 0]}
                 />
                 <Bar 
                   dataKey="lastYearAvgTrips" 
                   fill="#a855f7" 
                   name="Last Year Average"
-                  radius={[4, 4, 0, 0]}
+                  radius={compact ? [2, 2, 0, 0] : [4, 4, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
