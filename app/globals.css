@@ -775,3 +775,17 @@ input[type='range']:not(.ff-root *):focus-visible {
     font-size: 0.85rem;
   }
 }
+
+/* Buttons share the control height too. */
+.dd-btn {
+  height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.75rem;
+}
+@media (pointer: coarse) {
+  .dd-btn {
+    height: 36px;
+    font-size: 0.85rem;
+  }
+}
