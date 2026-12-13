@@ -33,13 +33,6 @@ export default function PrivacyPage() {
           </p>
 
           <div className="dd-panel-ruled p-6 sm:p-8 space-y-6">
-            <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-2)' }}>
-              This is what{' '}
-              <b style={{ color: 'var(--ink)' }}>observingthecity.ca</b> collects when you visit
-              and what happens to it. There are no accounts, and I never ask for your name or
-              email.
-            </p>
-
             <Section title="What gets collected">
               <p>
                 The site collects basic usage data when you visit: which pages you view, roughly where you&rsquo;re visiting from, what browser
@@ -122,12 +115,6 @@ export default function PrivacyPage() {
                 You can block or delete cookies in your browser settings, and use the opt-out links
                 above for personalized ads. With cookies blocked, the downtown tool won&rsquo;t remember that
                 you&rsquo;ve already submitted.
-              </p>
-            </Section>
-
-            <Section title="Changes">
-              <p>
-                If this policy changes, I&rsquo;ll update the date at the top.
               </p>
             </Section>
 
