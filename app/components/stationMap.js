@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { buildDrawLayer } from './downtown-definer/drawLayer';
+import { addBasemap } from '../lib/basemap';
 
 // Stations inside a drawn area are ringed in the site accent; the rest fade
 // back while any area is closed, so the selection reads at a glance.
@@ -92,9 +93,7 @@ export default function StationMap({ onStationSelect, initialAreas, onAreasChang
         preferCanvas: true
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors'
-      }).addTo(map);
+      addBasemap(L, map);
 
       map.on('click', (e) => {
         if (drawingRef.current) addPointRef.current?.([e.latlng.lat, e.latlng.lng]);

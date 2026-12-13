@@ -2,7 +2,8 @@
 'use client';
 
 import BikeshareFleetCharts from './bikeshareFleetCharts';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceArea } from 'recharts';
+import HatchPattern from './hatch';
 
 // Two categorical pairs, so two hues each — taken from the same validated set
 // the year lines use, picked so the two bars in a group stay distinct for
@@ -18,7 +19,7 @@ const COLORS = {
 const fmt = (n) => n.toLocaleString();
 
 function BreakdownTooltip({ active, payload, label, keys }) {
-  if (!active || !payload || !payload.length) return null;
+  if (!active || !payload || !payload.length || payload[0]?.payload?.missing) return null;
   const total = keys.reduce((sum, k) => sum + (payload.find(p => p.dataKey === k.key)?.value || 0), 0);
   return (
     <div className="bg-white p-3 border border-gray-300 rounded-lg shadow-lg font-sans" style={{ zIndex: 9999 }}>
@@ -52,12 +53,26 @@ function GroupedMonthlyChart({ data, keys, note }) {
 
   // Aim for ~14 x-axis labels regardless of how many months are in range.
   const interval = Math.max(0, Math.floor(data.length / 14));
+  const missing = data.filter((d) => d.missing);
+  const hatchId = `missing-${keys.map((k) => k.key).join('-')}`;
 
   return (
     <div>
       <ResponsiveContainer width="100%" height={380}>
         <BarChart data={data} margin={{ top: 10, right: 20, left: 20, bottom: 60 }} barGap={2}>
+          <defs>
+            <HatchPattern id={hatchId} opacity={0.3} />
+          </defs>
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          {missing.length > 0 && (
+            <ReferenceArea
+              x1={missing[0].label}
+              x2={missing[missing.length - 1].label}
+              fill={`url(#${hatchId})`}
+              fillOpacity={1}
+              ifOverflow="extendDomain"
+            />
+          )}
           <XAxis
             dataKey="label"
             angle={-45}

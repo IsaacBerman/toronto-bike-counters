@@ -533,7 +533,15 @@ export function bikeshareMonthlyBreakdown(rawData) {
 
   return {
     bikeType: whole.filter(m => m.hasModel).map(({ month, label, classic, electric }) => ({ month, label, classic, electric })),
-    userType: whole.filter(m => m.hasUser).map(({ month, label, member, casual }) => ({ month, label, member, casual }))
+    // Months inside the run without rider type stay in as empty rows, so the
+    // chart can hatch the gap instead of jumping over it.
+    userType: (() => {
+      const first = whole.findIndex(m => m.hasUser);
+      if (first < 0) return [];
+      return whole.slice(first).map(({ month, label, member, casual, hasUser }) => (
+        hasUser ? { month, label, member, casual } : { month, label, member: null, casual: null, missing: true }
+      ));
+    })()
   };
 }
 

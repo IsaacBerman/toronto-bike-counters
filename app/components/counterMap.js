@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadCounterSites } from '../lib/dataUtils';
-import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../lib/basemapTiles';
+import { addBasemap } from '../lib/basemap';
 
 // Sequential blue, light -> dark: one hue, because the circles encode a single
 // magnitude. The light end is the ordinal floor rather than the ramp's palest
@@ -78,11 +78,7 @@ export default function CounterMap({ counters, selected, onSelect, year }) {
       import('leaflet/dist/leaflet.css');
       if (cancelled || !elRef.current || mapRef.current) return;
       const map = L.map(elRef.current, { zoomSnap: 0.25, scrollWheelZoom: false });
-      L.tileLayer(cartoTileUrl('rastertiles/voyager'), {
-        attribution: CARTO_ATTRIBUTION,
-        subdomains: CARTO_SUBDOMAINS,
-        maxZoom: 20,
-      }).addTo(map);
+      addBasemap(L, map);
       LRef.current = L;
       mapRef.current = map;
       setReady(true);

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
+import SiteMark from './site-mark';
 
 // The tools no longer fit on one line, so the nav collapses into a menu. The
 // trigger shows the page you're on, which keeps the "you are here" cue the
@@ -47,7 +48,7 @@ export default function SiteHeader({ current, width = 'max-w-6xl' }) {
     <header style={{ background: 'var(--panel)', borderBottom: '1px solid var(--line)' }}>
       <div className={`container mx-auto px-4 ${width} py-2 flex items-center justify-between gap-x-4 gap-y-1 flex-wrap`}>
         <Link href="/" className="flex items-center gap-2">
-          <span className="inline-block h-4 w-4 rounded-sm" style={{ background: 'var(--accent)' }} />
+          <SiteMark width={38} className="dd-mark shrink-0" />
           <span className="dd-title text-base" style={{ color: 'var(--ink)' }}>
             Observing the City
           </span>

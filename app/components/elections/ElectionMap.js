@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
+import { addBasemap } from '../../lib/basemap';
 
 const BASE_STROKE = { color: '#ffffff', weight: 0.5, opacity: 0.9 };
 const HOVER_STROKE = { color: '#16150f', weight: 1.5, opacity: 1 };
@@ -70,28 +70,9 @@ export default function ElectionMap({
         zoomSnap: 0.25,
         scrollWheelZoom: false,
       });
-      // Labels go on their own pane above the fills, so street names stay
-      // readable through a fully shaded poll.
-      L.tileLayer(cartoTileUrl('rastertiles/voyager_nolabels'), {
-        attribution: CARTO_ATTRIBUTION,
-        subdomains: CARTO_SUBDOMAINS,
-        maxZoom: 20,
-      }).addTo(map);
-      map.createPane('labels');
-      // Above the overlay pane (400) but below tooltips (650).
-      map.getPane('labels').style.zIndex = 450;
-      map.getPane('labels').style.pointerEvents = 'none';
-      // CARTO's labels are blue-grey with a thin white halo; over the deep
-      // fills the halo is all that reads. Grey and high contrast turn the
-      // letters near-black inside the halo, and letting a little of the fill
-      // through tints the halo so it doesn't glare.
-      map.getPane('labels').style.filter = 'grayscale(1) contrast(2.5)';
-      map.getPane('labels').style.opacity = '0.85';
-      L.tileLayer(cartoTileUrl('rastertiles/voyager_only_labels'), {
-        subdomains: CARTO_SUBDOMAINS,
-        maxZoom: 20,
-        pane: 'labels',
-      }).addTo(map);
+      // Street and place names go on their own pane above the fills, so
+      // they stay readable through a fully shaded poll.
+      addBasemap(L, map, { labels: 'above' });
       // Voting places sit above the labels, so a circle is never hidden
       // under a street name and can always be hovered.
       map.createPane('places');

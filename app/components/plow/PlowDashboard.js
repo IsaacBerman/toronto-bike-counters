@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, Legend, CartesianGrid,
 } from 'recharts';
-import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
+import { addBasemap } from '../../lib/basemap';
 
 const TYPES = ['plow', 'salt', 'sidewalk', 'cycle'];
 const TYPE_LABEL = { plow: 'Street plow', salt: 'Salter', sidewalk: 'Sidewalk', cycle: 'Bike lane' };
@@ -293,9 +293,7 @@ function PlowMap({ token }) {
       const L = mod.default || mod;
       LRef.current = L;
       const map = L.map(elRef.current, { preferCanvas: true }).setView([43.715, -79.38], 11);
-      L.tileLayer(cartoTileUrl('light_all'), {
-        attribution: CARTO_ATTRIBUTION, subdomains: CARTO_SUBDOMAINS, maxZoom: 19,
-      }).addTo(map);
+      addBasemap(L, map);
       fetch('/tts/wards25.geojson')
         .then((r) => r.json())
         .then((g) => {

@@ -6,7 +6,8 @@ import {
   Tooltip, ReferenceLine, ReferenceArea, Cell, usePlotArea,
 } from 'recharts';
 import { X } from 'lucide-react';
-import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
+import { addBasemap } from '../../lib/basemap';
+import HatchPattern from '../hatch';
 
 const INK = '#16150f';
 const INK2 = '#57554b';
@@ -319,11 +320,7 @@ function KsiMap({ people, places }) {
       leafletRef.current = L;
       const map = L.map(mapRef.current, { preferCanvas: true, zoomSnap: 0.5, scrollWheelZoom: false });
       map.fitBounds([[43.58, -79.64], [43.86, -79.12]]);
-      L.tileLayer(cartoTileUrl('light_all'), {
-        attribution: CARTO_ATTRIBUTION,
-        subdomains: CARTO_SUBDOMAINS,
-        maxZoom: 19,
-      }).addTo(map);
+      addBasemap(L, map);
       layerRef.current = L.layerGroup().addTo(map);
       mapObj.current = map;
       setReady(true);
@@ -686,6 +683,11 @@ export default function VisionZeroContent({ data: raw }) {
                 <>
                   <ResponsiveContainer width="100%" height={340}>
                     <BarChart data={annualData} margin={{ top: 54, right: 8, bottom: 0, left: -18 }} barCategoryGap="18%">
+                      <defs>
+                        {activeUsers.map((u) => (
+                          <HatchPattern key={u.key} id={`vz-partial-${u.key}`} color={u.color} opacity={1} width={1.6} gap={4} background={`${u.color}55`} />
+                        ))}
+                      </defs>
                       <CartesianGrid stroke={GRID} vertical={false} />
                       <ReferenceArea x1={String(VZ_YEAR)} x2={String(curYear)} fill={PAPER} fillOpacity={0.9} ifOverflow="extendDomain" />
                       <XAxis dataKey="year" tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={6}
@@ -697,7 +699,7 @@ export default function VisionZeroContent({ data: raw }) {
                           stroke="#fff" strokeWidth={1}
                           radius={idx === activeUsers.length - 1 ? [3, 3, 0, 0] : 0} isAnimationActive={false}>
                           {annualData.map((r) => (
-                            <Cell key={r.year} fillOpacity={Number(r.year) === curYear && !samePeriod ? 0.5 : 1} />
+                            <Cell key={r.year} fill={Number(r.year) === curYear && !samePeriod ? `url(#vz-partial-${u.key})` : u.color} />
                           ))}
                         </Bar>
                       ))}

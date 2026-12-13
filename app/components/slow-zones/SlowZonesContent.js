@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import { LINES, segmentsBetween, spanBetween, segmentLabel } from '../../lib/slow-zones/stations';
 import { VALUE_OF_TIME, zoneDailyRiders } from '../../lib/slow-zones/ridership';
-import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
+import { addBasemap } from '../../lib/basemap';
 
 const ACCENT = '#e8590c';
 const INK = '#16150f';
@@ -434,11 +434,7 @@ export default function SlowZonesContent({ initialHistory = null }) {
         L.latLngBounds(allStations.map(([, lat, lng]) => [lat, lng])),
         { padding: [20, 20] }
       );
-      L.tileLayer(cartoTileUrl('light_all'), {
-        attribution: CARTO_ATTRIBUTION,
-        subdomains: CARTO_SUBDOMAINS,
-        maxZoom: 18,
-      }).addTo(map);
+      addBasemap(L, map);
       for (const line of Object.values(LINES)) {
         L.polyline(line.stations.map(([, lat, lng]) => [lat, lng]), {
           color: line.color, weight: 3, opacity: 0.9,

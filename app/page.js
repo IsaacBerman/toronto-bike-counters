@@ -1,135 +1,79 @@
 import Link from 'next/link';
-import { ArrowRight, ChartColumn, Map, PenTool, Users, Video } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import HomePreview from './components/home-preview';
+import { homePreviews } from './lib/home-previews';
+import SiteMark from './components/site-mark';
 
 export const metadata = {
   title: 'Observing the City',
   description: 'Toronto transportation data dashboards and mapping tools',
 };
 
-// What kind of page each card opens, shown as a tag above its title.
-const KINDS = {
-  dashboard: { label: 'Dashboard', Icon: ChartColumn },
-  map: { label: 'Interactive map', Icon: Map },
-  draw: { label: 'Drawing tool', Icon: PenTool },
-  directory: { label: 'Directory', Icon: Users },
-  video: { label: 'Video tool', Icon: Video },
-};
-
-function KindTag({ kind }) {
-  const { label, Icon } = KINDS[kind];
-  return (
-    // Icon only; the label is kept for screen readers and as a hover tooltip.
-    <span
-      className="inline-flex items-center justify-center rounded-sm"
-      style={{
-        width: 26,
-        height: 26,
-        color: 'var(--accent)',
-        background: 'color-mix(in srgb, var(--accent) 12%, var(--panel))',
-      }}
-      title={label}
-    >
-      <Icon size={15} strokeWidth={2.5} aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
-}
-
 // The whole card is the link. On hover it lifts, its top rule and title take
 // the accent, and an arrow slides in, so it reads as something to click.
-function ProjectCard({ href, title, kind }) {
+function ProjectCard({ href, title, preview, data }) {
   return (
-    <Link href={href} className="dd-card block dd-panel-ruled p-6">
-      <div className="flex items-center justify-between mb-3">
-        <KindTag kind={kind} />
+    <Link href={href} className="dd-card block dd-panel-ruled">
+      <div className="dd-card-preview">
+        <HomePreview name={preview} data={data} />
+      </div>
+      <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-5">
+        <h2 className="dd-card-title dd-title text-2xl">{title}</h2>
         <ArrowRight
           size={20}
           strokeWidth={2.5}
           aria-hidden="true"
-          className="dd-card-arrow"
+          className="dd-card-arrow mt-1 shrink-0"
         />
       </div>
-      <h2 className="dd-card-title dd-title text-2xl">{title}</h2>
     </Link>
   );
 }
 
+const PROJECTS = [
+  { href: '/elections', title: 'Toronto Election Results', preview: 'elections' },
+  { href: '/bike-counters', title: 'Toronto Bicycle Counters', preview: 'bikeCounters' },
+  { href: '/intersection-counts', title: 'Toronto Intersection Counts', preview: 'intersectionCounts' },
+  { href: '/transform-toronto', title: 'TransformTO Tracking', preview: 'transformToronto' },
+  { href: '/slow-zones', title: 'TTC Slow Zones', preview: 'slowZones' },
+  { href: '/vision-zero', title: 'Toronto Vision Zero Dashboard', preview: 'visionZero' },
+  { href: '/building-age', title: 'Toronto Building Age', preview: 'buildingAge' },
+  { href: '/council-boards', title: 'Toronto Council Appointments', preview: 'councilBoards' },
+  { href: '/downtown-definer', title: 'Where is Downtown?', preview: 'downtownDefiner' },
+  { href: '/where-would-you-live', title: 'Where Would You Live?', preview: 'whereWouldYouLive' },
+  { href: '/video-counter', title: 'Video Traffic Counter', preview: 'videoCounter' },
+];
+
 export default function Home() {
+  const data = homePreviews();
   return (
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
-      <div className="container mx-auto px-4 max-w-4xl py-20">
-        <div className="flex justify-end mb-8">
-          <a
-            href="https://buymeacoffee.com/observingthecity"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="dd-btn dd-btn-accent"
-          >
-            Help Keep the Lights On
-          </a>
+      <div className="dd-grid-bg">
+        <div className="container mx-auto px-4 max-w-4xl pt-20 pb-14">
+          <div className="flex justify-end mb-8">
+            <a
+              href="https://buymeacoffee.com/observingthecity"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="dd-btn dd-btn-accent"
+            >
+              Help Keep the Lights On
+            </a>
+          </div>
+          <div className="flex items-center gap-4 sm:gap-5">
+            <SiteMark className="dd-mark w-20 sm:w-28 h-auto shrink-0" />
+            <h1 className="dd-title text-5xl sm:text-6xl" style={{ color: 'var(--ink)' }}>
+              Observing the City
+            </h1>
+          </div>
         </div>
-        <div className="mb-14">
-          <h1 className="dd-title text-5xl sm:text-6xl mb-5" style={{ color: 'var(--ink)' }}>
-            Observing the City
-          </h1>
-        </div>
+      </div>
 
+      <div className="container mx-auto px-4 max-w-4xl pb-20">
         <div className="grid sm:grid-cols-2 gap-5">
-          <ProjectCard
-            href="/elections"
-            kind="map"
-            title="Toronto Election Results"
-          />
-          <ProjectCard
-            href="/bike-counters"
-            kind="dashboard"
-            title="Toronto Bicycle Counters"
-          />
-          <ProjectCard
-            href="/intersection-counts"
-            kind="map"
-            title="Toronto Intersection Counts"
-          />
-          <ProjectCard
-            href="/transform-toronto"
-            kind="dashboard"
-            title="TransformTO Tracking"
-          />
-          <ProjectCard
-            href="/slow-zones"
-            kind="dashboard"
-            title="TTC Slow Zones"
-          />
-          <ProjectCard
-            href="/vision-zero"
-            kind="dashboard"
-            title="Toronto Vision Zero Dashboard"
-          />
-          <ProjectCard
-            href="/building-age"
-            kind="map"
-            title="Toronto Building Age"
-          />
-          <ProjectCard
-            href="/council-boards"
-            kind="directory"
-            title="Toronto Council Appointments"
-          />
-          <ProjectCard
-            href="/downtown-definer"
-            kind="draw"
-            title="Where is Downtown?"
-          />
-          <ProjectCard
-            href="/where-would-you-live"
-            kind="draw"
-            title="Where Would You Live?"
-          />
-          <ProjectCard
-            href="/video-counter"
-            kind="video"
-            title="Video Traffic Counter"
-          />
+          {PROJECTS.map((p) => (
+            <ProjectCard key={p.href} {...p} data={data} />
+          ))}
         </div>
       </div>
     </div>

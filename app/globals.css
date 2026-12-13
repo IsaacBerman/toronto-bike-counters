@@ -12,6 +12,14 @@
   --accent-hover: #cf4e08;
   --accent-ink: #ffffff;
   --background: var(--paper);
+  /* Toronto's street grid runs about 17° off true north. The angle shows up
+     in the hatching, the homepage grid and the logo. */
+  --tilt: -17deg;
+  --hatch: repeating-linear-gradient(
+    calc(90deg + var(--tilt)),
+    transparent 0 3px,
+    color-mix(in srgb, var(--ink) 30%, transparent) 3px 4px
+  );
   --foreground: var(--ink);
 }
 
@@ -26,6 +34,13 @@ body {
   color: var(--ink);
   font-family: var(--font-libre-franklin), system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Hatching ----
+   Missing, partial or estimated data, everywhere on the site, at the street
+   grid's angle. As a fill: background: var(--hatch). */
+.dd-hatch {
+  background-image: var(--hatch);
 }
 
 /* ---- Bold civic-data component styles ---- */
@@ -156,7 +171,54 @@ body {
   text-decoration: underline;
 }
 
+/* Homepage header: a faint street grid at Toronto's 17°, fading out. */
+.dd-grid-bg {
+  position: relative;
+  isolation: isolate;
+}
+.dd-grid-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    repeating-linear-gradient(var(--tilt), transparent 0 31px, var(--line) 31px 32px),
+    repeating-linear-gradient(calc(90deg + var(--tilt)), transparent 0 47px, var(--line) 47px 48px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 10%, transparent 95%);
+  mask-image: linear-gradient(to bottom, #000 10%, transparent 95%);
+  pointer-events: none;
+}
+
 /* Homepage project cards: the whole card is a link. */
+.dd-card {
+  overflow: hidden;
+}
+.dd-card-preview {
+  position: relative;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 12px;
+}
+/* On hover the preview takes a light wash of the grid hatching. */
+.dd-card-preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--hatch);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.dd-card:hover .dd-card-preview::after,
+.dd-card:focus-visible .dd-card-preview::after {
+  opacity: 0.25;
+}
+.dd-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 400 / 150;
+}
 .dd-card {
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }

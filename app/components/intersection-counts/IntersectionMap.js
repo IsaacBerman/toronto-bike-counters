@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
+import { addBasemap } from '../../lib/basemap';
 import { MODES, peakTotals, sum, fmt, fmtDate, isModeOn, describeModes } from './modes';
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -204,11 +204,7 @@ export default function IntersectionMap({
         zoomSnap: 0.25,
         scrollWheelZoom: false,
       });
-      L.tileLayer(cartoTileUrl('rastertiles/voyager'), {
-        attribution: CARTO_ATTRIBUTION,
-        subdomains: CARTO_SUBDOMAINS,
-        maxZoom: 20,
-      }).addTo(map);
+      addBasemap(L, map);
       LRef.current = L;
       PieRef.current = definePieMarker(L);
       rendererRef.current = L.canvas({ padding: 0.15 });
