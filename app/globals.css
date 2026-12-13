@@ -726,3 +726,20 @@ input[type='range']:not(.ff-root *):focus-visible {
   color: #a8a596;
   background: #e9e7de;
 }
+
+/* Phones: tabs stay on one row and share the width equally; a long name
+   wraps inside its tab rather than pushing a tab onto a second row. */
+@media (max-width: 640px) {
+  .dd-tabs {
+    flex-wrap: nowrap;
+    padding-left: 0;
+  }
+  .dd-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.4rem 0.35rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+  }
+}
