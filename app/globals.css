@@ -743,3 +743,35 @@ input[type='range']:not(.ff-root *):focus-visible {
     text-align: center;
   }
 }
+
+/* One control height. Dropdowns, toggle groups and filter keys line up at
+   30px with the same small bold text. On touch screens they all grow to
+   36px; dropdowns keep 16px text there so iOS doesn't zoom the page when
+   one is tapped. */
+.dd-select {
+  height: 30px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 0.65rem;
+}
+.dd-seg-btn,
+.dd-key {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+@media (pointer: coarse) {
+  .dd-select {
+    height: 36px;
+    font-size: 16px;
+  }
+  .dd-seg-btn,
+  .dd-key {
+    height: 36px;
+    font-size: 0.85rem;
+  }
+}

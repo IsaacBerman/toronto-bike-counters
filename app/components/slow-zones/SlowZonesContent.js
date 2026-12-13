@@ -223,7 +223,6 @@ function DayPicker({ id, days, value, onChange }) {
         onClick={() => (open ? setOpen(false) : openWith(selectedIndex))}
         onKeyDown={onKeyDown}
         className="dd-select"
-        style={{ padding: '0.35rem 2.5rem 0.35rem 0.75rem' }}
       >
         {value ? formatDay(value) : ''}
       </button>
