@@ -510,13 +510,11 @@ export default function CounterChart({ data, title, measureLabel }) {
           </ResponsiveContainer>
         )}
           
-        <div className="text-center text-sm text-gray-500 mt-4 px-4 pb-4">
-          {showCumulative ? (
+        {showCumulative && (
+          <div className="text-center text-sm text-gray-500 mt-4 px-4 pb-4">
             <p>Cumulative year-to-date bicycle counts.</p>
-          ) : (
-            <p>Each year by day of year. Dots are daily counts, lines are the 14-day rolling average.</p>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
