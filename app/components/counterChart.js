@@ -373,15 +373,20 @@ export default function CounterChart({ data, title, measureLabel }) {
         {/* Cumulative switch, then the years: each year is a key that both
             labels its line and turns it on and off. */}
         <div className="mb-6 px-4 pt-2 pb-3 border-b border-gray-200">
-          <label className="flex items-center gap-2 cursor-pointer select-none mb-3">
-            <input
-              type="checkbox"
-              checked={showCumulative}
-              onChange={() => setShowCumulative(!showCumulative)}
-              className="cursor-pointer"
-            />
-            <span className="text-sm font-medium text-gray-700">Show cumulative</span>
-          </label>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showCumulative}
+                onChange={() => setShowCumulative(!showCumulative)}
+                className="cursor-pointer"
+              />
+              <span className="text-sm font-medium text-gray-700">Show cumulative</span>
+            </label>
+            <button type="button" onClick={toggleAllYears} className="dd-btn dd-btn-ghost">
+              {allVisible ? 'Hide All' : 'Show All'}
+            </button>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {availableYears.map((year) => {
               const on = Boolean(visibleYears[year]);
@@ -398,9 +403,6 @@ export default function CounterChart({ data, title, measureLabel }) {
                 </button>
               );
             })}
-            <button type="button" onClick={toggleAllYears} className="dd-btn dd-btn-ghost ml-auto">
-              {allVisible ? 'Hide All' : 'Show All'}
-            </button>
           </div>
         </div>
 
@@ -412,7 +414,7 @@ export default function CounterChart({ data, title, measureLabel }) {
           <ResponsiveContainer width="100%" height={500}>
             <LineChart 
               data={yearOverYearData} 
-              margin={{ top: 20, right: 30, left: 48, bottom: 50 }}
+              margin={{ top: 20, right: 30, left: 48, bottom: 4 }}
               onMouseMove={restoreTooltip}
               onTouchMove={restoreTooltip}
             >
@@ -427,7 +429,7 @@ export default function CounterChart({ data, title, measureLabel }) {
                 // Drops any month that would collide, so a phone shows every
                 // other one.
                 interval="preserveStart"
-                height={50}
+                height={24}
               />
               <YAxis 
                 label={getYAxisLabel()}
@@ -510,11 +512,6 @@ export default function CounterChart({ data, title, measureLabel }) {
           </ResponsiveContainer>
         )}
           
-        {showCumulative && (
-          <div className="text-center text-sm text-gray-500 mt-4 px-4 pb-4">
-            <p>Cumulative year-to-date bicycle counts.</p>
-          </div>
-        )}
       </div>
     </div>
   );
