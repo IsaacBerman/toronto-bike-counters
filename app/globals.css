@@ -888,3 +888,10 @@ input[type='range']:not(.ff-root *):focus-visible {
     padding: 8px 10px;
   }
 }
+
+/* A dropdown never runs past its container; long text is cut off. */
+.dd-select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}

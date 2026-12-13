@@ -544,7 +544,7 @@ function WardGoalBadge({ share, city }) {
 // Label beside its control, so a row of them fits on one line.
 function Control({ label, children }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 min-w-0 max-w-full">
       <span className="dd-kicker shrink-0" style={{ color: 'var(--ink-2)' }}>
         {label}
       </span>

@@ -4,6 +4,7 @@
 import BikeshareFleetCharts from './bikeshareFleetCharts';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceArea } from 'recharts';
 import HatchPattern from './hatch';
+import useCompactChart from '../lib/useCompactChart';
 
 // Two categorical pairs, so two hues each — taken from the same validated set
 // the year lines use, picked so the two bars in a group stay distinct for
@@ -43,6 +44,7 @@ function BreakdownTooltip({ active, payload, label, keys }) {
 }
 
 function GroupedMonthlyChart({ data, keys, note }) {
+  const compact = useCompactChart();
   if (!data || data.length === 0) {
     return (
       <div className="text-center py-12" style={{ color: 'var(--ink-3)' }}>
@@ -52,14 +54,19 @@ function GroupedMonthlyChart({ data, keys, note }) {
   }
 
   // Aim for ~14 x-axis labels regardless of how many months are in range.
-  const interval = Math.max(0, Math.floor(data.length / 14));
+  const interval = Math.max(0, Math.floor(data.length / (compact ? 7 : 14)));
   const missing = data.filter((d) => d.missing);
   const hatchId = `missing-${keys.map((k) => k.key).join('-')}`;
 
   return (
     <div>
       <ResponsiveContainer width="100%" height={380}>
-        <BarChart data={data} margin={{ top: 10, right: 20, left: 20, bottom: 60 }} barGap={2}>
+        <BarChart
+          data={data}
+          margin={compact ? { top: 10, right: 4, left: 0, bottom: 60 } : { top: 10, right: 20, left: 20, bottom: 60 }}
+          barCategoryGap={compact ? '6%' : '10%'}
+          barGap={compact ? 0 : 2}
+        >
           <defs>
             <HatchPattern id={hatchId} opacity={0.3} />
           </defs>
@@ -82,9 +89,10 @@ function GroupedMonthlyChart({ data, keys, note }) {
             tick={{ fontSize: 12 }}
           />
           <YAxis
+            width={compact ? 40 : 60}
             tick={{ fontSize: 12 }}
             tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : v)}
-            label={{ value: 'Trips per month', angle: -90, position: 'insideLeft', offset: 0, style: { textAnchor: 'middle' } }}
+            label={compact ? undefined : { value: 'Trips per month', angle: -90, position: 'insideLeft', offset: 0, style: { textAnchor: 'middle' } }}
           />
           <Tooltip content={<BreakdownTooltip keys={keys} />} cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
           <Legend verticalAlign="top" height={30} />
@@ -94,7 +102,7 @@ function GroupedMonthlyChart({ data, keys, note }) {
               dataKey={k.key}
               name={k.label}
               fill={COLORS[k.key]}
-              radius={[3, 3, 0, 0]}
+              radius={compact ? [2, 2, 0, 0] : [3, 3, 0, 0]}
               isAnimationActive={false}
             />
           ))}

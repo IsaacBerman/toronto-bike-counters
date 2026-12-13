@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import useCompactChart from '../lib/useCompactChart';
 
 // One series per chart, so one hue throughout — the classic-bike blue from the
 // trip-type pairs, which clears 3:1 on the white panel.
@@ -47,19 +48,25 @@ function SingleTooltip({ active, payload, label, unit, digits }) {
 }
 
 function MonthlyBars({ data, dataKey, yLabel, unit, digits = 0 }) {
-  const interval = Math.max(0, Math.floor(data.length / 14));
+  const compact = useCompactChart();
+  const interval = Math.max(0, Math.floor(data.length / (compact ? 7 : 14)));
   const tick = digits
     ? (v) => v.toFixed(1)
     : (v) => (v >= 1000 ? `${(v / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}k` : v);
   return (
     <ResponsiveContainer width="100%" height={320}>
-      <BarChart data={data} margin={{ top: 10, right: 20, left: 20, bottom: 60 }}>
+      <BarChart
+        data={data}
+        margin={compact ? { top: 10, right: 4, left: 0, bottom: 60 } : { top: 10, right: 20, left: 20, bottom: 60 }}
+        barCategoryGap={compact ? '6%' : '10%'}
+      >
         <CartesianGrid stroke="#e5e3da" vertical={false} />
         <XAxis dataKey="label" angle={-45} textAnchor="end" height={70} interval={interval} tick={{ fontSize: 12 }} />
         <YAxis
+          width={compact ? 40 : 60}
           tick={{ fontSize: 12 }}
           tickFormatter={tick}
-          label={{ value: yLabel, angle: -90, position: 'insideLeft', offset: 0, style: { textAnchor: 'middle' } }}
+          label={compact ? undefined : { value: yLabel, angle: -90, position: 'insideLeft', offset: 0, style: { textAnchor: 'middle' } }}
         />
         <Tooltip content={<SingleTooltip unit={unit} digits={digits} />} cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
         <Bar dataKey={dataKey} fill={COLOR} radius={[3, 3, 0, 0]} isAnimationActive={false} />

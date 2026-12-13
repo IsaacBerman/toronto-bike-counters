@@ -4,30 +4,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line } from 'recharts';
 import useTapAwayDismiss from '../lib/useTapAwayDismiss';
+import useCompactChart from '../lib/useCompactChart';
 import ChartTooltipFrame from './chartTooltipFrame';
 
 // Pins the tooltip wrapper vertically so ChartTooltipFrame can place the box
 // itself; x is left to Recharts. Hoisted so the box's memo is not defeated by a
 // fresh object on every render.
 const TOOLTIP_POSITION = { y: 0 };
-
-// Phones in portrait (narrow) or landscape (short, touch). Three bars for each
-// of up to 24 hours leaves each bar only a few pixels wide there, so the bar
-// chart gives back the side margins and most of the gaps between bars.
-const COMPACT_QUERY = '(max-width: 767px), (max-height: 500px) and (pointer: coarse)';
-
-function useCompactChart() {
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia(COMPACT_QUERY);
-    const update = () => setCompact(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
-  return compact;
-}
-
 
 // Helper function to get current time in EST
 const getCurrentESTTime = () => {
