@@ -12,9 +12,8 @@ export default function AboutPage() {
       <SiteHeader width="max-w-3xl" />
       <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
         <div className="container mx-auto px-4 max-w-3xl pt-4 pb-12 sm:pb-16">
-          <p className="dd-kicker mb-3">About</p>
           <h1 className="dd-title text-4xl sm:text-5xl mb-6" style={{ color: 'var(--ink)' }}>
-            Observing the City
+            About
           </h1>
 
           <div className="dd-panel-ruled p-6 sm:p-8 space-y-5" style={{ color: 'var(--ink-2)' }}>
