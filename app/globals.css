@@ -243,40 +243,78 @@ body {
    The tools sit as icons in a window drawn like a classic Mac OS folder:
    pinstriped title bar, bevelled frame, white well. */
 .dd-window {
-  background: #e9e7de;
+  background: #dddbd2;
   border: 1px solid var(--ink);
-  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596, 3px 3px 0 var(--ink);
-  padding: 3px;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596, 1px 1px 0 var(--ink);
+  padding: 0 4px 4px;
 }
 .dd-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 2px;
+}
+/* Embossed grooves, a dark line over a light one. */
+.dd-window-grooves {
+  flex: 1;
+  height: 12px;
+  background: repeating-linear-gradient(to bottom, #8f8d83 0 1px, #fff 1px 2px);
+}
+.dd-window-title {
+  flex: none;
+  padding: 0 6px;
+  /* Mac OS 8 titles were in heavy Charcoal; Libre Franklin at 800 is the
+     closest we have that renders bold everywhere. */
+  font-family: var(--font-libre-franklin), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+/* Title-bar boxes: a raised frame around a sunken, shaded square. */
+.dd-wbox {
   position: relative;
-  height: 22px;
-  margin-bottom: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: repeating-linear-gradient(to bottom, #e9e7de 0 1px, #a8a596 1px 2px);
-  background-clip: content-box;
-  padding: 3px 0;
-}
-.dd-window-buttons {
-  position: absolute;
-  inset: 0 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  pointer-events: none;
-}
-.dd-window-buttons i {
-  width: 13px;
-  height: 13px;
+  flex: none;
+  width: 17px;
+  height: 17px;
   background: #e9e7de;
-  border: 1px solid var(--ink);
+  border: 1px solid #3d3c36;
   box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596;
-  outline: 3px solid #e9e7de;
 }
-.dd-window-buttons i:nth-child(2) {
-  display: none;
+.dd-wbox::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid #3d3c36;
+  background: linear-gradient(135deg, #f7f6f1, #b9b6aa);
+}
+/* Zoom: a smaller square in the top-left corner. */
+.dd-wbox-zoom::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid #3d3c36;
+  border-bottom: 1px solid #3d3c36;
+}
+/* Collapse: the square split into thirds. */
+.dd-wbox-collapse::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 6px;
+  height: 3px;
+  border-top: 1px solid #3d3c36;
+  border-bottom: 1px solid #3d3c36;
+}
+@media (max-width: 480px) {
+  .dd-window-title {
+    font-size: 12px;
+  }
 }
 .dd-window-well {
   background: #fff;
