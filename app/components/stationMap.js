@@ -355,21 +355,25 @@ export default function StationMap({ onStationSelect, initialAreas, onAreasChang
   );
 }
 
+// A thin dark outline separates every circle from the light basemap, which
+// the lightest fills can't do on their own (about 1.9:1 against it).
+export const STATION_OUTLINE = 'rgba(22, 21, 15, 0.6)';
 const MARKER_STYLES = {
   selected: { color: SELECTED_STROKE, weight: 3, opacity: 1, fillOpacity: 0.95 },
-  faded: { color: '#ffffff', weight: 1, opacity: 0.3, fillOpacity: 0.2 },
-  base: { color: '#ffffff', weight: 1, opacity: 1, fillOpacity: 0.85 },
+  faded: { color: '#16150f', weight: 1, opacity: 0.2, fillOpacity: 0.2 },
+  base: { color: '#16150f', weight: 1, opacity: 0.6, fillOpacity: 0.9 },
 };
 
 // One blue ramp, light to dark, by average daily trips. Size shows the same
-// thing, so colour only has to sort stations into bands. Stations with no
-// trips are grey. The orange selection ring stays clear of every step.
+// thing, so colour only has to sort stations into bands. It starts at a
+// mid-blue rather than near-white so the quiet stations still show. Stations
+// with no trips are grey. The orange selection ring stays clear of every step.
 export const STATION_BANDS = [
-  { min: 400, color: '#0d3466', label: '>400 Trips' },
-  { min: 200, color: '#245fa0', label: '>200 Trips' },
-  { min: 100, color: '#4f8cc6', label: '>100 Trips' },
-  { min: 50, color: '#8fb7dc', label: '>50 Trips' },
-  { min: 0, color: '#c6dbef', label: '>0 Trips' },
+  { min: 400, color: '#0b2b52', label: '>400 Trips' },
+  { min: 200, color: '#1b4f86', label: '>200 Trips' },
+  { min: 100, color: '#2f6fae', label: '>100 Trips' },
+  { min: 50, color: '#5592c8', label: '>50 Trips' },
+  { min: 0, color: '#8db8de', label: '>0 Trips' },
 ];
 const NO_TRIPS_COLOR = '#8a887c';
 

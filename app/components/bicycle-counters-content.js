@@ -7,7 +7,7 @@ import { uncoverLink } from './link-cover';
 import { loadCounterSeries, fetchLiveBikeshare, mergeBikeshare, processBikeshareCounter, loadBikeshareHourlyData, processBikeshareHourlyData, getCurrentESTTime, bikeshareMonthlyBreakdown, USER_TYPES, BIKE_TYPES } from '../lib/dataUtils';
 import CounterChart from './counterChart';
 import HourlyBarChart from './hourlyBarChart';
-import StationMap, { STATION_BANDS } from './stationMap';
+import StationMap, { STATION_BANDS, STATION_OUTLINE } from './stationMap';
 import StationDetail from './stationDetail';
 import TripTypeBreakdownChart from './tripTypeBreakdownChart';
 
@@ -564,7 +564,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                 <p className="flex flex-wrap gap-x-4 gap-y-1">
                   {[...STATION_BANDS].reverse().map((b) => (
                     <span key={b.label} className="inline-flex items-center gap-1.5">
-                      <span className="inline-block w-3 h-3 rounded-full" style={{ background: b.color }} />
+                      <span className="inline-block w-3 h-3 rounded-full" style={{ background: b.color, border: `1px solid ${STATION_OUTLINE}` }} />
                       {b.label}
                     </span>
                   ))}
