@@ -109,14 +109,6 @@ function tooltipHtml(intersection, picked) {
 // clears them all back to the default.
 function ModeFilter({ picked, onToggle, onShowAll }) {
   const filtering = picked.length > 0;
-  const pill = (on) => ({
-    borderColor: on ? 'var(--ink)' : 'var(--line)',
-    background: on ? 'var(--paper)' : 'transparent',
-    color: on ? 'var(--ink)' : 'var(--ink-3)',
-    opacity: filtering && !on ? 0.55 : 1,
-    borderWidth: 1,
-    borderStyle: 'solid',
-  });
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="dd-kicker mr-1" style={{ color: 'var(--ink-2)' }}>Show</span>
@@ -124,8 +116,7 @@ function ModeFilter({ picked, onToggle, onShowAll }) {
         type="button"
         onClick={onShowAll}
         aria-pressed={!filtering}
-        className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors"
-        style={pill(!filtering)}
+        className="dd-key"
       >
         All modes
       </button>
@@ -137,8 +128,7 @@ function ModeFilter({ picked, onToggle, onShowAll }) {
             type="button"
             onClick={() => onToggle(mode.key)}
             aria-pressed={on}
-            className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors"
-            style={pill(on)}
+            className="dd-key"
           >
             <span
               className="inline-block rounded-full shrink-0"

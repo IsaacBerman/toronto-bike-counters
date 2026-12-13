@@ -4,13 +4,10 @@ import LinkCover from '../components/link-cover';
 import tmc from '../../public/tmc-counts.json';
 
 // What the page shows before the full file arrives in the browser: the default
-// intersection and the dataset totals. Built at build time, so the page's HTML
-// has real content without carrying all 2.4 MB.
+// intersection. Built at build time, so the page's HTML has real content
+// without carrying all 2.4 MB.
 const preview = {
   intersections: tmc.intersections.slice(0, 1),
-  totalCounts: tmc.intersections.reduce((s, i) => s + i.counts.length, 0),
-  intersectionCount: tmc.intersections.length,
-  latestYear: tmc.intersections[0]?.counts[0][0].slice(0, 4),
   peakWindow: tmc.peakWindow,
 };
 

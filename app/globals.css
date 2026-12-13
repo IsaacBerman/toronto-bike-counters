@@ -59,19 +59,22 @@ body {
   line-height: 1.02;
 }
 
+/* Every panel: an inked outline with a one-pixel shadow, the way System 7
+   drew windows and dialogs. */
 .dd-panel {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--ink);
   border-radius: 4px;
+  box-shadow: 1px 1px 0 var(--ink);
 }
 
-/* Data panels: inked outline and a hard drop shadow, like the homepage
-   window and the buttons. */
+/* Same as .dd-panel; the name is left over from when main sections had a
+   heavy top rule. */
 .dd-panel-ruled {
   background: var(--panel);
   border: 1px solid var(--ink);
   border-radius: 4px;
-  box-shadow: 2px 2px 0 var(--ink);
+  box-shadow: 1px 1px 0 var(--ink);
 }
 
 /* Buttons: bevelled keys with a hard 1px shadow, in the old Mac style the

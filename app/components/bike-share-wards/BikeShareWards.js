@@ -345,7 +345,7 @@ export default function BikeShareWards({ embedded = false, ward: controlledWard,
         />
       </div>
 
-      <div className="dd-groupbox p-4 sm:p-5 mt-6 grid gap-5 md:grid-cols-2">
+      <div className="dd-groupbox p-4 mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Control label="Colour map by">
           <Dropdown
             options={METRICS.map((m) => ({ id: m.id, label: m.label }))}
@@ -858,12 +858,13 @@ function Rank({ label, rank, of }) {
   );
 }
 
+// Label beside its control, so a row of them fits on one line.
 function Control({ label, children }) {
   return (
-    <div>
-      <p className="dd-kicker mb-2" style={{ color: INK3 }}>
+    <div className="flex items-center gap-2">
+      <span className="dd-kicker shrink-0" style={{ color: 'var(--ink-2)' }}>
         {label}
-      </p>
+      </span>
       {children}
     </div>
   );

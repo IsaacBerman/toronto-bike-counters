@@ -121,14 +121,7 @@ export default function IntersectionCountsContent({ preview }) {
     chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [selected]);
 
-  const { totalCounts, intersectionCount, latestYear, peakWindow } = data
-    ? {
-      totalCounts: data.intersections.reduce((s, i) => s + i.counts.length, 0),
-      intersectionCount: data.intersections.length,
-      latestYear: data.intersections[0]?.counts[0][0].slice(0, 4),
-      peakWindow: data.peakWindow,
-    }
-    : preview;
+  const { peakWindow } = data ?? preview;
 
   return (
     <div className="min-h-screen pt-4 pb-10" style={{ background: 'var(--paper)' }}>
@@ -269,9 +262,7 @@ export default function IntersectionCountsContent({ preview }) {
             >
               City of Toronto Open Data Portal
             </a>
-            . {fmt(totalCounts)} counts at {fmt(intersectionCount)} intersections,
-            1984 to {latestYear}. Counts are one-off
-            surveys.
+            .
           </p>
         </div>
       </div>

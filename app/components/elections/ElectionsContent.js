@@ -832,38 +832,16 @@ export default function ElectionsContent({ preview = {} }) {
           </div>
         </div>
 
-        <div className="mt-8 dd-panel p-6 text-sm space-y-2" style={{ color: 'var(--ink-2)' }}>
-          {isLive ? (
-            <p>
-              Unofficial results from the City of Toronto&rsquo;s election-night feed.
-            </p>
-          ) : view === 'gap' ? (
-            <p>
-              Mayor vs council compares the winning mayor&rsquo;s share of the mayoral vote with the
-              winning councillor&rsquo;s share of the council vote in the same poll or ward. In a poll,
-              that&rsquo;s the councillor who won the ward, even if someone else won the poll.
-            </p>
-          ) : (
-            <p></p>
-          )}
+        <div className="mt-8 dd-panel p-6 text-sm" style={{ color: 'var(--ink-2)' }}>
           <p>
-            Poll-by-poll results and voting subdivision boundaries from the{' '}
+            <a href="https://open.toronto.ca/dataset/elections-official-results/" target="_blank" rel="noopener noreferrer" className="dd-link-accent">
+              Poll-by-poll results
+            </a>{' '}
+            and{' '}
             <a href="https://open.toronto.ca/dataset/elections-voting-subdivisions/" target="_blank" rel="noopener noreferrer" className="dd-link-accent">
-              City of Toronto Open Data Portal
-            </a>
-            {race.election === '2026' ? (
-              <>
-                , except the 2026 boundaries, from the City&rsquo;s{' '}
-                <a href="https://gis.toronto.ca/arcgis/rest/services/cot_geospatial6/MapServer/10" target="_blank" rel="noopener noreferrer" className="dd-link-accent">
-                  map server
-                </a>
-                , and the advance voting places from its{' '}
-                <a href="https://gis.toronto.ca/arcgis/rest/services/cot_geospatial6/FeatureServer/40" target="_blank" rel="noopener noreferrer" className="dd-link-accent">
-                  advance voting locations
-                </a>
-                . Turnout is based on the number of eligible voters the City reported on election night.
-              </>
-            ) : '.'}
+              voting subdivision boundaries
+            </a>{' '}
+            from the City of Toronto Open Data Portal.
           </p>
         </div>
       </div>
