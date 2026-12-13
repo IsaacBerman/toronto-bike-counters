@@ -486,10 +486,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                 {selectedCounterData.location} — Hourly Comparison (Last 2 Weeks)
               </h2>
               <p className="text-xs" style={{ color: 'var(--ink-3)' }}>
-                Data shown in Eastern Time (EST/EDT). Last year&rsquo;s hours are counted from
-                the City&rsquo;s trip-level ridership files. Today and the two-week average come
-                from bikeraccoon&rsquo;s polling of the live feed, which runs a few percent off
-                the City&rsquo;s own count.
+                Data shown in Eastern Time (EST/EDT).
               </p>
             </div>
             <HourlyBarChart data={hourlyData} />
