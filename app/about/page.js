@@ -18,7 +18,7 @@ export default function AboutPage() {
 
           <div className="dd-panel-ruled p-6 sm:p-8 space-y-5" style={{ color: 'var(--ink-2)' }}>
             <p className="text-base leading-relaxed">
-             Observing the City was born out of my desire to make opaque data more accessible to the public. There is so much open data hidden in government portals and APIs. It only sees the light of day when a report is requested by the government, and then it gets buried as a PDF in a committee agenda. I set out to change that.
+             I started Observing the City because a lot of public data is hard to actually use. The City puts plenty of it on open data portals and APIs, but most people never see it. When someone does look at it, it&rsquo;s usually for a staff report that ends up as a PDF in a committee agenda. I wanted to put it somewhere people could find it.
             </p>
 
             <p className="text-sm leading-relaxed">
