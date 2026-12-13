@@ -54,10 +54,10 @@ function MonthlyBars({ data, dataKey, yLabel, unit, digits = 0 }) {
     ? (v) => v.toFixed(1)
     : (v) => (v >= 1000 ? `${(v / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}k` : v);
   return (
-    <ResponsiveContainer width="100%" height={320}>
+    <ResponsiveContainer width="100%" height={260}>
       <BarChart
         data={data}
-        margin={compact ? { top: 10, right: 4, left: 0, bottom: 60 } : { top: 10, right: 20, left: 20, bottom: 60 }}
+        margin={compact ? { top: 10, right: 4, left: 0, bottom: 0 } : { top: 10, right: 20, left: 20, bottom: 0 }}
         barCategoryGap={compact ? '6%' : '10%'}
       >
         <CartesianGrid stroke="#e5e3da" vertical={false} />

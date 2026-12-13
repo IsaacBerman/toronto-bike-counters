@@ -533,12 +533,15 @@ export function bikeshareMonthlyBreakdown(rawData) {
 
   return {
     bikeType: whole.filter(m => m.hasModel).map(({ month, label, classic, electric }) => ({ month, label, classic, electric })),
-    // Months inside the run without rider type stay in as empty rows, so the
-    // chart can hatch the gap instead of jumping over it.
+    // Months without rider type that fall between months with it stay in as
+    // empty rows, so the chart can hatch the gap instead of jumping over it.
+    // Months after the last one with rider type (the live feed, which has
+    // totals only) are left off, not hatched.
     userType: (() => {
       const first = whole.findIndex(m => m.hasUser);
       if (first < 0) return [];
-      return whole.slice(first).map(({ month, label, member, casual, hasUser }) => (
+      const last = whole.length - 1 - [...whole].reverse().findIndex(m => m.hasUser);
+      return whole.slice(first, last + 1).map(({ month, label, member, casual, hasUser }) => (
         hasUser ? { month, label, member, casual } : { month, label, member: null, casual: null, missing: true }
       ));
     })()

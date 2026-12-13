@@ -55,15 +55,22 @@ function GroupedMonthlyChart({ data, keys, note }) {
 
   // Aim for ~14 x-axis labels regardless of how many months are in range.
   const interval = Math.max(0, Math.floor(data.length / (compact ? 7 : 14)));
-  const missing = data.filter((d) => d.missing);
+  // Each unbroken run of missing months is hatched on its own.
+  const missingRuns = [];
+  data.forEach((d, i) => {
+    if (!d.missing) return;
+    const prev = missingRuns[missingRuns.length - 1];
+    if (prev && prev.end === i - 1) prev.end = i;
+    else missingRuns.push({ start: i, end: i });
+  });
   const hatchId = `missing-${keys.map((k) => k.key).join('-')}`;
 
   return (
     <div>
-      <ResponsiveContainer width="100%" height={380}>
+      <ResponsiveContainer width="100%" height={320}>
         <BarChart
           data={data}
-          margin={compact ? { top: 10, right: 4, left: 0, bottom: 60 } : { top: 10, right: 20, left: 20, bottom: 60 }}
+          margin={compact ? { top: 10, right: 4, left: 0, bottom: 0 } : { top: 10, right: 20, left: 20, bottom: 0 }}
           barCategoryGap={compact ? '6%' : '10%'}
           barGap={compact ? 0 : 2}
         >
@@ -71,15 +78,16 @@ function GroupedMonthlyChart({ data, keys, note }) {
             <HatchPattern id={hatchId} opacity={0.3} />
           </defs>
           <CartesianGrid stroke="#e5e3da" vertical={false} />
-          {missing.length > 0 && (
+          {missingRuns.map((run) => (
             <ReferenceArea
-              x1={missing[0].label}
-              x2={missing[missing.length - 1].label}
+              key={run.start}
+              x1={data[run.start].label}
+              x2={data[run.end].label}
               fill={`url(#${hatchId})`}
               fillOpacity={1}
               ifOverflow="extendDomain"
             />
-          )}
+          ))}
           <XAxis
             dataKey="label"
             angle={-45}
@@ -120,7 +128,7 @@ export default function TripTypeBreakdownChart({ breakdown }) {
   const userType = breakdown?.userType || [];
 
   return (
-    <div className="p-4 space-y-10">
+    <div className="p-4 space-y-6">
       <section>
         <h3 className="dd-title text-lg mb-1" style={{ color: 'var(--ink)' }}>
           E-bike vs classic, by month
@@ -150,11 +158,6 @@ export default function TripTypeBreakdownChart({ breakdown }) {
 
       <BikeshareFleetCharts />
 
-      <p className="text-xs px-4 pb-2" style={{ color: 'var(--ink-3)' }}>
-        Only whole months are shown. Trip-type splits and fleet counts come from
-        the City&rsquo;s published ridership files and end with that data. The
-        live feed covering later days reports totals only.
-      </p>
     </div>
   );
 }
