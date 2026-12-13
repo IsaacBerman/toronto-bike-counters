@@ -523,8 +523,14 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                   City of Toronto ridership data
                 </a>
                 . Later days are bikeraccoon estimates, which undercount by about 2%.
-                Bike model is recorded from January 2024. Rider type is not shown for
-                October 2021 to December 2023, where the City&rsquo;s data is not accurate.
+                Bike model is recorded from January 2024.
+                {/* Only when the chart is filtered by rider type. */}
+                {userType !== 'all' && (
+                  <>
+                    {' '}Rider type is not shown for October 2021 to December 2023, where the
+                    City&rsquo;s data is not accurate.
+                  </>
+                )}
               </p>
             )}
           </div>
