@@ -263,17 +263,9 @@ export default function TravelExplorer({ initialData = null }) {
     <div style={{ background: 'var(--paper)' }}>
       <div className="container mx-auto px-4 max-w-6xl pt-4 pb-8 sm:pb-12">
         {/* Intro */}
-        <h1 className="dd-title text-4xl sm:text-5xl mb-4" style={{ color: INK }}>
+        <h1 className="dd-title text-4xl sm:text-5xl mb-6" style={{ color: INK }}>
           TransformTO Tracking
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed mb-8" style={{ color: INK2 }}>
-          Data from the Transportation Tomorrow Survey. Track progress toward{' '}
-          <b style={{ color: INK }}>TransformTO</b>, the City&rsquo;s goal of{' '}
-          <b style={{ color: INK }}>
-            75% of work and school trips under 5 km by walking, cycling or transit by 2030
-          </b>
-          .
-        </p>
 
         {/* TransformTO tracker */}
         {tracker && <TransformTracker tracker={tracker} year={year} />}
@@ -480,7 +472,6 @@ function TransformTracker({ tracker, year }) {
     <div className="dd-panel-ruled p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <p className="dd-kicker mb-1">TransformTO Tracker · {year}</p>
           <div className="flex items-baseline gap-3">
             <span className="dd-title text-5xl" style={{ color: hit ? SUSTAIN_COLOR : INK }}>
               {pct.toFixed(1)}%
@@ -496,7 +487,7 @@ function TransformTracker({ tracker, year }) {
           </div>
           <p className="text-sm mt-1" style={{ color: INK2 }}>
             of work &amp; school trips <b style={{ color: INK }}>under 5 km</b> by walking, cycling
-            or transit — goal is <b style={{ color: INK }}>75% by 2030</b>
+            or transit. Goal is <b style={{ color: INK }}>75% by 2030</b>
           </p>
         </div>
         <div className="text-right">
