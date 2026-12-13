@@ -161,7 +161,7 @@ export default function CityPicker({ onCity, label = 'Choose a city' }) {
                 {!searchLoading && !searchError && newSuggestions.length > 0 && (
                   <>
                     <p
-                      className="px-3 pt-2 pb-1 text-xs font-bold uppercase tracking-wide"
+                      className="px-3 pt-2 pb-1 text-xs font-bold"
                       style={{ color: 'var(--ink-3)', borderTop: filteredCities.length ? '1px solid var(--line)' : 'none' }}
                     >
                       Add a city

@@ -167,7 +167,7 @@ function Panel({ title, controls, children, className = '' }) {
 function Tile({ label, value, sub }) {
   return (
     <div className="dd-panel-ruled p-4">
-      <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: INK3 }}>{label}</p>
+      <p className="text-xs font-bold mb-1" style={{ color: INK3 }}>{label}</p>
       <p className="dd-title text-3xl sm:text-4xl" style={{ color: INK }}>{value}</p>
       {sub && <p className="text-xs mt-1.5" style={{ color: INK2 }}>{sub}</p>}
     </div>
@@ -635,7 +635,7 @@ export default function VisionZeroContent({ data: raw }) {
             </div>
 
             {/* Tiles */}
-            <p className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: INK3 }}>
+            <p className="text-xs font-bold mb-2" style={{ color: INK3 }}>
               {curYear} to {cutLabel}{wardName ? ` · ${wardName}` : ''}
             </p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

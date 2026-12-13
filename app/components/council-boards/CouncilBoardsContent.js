@@ -154,7 +154,7 @@ function RoleTag({ role }) {
   const isChair = role === 'Chair';
   return (
     <span
-      className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-sm"
+      className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-sm"
       style={isChair
         ? { background: 'var(--accent)', color: 'var(--accent-ink)' }
         : { border: '1px solid var(--line)', color: 'var(--ink-2)' }}
@@ -169,7 +169,7 @@ function IncumbentTag({ incumbent }) {
   if (!incumbent) return null;
   return (
     <span
-      className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-sm"
+      className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-sm"
       style={{ background: 'var(--line)', color: 'var(--ink-2)' }}
       title="Also on this body in 2025–2026"
     >
@@ -254,7 +254,7 @@ function BoardCard({ board, onPick, highlight }) {
                 {board.surveys.map((sv) => (
                   <span key={sv} className="flex items-center gap-1.5 mt-1 min-w-0">
                     {board.surveys.length > 1 && (
-                      <span className="text-[10px] font-bold uppercase w-20 shrink-0 whitespace-nowrap" style={{ color: 'var(--ink-3)' }}>
+                      <span className="text-[10px] font-bold w-20 shrink-0 whitespace-nowrap" style={{ color: 'var(--ink-3)' }}>
                         {SURVEYS[sv].short}
                       </span>
                     )}

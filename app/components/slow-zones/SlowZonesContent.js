@@ -122,7 +122,7 @@ function CapturedDot({ cx, cy, payload, color = ACCENT, r = 3 }) {
 function StatTile({ label, value, unit }) {
   return (
     <div className="dd-panel-ruled p-4">
-      <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: INK3 }}>
+      <p className="text-xs font-bold mb-1" style={{ color: INK3 }}>
         {label}
       </p>
       <p className="dd-title text-3xl" style={{ color: INK }}>
@@ -833,7 +833,7 @@ export default function SlowZonesContent({ initialHistory = null }) {
               </h3>
               <table className="w-full text-sm" style={{ color: INK2 }}>
                 <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide" style={{ color: INK3 }}>
+                  <tr className="text-left text-xs" style={{ color: INK3 }}>
                     {[
                       ['line', 'Line'],
                       ['location', 'Location'],
@@ -848,7 +848,7 @@ export default function SlowZonesContent({ initialHistory = null }) {
                         <button
                           type="button"
                           onClick={() => toggleSort(key)}
-                          className="uppercase tracking-wide font-bold cursor-pointer"
+                          className="font-bold cursor-pointer"
                           style={{ color: sort.key === key ? INK : INK3 }}
                           title={
                             key === 'cost_day'

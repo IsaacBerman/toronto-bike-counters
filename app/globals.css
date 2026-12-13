@@ -45,12 +45,12 @@ body {
 
 /* ---- Bold civic-data component styles ---- */
 
+/* Labels over controls and sections: bold, normal case, as Mac OS 8
+   labelled things. */
 .dd-kicker {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .dd-title {
@@ -65,12 +65,13 @@ body {
   border-radius: 4px;
 }
 
-/* A panel with a heavy top rule — the "civic report" motif */
+/* Data panels: inked outline and a hard drop shadow, like the homepage
+   window and the buttons. */
 .dd-panel-ruled {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--line-strong);
+  border: 1px solid var(--ink);
   border-radius: 4px;
+  box-shadow: 2px 2px 0 var(--ink);
 }
 
 /* Buttons: bevelled keys with a hard 1px shadow, in the old Mac style the

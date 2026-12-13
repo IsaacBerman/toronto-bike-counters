@@ -828,7 +828,7 @@ function Shell({ children, embedded }) {
 function Stat({ label, value, note, small = false }) {
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-wide" style={{ color: INK3 }}>
+      <p className="text-xs font-bold" style={{ color: INK3 }}>
         {label}
       </p>
       <p className={small ? 'dd-title text-xl' : 'dd-title text-3xl'} style={{ color: INK }}>
