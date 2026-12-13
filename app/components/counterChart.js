@@ -420,6 +420,9 @@ export default function CounterChart({ data, title, measureLabel }) {
               onTouchMove={restoreTooltip}
             >
               <CartesianGrid stroke="#e5e3da" vertical={false} />
+              {/* Month boundaries, a shade fainter than the value lines. They
+                  fall on the month ticks the x-axis is given. */}
+              <CartesianGrid stroke="#efede6" horizontal={false} />
               <XAxis 
                 dataKey="displayDate"
                 ticks={monthTicks}
