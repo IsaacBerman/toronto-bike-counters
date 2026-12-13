@@ -268,7 +268,7 @@ export default function TravelExplorer({ initialData = null }) {
         </h1>
 
         {/* TransformTO tracker */}
-        {tracker && <TransformTracker tracker={tracker} year={year} />}
+        {tracker && <TransformTracker tracker={tracker} />}
 
         {/* Controls */}
         <div className="dd-panel-ruled p-4 sm:p-5 mt-6 grid gap-5 md:grid-cols-2">
@@ -461,7 +461,7 @@ function ageBand(g) {
 
 /* ---------------- Sub-components ---------------- */
 
-function TransformTracker({ tracker, year }) {
+function TransformTracker({ tracker }) {
   const { share, prevYear, prevShare, atGoal } = tracker;
   const pct = share * 100;
   const goalPct = TRANSFORMTO.share * 100;
