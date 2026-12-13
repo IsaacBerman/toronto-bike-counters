@@ -35,7 +35,7 @@ const PROJECTS = [
 export default function Home() {
   return (
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
-      <div className="dd-grid-bg">
+      <div>
         <div className="container mx-auto px-4 max-w-4xl pt-20 pb-14">
           <div className="flex justify-end mb-8">
             <a

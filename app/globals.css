@@ -225,24 +225,6 @@ body {
   text-decoration: underline;
 }
 
-/* Homepage header: a faint street grid at Toronto's 17°, fading out. */
-.dd-grid-bg {
-  position: relative;
-  isolation: isolate;
-}
-.dd-grid-bg::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    repeating-linear-gradient(var(--tilt), transparent 0 31px, var(--line) 31px 32px),
-    repeating-linear-gradient(calc(90deg + var(--tilt)), transparent 0 47px, var(--line) 47px 48px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 10%, transparent 95%);
-  mask-image: linear-gradient(to bottom, #000 10%, transparent 95%);
-  pointer-events: none;
-}
-
 /* ---- Homepage folder window ----
    The tools sit as icons in a window drawn like a classic Mac OS folder:
    pinstriped title bar, bevelled frame, white well. */
