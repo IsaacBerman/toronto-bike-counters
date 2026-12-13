@@ -350,7 +350,7 @@ export default function HourlyBarChart({ data }) {
             type="checkbox"
             checked={chartType === 'cumulative'}
             onChange={() => setChartType(chartType === 'bar' ? 'cumulative' : 'bar')}
-            className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+            className="cursor-pointer"
           />
           <span className="text-sm font-medium text-gray-700">Show cumulative</span>
         </label>

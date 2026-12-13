@@ -375,7 +375,7 @@ export default function CounterChart({ data, title, measureLabel }) {
                 type="checkbox"
                 checked={showCumulative}
                 onChange={() => setShowCumulative(!showCumulative)}
-                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                className="cursor-pointer"
               />
               <span className="text-sm font-medium text-gray-700">Show cumulative</span>
             </label>
@@ -383,7 +383,7 @@ export default function CounterChart({ data, title, measureLabel }) {
             {/* Show/Hide All button */}
             <button
               onClick={toggleAllYears}
-              className="px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors duration-200 font-medium text-gray-700"
+              className="dd-btn dd-btn-ghost"
             >
               {allVisible ? 'Hide All' : 'Show All'}
             </button>
@@ -397,7 +397,7 @@ export default function CounterChart({ data, title, measureLabel }) {
                   type="checkbox"
                   checked={visibleYears[year] || false}
                   onChange={() => toggleYear(year)}
-                  className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  className="cursor-pointer"
                 />
                 <span className="text-sm font-medium" style={{ color: getYearColor(year) }}>
                   {year}

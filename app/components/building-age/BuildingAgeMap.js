@@ -603,7 +603,7 @@ export default function BuildingAgeMap() {
   return (
     <div>
       <div className="dd-panel p-3 sm:p-4 mb-3">
-        <div className="flex gap-4 mb-2" role="group" aria-label="Colour buildings by">
+        <div className="dd-seg mb-3" role="group" aria-label="Colour buildings by">
           {[['age', 'Year built'], ['height', 'Height']].map(([m, label]) => (
             <button
               key={m}
@@ -613,12 +613,7 @@ export default function BuildingAgeMap() {
                 setMode(m);
                 setPicked(null);
               }}
-              className="dd-kicker"
-              style={{
-                color: mode === m ? 'var(--ink)' : 'var(--ink-3)',
-                borderBottom: mode === m ? '2px solid var(--ink)' : '2px solid transparent',
-                paddingBottom: 2,
-              }}
+              className="dd-seg-btn"
             >
               {label}
             </button>

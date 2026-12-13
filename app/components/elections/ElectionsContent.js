@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ChevronDown } from 'lucide-react';
 import {
   RACES, ELECTIONS, OFFICES, raceFor, applyRaceColors, SLOT_COLORS, INCUMBENT_COLORS, OTHER_COLOR, NO_RESULT_COLOR, SHARE_RAMP, TURNOUT_RAMP,
   SWING_BINS, GAP_COUNCIL_COLOR, sameBallot, gapBins, gapColor, SCALE_OPACITY, turnoutBreaks, leadMargin, marginBreaks, POLL_MARGIN_STEP, marginStep, marginLabels, leadRamp, shareBreaks, shareColor, rampFrom, swingColor, sum, fmt, pct, pctRound, pollLeader, pollLabel,
@@ -872,21 +871,11 @@ export default function ElectionsContent({ preview = {} }) {
   );
 }
 
-// A menu with its own chevron, set in from the right edge. The browser's
-// arrow sits tight against the border whatever the padding, so it's hidden.
 function Select({ children, ...props }) {
   return (
-    <span className="relative inline-flex">
-      <select {...props} className="dd-select appearance-none" style={{ paddingRight: '2rem' }}>
-        {children}
-      </select>
-      <ChevronDown
-        size={16}
-        className="pointer-events-none absolute top-1/2 -translate-y-1/2"
-        style={{ right: '0.5rem', color: 'var(--ink-2)' }}
-        aria-hidden="true"
-      />
-    </span>
+    <select {...props} className="dd-select">
+      {children}
+    </select>
   );
 }
 

@@ -105,7 +105,7 @@ export default function StationDetail({ stationId, stationIds, onBack }) {
         </div>
         <button
           onClick={onBack}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-200 shadow-sm hover:shadow"
+          className="dd-btn dd-btn-primary"
         >
           ← Back to Map
         </button>

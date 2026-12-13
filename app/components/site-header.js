@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import SiteMark from './site-mark';
 
 // The tools no longer fit on one line, so the nav collapses into a menu. The
@@ -66,13 +66,6 @@ export default function SiteHeader({ current, width = 'max-w-6xl' }) {
               onClick={() => setOpen((wasOpen) => !wasOpen)}
             >
               {currentPage ? currentPage.label : 'Explore the tools'}
-              <ChevronDown
-                size={15}
-                style={{
-                  transform: open ? 'rotate(180deg)' : 'none',
-                  transition: 'transform 0.12s ease',
-                }}
-              />
             </button>
 
             {open && (

@@ -222,11 +222,10 @@ function DayPicker({ id, days, value, onChange }) {
         aria-controls={`${id}-listbox`}
         onClick={() => (open ? setOpen(false) : openWith(selectedIndex))}
         onKeyDown={onKeyDown}
-        className="dd-panel px-3 py-1.5 text-sm rounded border inline-flex items-center gap-2 cursor-pointer"
-        style={{ color: INK, borderColor: GRID }}
+        className="dd-select"
+        style={{ padding: '0.35rem 2.5rem 0.35rem 0.75rem' }}
       >
         {value ? formatDay(value) : ''}
-        <span aria-hidden="true" style={{ color: INK2, fontSize: 15, lineHeight: 1 }}>▾</span>
       </button>
       {open && (
         <ul
@@ -234,10 +233,10 @@ function DayPicker({ id, days, value, onChange }) {
           ref={listRef}
           role="listbox"
           tabIndex={-1}
-          className="absolute left-0 top-full mt-1 min-w-full max-h-64 overflow-y-auto rounded border py-1 shadow-lg"
+          className="dd-menu absolute left-0 top-full mt-1 min-w-full max-h-64 overflow-y-auto"
           // Above Leaflet's panes/controls (400-800), which share the root
           // stacking context and would otherwise paint over the open list.
-          style={{ background: 'var(--panel, #ffffff)', borderColor: GRID, zIndex: 1000 }}
+          style={{ zIndex: 1000 }}
         >
           {ordered.map((d, i) => {
             const isSelected = d.day === value;
@@ -250,9 +249,9 @@ function DayPicker({ id, days, value, onChange }) {
                 data-active={isActive}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => commit(i)}
-                className="px-3 py-1.5 text-sm cursor-pointer whitespace-nowrap"
+                className="dd-menu-item cursor-pointer whitespace-nowrap"
                 style={{
-                  background: isActive ? ACCENT : 'transparent',
+                  background: isActive ? INK : 'transparent',
                   color: isActive ? '#ffffff' : INK,
                   fontWeight: isSelected ? 700 : 400,
                 }}

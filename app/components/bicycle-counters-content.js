@@ -326,7 +326,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                 id="counterSelect"
                 value={selectedCounter}
                 onChange={(e) => handleCounterChange(e.target.value)}
-                className="dd-select w-full"
+                className="dd-select w-full sm:w-auto sm:min-w-[22rem] max-w-full"
               >
                 <optgroup label="Bike Share" className="font-semibold text-gray-700">
                   {counters.filter(counter => counter.location === "Bike Share Toronto").map(counter => (
@@ -355,7 +355,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
             {/* Bike Share only: tabs, then the controls for the active tab */}
             {isBikeShare && (
               <>
-                <div className="flex gap-1 border-b" style={{ borderColor: 'var(--line)' }} role="tablist">
+                <div className="dd-tabs" role="tablist">
                   {[
                     { id: 'trends', label: 'Daily trends' },
                     { id: 'breakdown', label: 'Trip type breakdown' },
@@ -366,12 +366,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                       role="tab"
                       aria-selected={bikeshareTab === tab.id}
                       onClick={() => setBikeshareTab(tab.id)}
-                      className="px-4 py-2 text-sm font-semibold transition-colors duration-150"
-                      style={{
-                        color: bikeshareTab === tab.id ? 'var(--accent)' : 'var(--ink-3)',
-                        borderBottom: bikeshareTab === tab.id ? '2px solid var(--accent)' : '2px solid transparent',
-                        marginBottom: '-1px'
-                      }}
+                      className="dd-tab"
                     >
                       {tab.label}
                     </button>
@@ -381,28 +376,18 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                 {bikeshareTab === 'trends' && (
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
                     {/* Daily / Hourly toggle */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold" style={{ color: viewMode === 'daily' ? 'var(--accent)' : 'var(--ink-3)' }}>
-                        Daily
-                      </span>
-                      <button
-                        onClick={handleViewModeChange}
-                        className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 focus:outline-none"
-                        style={{ background: viewMode === 'hourly' ? 'var(--accent)' : '#d6d3c8' }}
-                        role="switch"
-                        aria-checked={viewMode === 'hourly'}
-                      >
-                        <span
-                          className={`
-                            inline-block h-4 w-4 transform rounded-full bg-white
-                            transition-transform duration-200
-                            ${viewMode === 'hourly' ? 'translate-x-6' : 'translate-x-1'}
-                          `}
-                        />
-                      </button>
-                      <span className="text-sm font-semibold" style={{ color: viewMode === 'hourly' ? 'var(--accent)' : 'var(--ink-3)' }}>
-                        Hourly
-                      </span>
+                    <div className="dd-seg" role="group">
+                      {[['daily', 'Daily'], ['hourly', 'Hourly']].map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          className="dd-seg-btn"
+                          aria-pressed={viewMode === mode}
+                          onClick={() => { if (viewMode !== mode) handleViewModeChange(); }}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
 
                     {/* Trip-type filters — daily view only; the hourly feed has no splits */}

@@ -124,12 +124,7 @@ function Chip({ active, onClick, color, children }) {
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold cursor-pointer transition-colors"
-      style={{
-        background: active ? INK : 'var(--panel)',
-        color: active ? '#fff' : INK2,
-        border: `1.5px solid ${active ? INK : 'var(--line)'}`,
-      }}
+      className="dd-key"
     >
       {color && (
         <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: color, opacity: active ? 1 : 0.45 }} />
@@ -607,7 +602,7 @@ export default function VisionZeroContent({ data: raw }) {
                 <Segmented value={severity} onChange={setSeverity} options={SEVERITY} />
                 <select
                   className="dd-select dd-select-chevron"
-                  style={{ padding: '0.35rem 2rem 0.35rem 0.6rem', fontSize: '0.75rem' }}
+                  style={{ padding: '0.35rem 2.4rem 0.35rem 0.6rem', fontSize: '0.75rem' }}
                   value={ward}
                   onChange={(e) => setWard(Number(e.target.value))}
                   aria-label="Ward"
@@ -619,7 +614,7 @@ export default function VisionZeroContent({ data: raw }) {
                 </select>
                 <select
                   className="dd-select dd-select-chevron"
-                  style={{ padding: '0.35rem 2rem 0.35rem 0.6rem', fontSize: '0.75rem' }}
+                  style={{ padding: '0.35rem 2.4rem 0.35rem 0.6rem', fontSize: '0.75rem' }}
                   value={factor}
                   onChange={(e) => setFactor(Number(e.target.value))}
                   aria-label="Collision factor"
@@ -790,7 +785,7 @@ export default function VisionZeroContent({ data: raw }) {
                 {compareYears && compareYears.length < YEAR_COLORS.length && (
                   <select
                     className="dd-select dd-select-chevron"
-                    style={{ padding: '0.3rem 2rem 0.3rem 0.6rem', fontSize: '0.75rem' }}
+                    style={{ padding: '0.3rem 2.4rem 0.3rem 0.6rem', fontSize: '0.75rem' }}
                     value=""
                     onChange={(e) => addYear(Number(e.target.value))}
                     aria-label="Add a year"
@@ -825,12 +820,12 @@ export default function VisionZeroContent({ data: raw }) {
             {/* Period */}
             <div className="flex flex-wrap items-center gap-2 mb-3 mt-10">
               <h2 className="dd-title text-2xl mr-2" style={{ color: INK }}>Where and who</h2>
-              <select className="dd-select dd-select-chevron" style={{ padding: '0.35rem 2rem 0.35rem 0.6rem', fontSize: '0.75rem' }}
+              <select className="dd-select dd-select-chevron" style={{ padding: '0.35rem 2.4rem 0.35rem 0.6rem', fontSize: '0.75rem' }}
                 value={fromYear ?? ''} onChange={(e) => setFromYear(Number(e.target.value))} aria-label="From year">
                 {years.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
               <span className="text-xs font-bold" style={{ color: INK3 }}>to</span>
-              <select className="dd-select dd-select-chevron" style={{ padding: '0.35rem 2rem 0.35rem 0.6rem', fontSize: '0.75rem' }}
+              <select className="dd-select dd-select-chevron" style={{ padding: '0.35rem 2.4rem 0.35rem 0.6rem', fontSize: '0.75rem' }}
                 value={toYear ?? ''} onChange={(e) => setToYear(Number(e.target.value))} aria-label="To year">
                 {years.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>

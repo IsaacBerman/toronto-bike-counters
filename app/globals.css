@@ -73,6 +73,8 @@ body {
   border-radius: 4px;
 }
 
+/* Buttons: bevelled keys with a hard 1px shadow, in the old Mac style the
+   homepage uses. Pressed, they sink in. */
 .dd-btn {
   display: inline-flex;
   align-items: center;
@@ -82,20 +84,32 @@ body {
   font-weight: 700;
   font-size: 0.8rem;
   letter-spacing: 0.01em;
-  padding: 0.6rem 1rem;
-  border-radius: 3px;
-  border: 1.5px solid transparent;
+  padding: 0.5rem 0.9rem;
+  border-radius: 4px;
+  border: 1px solid var(--ink);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.85), inset -1px -1px 0 rgba(0, 0, 0, 0.22), 1px 1px 0 var(--ink);
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
   white-space: nowrap;
+}
+.dd-btn:not(:disabled):active {
+  transform: translate(1px, 1px);
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.3);
 }
 .dd-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
+.dd-btn:focus {
+  outline: none;
+}
+.dd-btn:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: 3px;
+}
 .dd-btn-primary {
   background: var(--ink);
   color: #fff;
+  box-shadow: inset 1px 1px 0 #57554b, 1px 1px 0 var(--ink);
 }
 .dd-btn-primary:not(:disabled):hover {
   background: #000;
@@ -103,44 +117,80 @@ body {
 .dd-btn-accent {
   background: var(--accent);
   color: var(--accent-ink);
+  box-shadow: inset 1px 1px 0 #f79a63, inset -1px -1px 0 #a93d04, 1px 1px 0 var(--ink);
 }
 .dd-btn-accent:not(:disabled):hover {
   background: var(--accent-hover);
 }
 .dd-btn-ghost {
-  background: transparent;
+  background: #e9e7de;
   color: var(--ink);
-  border-color: var(--line);
 }
 .dd-btn-ghost:not(:disabled):hover {
-  border-color: var(--line-strong);
+  background: #f3f2ec;
 }
 
-.dd-select {
+/* Dropdowns: a classic Mac OS pop-up menu. Bevelled grey face, a hard 1px
+   shadow, and the arrow in its own grooved box at the right. The header's
+   tools menu (.dd-popup) uses the same face. */
+.dd-select,
+.dd-popup {
+  appearance: none;
+  -webkit-appearance: none;
   font-family: inherit;
   font-weight: 600;
   font-size: 0.85rem;
   color: var(--ink);
-  background: var(--panel);
-  border: 1.5px solid var(--line);
-  border-radius: 3px;
-  padding: 0.55rem 0.75rem;
-}
-/* A drawn chevron in place of the native arrow, which browsers pin to the
-   right edge and won't pad. */
-.dd-select-chevron {
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 2rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2316150f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-color: #e9e7de;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5' viewBox='0 0 9 5'%3E%3Cpath d='M0 0h9L4.5 5z' fill='%2316150f'/%3E%3C/svg%3E"),
+    linear-gradient(#a8a596, #a8a596),
+    linear-gradient(#fff, #fff);
   background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 10px 6px;
+  background-position: right 9px center, right 27px center, right 26px center;
+  background-size: 9px 5px, 1px 60%, 1px 60%;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596, 1px 1px 0 var(--ink);
+  padding: 0.5rem 2.5rem 0.5rem 0.75rem;
+  cursor: pointer;
+}
+.dd-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .dd-select:focus,
+.dd-popup:focus,
 .dd-input:focus {
   outline: none;
+}
+.dd-select:focus-visible,
+.dd-popup:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: 3px;
+}
+.dd-input:focus {
   border-color: var(--accent);
+}
+.dd-popup {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
+  font-weight: 700;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.dd-popup[aria-expanded='true'] {
+  background-color: var(--ink);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5' viewBox='0 0 9 5'%3E%3Cpath d='M0 0h9L4.5 5z' fill='%23ffffff'/%3E%3C/svg%3E"),
+    linear-gradient(#57554b, #57554b),
+    linear-gradient(#57554b, #57554b);
+  color: #fff;
+  box-shadow: none;
 }
 .dd-input {
   font-family: inherit;
@@ -372,16 +422,16 @@ body {
    and maps stay plain. */
 
 /* Toggle buttons: bevelled keys in a row; the chosen one is pressed in. */
+/* Each key draws its own border, overlapping its neighbour's by 1px, so a
+   group that wraps onto two lines stays a tidy block of keys. */
 .dd-seg {
   display: inline-flex;
   flex-wrap: wrap;
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--ink);
-  gap: 1px;
+  padding: 0 1px 1px 0;
 }
 .dd-seg-btn {
+  margin: 0 -1px -1px 0;
+  border: 1px solid var(--ink);
   padding: 0.3rem 0.65rem;
   font-size: 0.75rem;
   font-weight: 700;
@@ -390,6 +440,12 @@ body {
   box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596;
   cursor: pointer;
   white-space: nowrap;
+}
+.dd-seg-btn:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.dd-seg-btn:last-child {
+  border-radius: 0 4px 4px 0;
 }
 .dd-seg-btn:not(:disabled):hover {
   background: #f3f2ec;
@@ -412,28 +468,8 @@ body {
   outline-color: #fff;
 }
 
-/* Header tools menu: a pop-up button and a Mac-style menu, square with a
-   hard shadow; the highlighted item inverts. */
-.dd-popup {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: 700;
-  font-size: 0.8rem;
-  color: var(--ink);
-  background: #e9e7de;
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-  padding: 0.45rem 0.5rem 0.45rem 0.8rem;
-  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596, 1px 1px 0 var(--ink);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.dd-popup[aria-expanded='true'] {
-  background: var(--ink);
-  color: #fff;
-  box-shadow: none;
-}
+/* Header tools menu: a Mac-style menu, square with a hard shadow; the
+   highlighted item inverts. */
 .dd-menu {
   background: #fff;
   border: 1px solid var(--ink);
@@ -457,9 +493,14 @@ body {
 }
 
 /* The header's copy of the retro button, sized to the header. */
+/* 26px inside its 3px ring, so it lines up with the 30px tools menu. */
 .dd-btn-retro-sm {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  line-height: 1;
   font-size: 12px;
-  padding: 4px 12px;
+  padding: 0 12px;
   box-shadow:
     inset 1px 1px 0 #f79a63,
     inset -1px -1px 0 #a93d04,
@@ -473,10 +514,152 @@ body {
     0 0 0 2px var(--panel),
     0 0 0 3px var(--ink);
 }
-.dd-popup:focus {
+
+/* Single toggle key, for filters that switch on and off independently. */
+.dd-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: #e9e7de;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dd-key:hover {
+  background: #f3f2ec;
+}
+.dd-key[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: inset 1px 1px 0 #000;
+}
+.dd-key:focus {
   outline: none;
 }
-.dd-popup:focus-visible {
+.dd-key:focus-visible {
   outline: 1px dotted var(--ink);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+
+/* Tabs: Mac OS folder tabs. Grey, raised; the open one is white and joins
+   the line under the row. */
+.dd-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border-bottom: 1px solid var(--ink);
+  padding-left: 6px;
+}
+.dd-tab {
+  position: relative;
+  margin-bottom: -1px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  background: #e9e7de;
+  border: 1px solid var(--ink);
+  border-radius: 6px 6px 0 0;
+  box-shadow: inset 1px 1px 0 #fff;
+  cursor: pointer;
+}
+.dd-tab:hover {
+  color: var(--ink);
+}
+.dd-tab[aria-selected='true'] {
+  color: var(--ink);
+  background: var(--panel);
+  border-bottom-color: var(--panel);
+  z-index: 1;
+}
+.dd-tab:focus {
+  outline: none;
+}
+.dd-tab:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: -4px;
+}
+
+/* Checkboxes: square, inked, with a drawn check, as in the old Mac OS. */
+input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  background: #fff;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: inset 1px 1px 0 #a8a596;
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+}
+input[type='checkbox']:checked {
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='9' viewBox='0 0 10 9'%3E%3Cpath d='M1 4.5l2.8 3L9 1' fill='none' stroke='%2316150f' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E") center / 10px 9px no-repeat;
+}
+input[type='checkbox']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+input[type='checkbox']:focus {
+  outline: none;
+}
+input[type='checkbox']:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: 2px;
+}
+
+/* Sliders: a grooved track and a bevelled grey thumb. */
+input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background: #d6d3c6;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: inset 1px 1px 0 #a8a596;
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  background: #d6d3c6;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 18px;
+  margin-top: -8px;
+  background: #e9e7de;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596, 1px 1px 0 var(--ink);
+}
+input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 18px;
+  background: #e9e7de;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596, 1px 1px 0 var(--ink);
+}
+input[type='range']:focus {
+  outline: none;
+}
+input[type='range']:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: 2px;
 }
