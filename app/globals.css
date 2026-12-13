@@ -261,17 +261,6 @@ body {
   height: 12px;
   background: repeating-linear-gradient(to bottom, #8f8d83 0 1px, #fff 1px 2px);
 }
-.dd-window-title {
-  flex: none;
-  padding: 0 6px;
-  /* Mac OS 8 titles were in heavy Charcoal; Libre Franklin at 800 is the
-     closest we have that renders bold everywhere. */
-  font-family: var(--font-libre-franklin), system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--ink);
-  white-space: nowrap;
-}
 /* Title-bar boxes: a raised frame around a sunken, shaded square. */
 .dd-wbox {
   position: relative;
@@ -310,11 +299,6 @@ body {
   height: 3px;
   border-top: 1px solid #3d3c36;
   border-bottom: 1px solid #3d3c36;
-}
-@media (max-width: 480px) {
-  .dd-window-title {
-    font-size: 12px;
-  }
 }
 .dd-window-well {
   background: #fff;

@@ -58,12 +58,9 @@ export default function Home() {
 
       <div className="container mx-auto px-4 max-w-4xl pb-20">
         <div className="dd-window">
-          {/* Mac OS 8 title bar: close box, grooves either side of the title,
-              zoom and collapse boxes. */}
+          {/* Mac OS 8 title bar: close box, grooves, zoom and collapse boxes. */}
           <div className="dd-window-bar" aria-hidden="true">
             <i className="dd-wbox" />
-            <span className="dd-window-grooves" />
-            <span className="dd-window-title">Observing the City</span>
             <span className="dd-window-grooves" />
             <i className="dd-wbox dd-wbox-zoom" />
             <i className="dd-wbox dd-wbox-collapse" />
