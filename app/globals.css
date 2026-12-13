@@ -473,3 +473,10 @@ body {
     0 0 0 2px var(--panel),
     0 0 0 3px var(--ink);
 }
+.dd-popup:focus {
+  outline: none;
+}
+.dd-popup:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: 3px;
+}
