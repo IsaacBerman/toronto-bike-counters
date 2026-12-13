@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import SiteMark from './site-mark';
 
 // The tools no longer fit on one line, so the nav collapses into a menu. The
@@ -58,9 +58,7 @@ export default function SiteHeader({ current, width = 'max-w-6xl' }) {
           <div className="relative" ref={menuRef}>
             <button
               type="button"
-              className="dd-btn dd-btn-ghost"
-              // The chevron sits as close to the edge as the elections menus'.
-              style={{ paddingRight: '0.5rem' }}
+              className="dd-popup"
               aria-haspopup="menu"
               aria-expanded={open}
               onClick={() => setOpen((wasOpen) => !wasOpen)}
@@ -81,8 +79,8 @@ export default function SiteHeader({ current, width = 'max-w-6xl' }) {
                 // Anchored to the trigger's left edge and opening rightward. On
                 // mobile the header wraps this group onto its own row at the
                 // left, so a right-anchored menu ran off the side of the screen.
-                className="dd-panel absolute left-0 z-50 mt-1 py-1 max-w-[calc(100vw-2rem)]"
-                style={{ minWidth: '15rem', boxShadow: '0 8px 24px rgba(0,0,0,0.12)' }}
+                className="dd-menu absolute left-0 z-50 mt-1 max-w-[calc(100vw-2rem)]"
+                style={{ minWidth: '15rem' }}
               >
                 {PAGES.map((page) => {
                   const active = page.key === current;
@@ -92,9 +90,11 @@ export default function SiteHeader({ current, width = 'max-w-6xl' }) {
                       role="menuitem"
                       href={page.href}
                       onClick={() => setOpen(false)}
-                      className="block px-3 py-2 text-sm font-semibold hover:bg-[var(--paper)]"
-                      style={{ color: active ? 'var(--accent)' : 'var(--ink)' }}
+                      className="dd-menu-item"
+                      aria-current={active ? 'page' : undefined}
                     >
+                      {/* The current page gets a check mark, as in a Mac menu. */}
+                      <Check size={13} strokeWidth={3} style={{ visibility: active ? 'visible' : 'hidden' }} aria-hidden="true" />
                       {page.label}
                     </Link>
                   );
@@ -107,7 +107,7 @@ export default function SiteHeader({ current, width = 'max-w-6xl' }) {
             href="https://buymeacoffee.com/observingthecity"
             target="_blank"
             rel="noopener noreferrer"
-            className="dd-btn dd-btn-accent justify-center"
+            className="dd-btn-retro dd-btn-retro-sm"
           >
             <span className="hidden sm:inline">Help Keep the Lights On</span>
             <span className="sm:hidden">Help Out</span>

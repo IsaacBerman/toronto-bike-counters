@@ -871,19 +871,16 @@ function Control({ label, children }) {
 
 function Segmented({ options, value, onChange }) {
   return (
-    <div className="inline-flex flex-wrap gap-1 p-1 rounded" style={{ background: '#e9e7de' }}>
+    <div className="dd-seg">
       {options.map((o) => {
         const active = value === o.id;
         return (
           <button
             key={o.id}
+            type="button"
             onClick={() => onChange(o.id)}
-            className="px-2.5 py-1.5 rounded text-xs font-bold transition-colors"
-            style={{
-              background: active ? 'var(--panel)' : 'transparent',
-              color: active ? INK : INK2,
-              boxShadow: active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-            }}
+            aria-pressed={active}
+            className="dd-seg-btn"
           >
             {o.label}
           </button>

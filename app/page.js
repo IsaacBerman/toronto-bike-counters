@@ -1,7 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import HomePreview from './components/home-preview';
-import { homePreviews } from './lib/home-previews';
+import PixelIcon from './components/pixel-icons';
 import SiteMark from './components/site-mark';
 
 export const metadata = {
@@ -9,23 +7,13 @@ export const metadata = {
   description: 'Toronto transportation data dashboards and mapping tools',
 };
 
-// The whole card is the link. On hover it lifts, its top rule and title take
-// the accent, and an arrow slides in, so it reads as something to click.
-function ProjectCard({ href, title, preview, data }) {
+// Each tool is an icon in a folder window, the way a desktop of the 90s
+// listed programs. Hover or focus selects it.
+function ProjectIcon({ href, title, preview }) {
   return (
-    <Link href={href} className="dd-card block dd-panel-ruled">
-      <div className="dd-card-preview">
-        <HomePreview name={preview} data={data} />
-      </div>
-      <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-5">
-        <h2 className="dd-card-title dd-title text-2xl">{title}</h2>
-        <ArrowRight
-          size={20}
-          strokeWidth={2.5}
-          aria-hidden="true"
-          className="dd-card-arrow mt-1 shrink-0"
-        />
-      </div>
+    <Link href={href} className="dd-icon">
+      <PixelIcon name={preview} />
+      <span className="dd-icon-label">{title}</span>
     </Link>
   );
 }
@@ -45,7 +33,6 @@ const PROJECTS = [
 ];
 
 export default function Home() {
-  const data = homePreviews();
   return (
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
       <div className="dd-grid-bg">
@@ -55,7 +42,7 @@ export default function Home() {
               href="https://buymeacoffee.com/observingthecity"
               target="_blank"
               rel="noopener noreferrer"
-              className="dd-btn dd-btn-accent"
+              className="dd-btn-retro"
             >
               Help Keep the Lights On
             </a>
@@ -70,10 +57,17 @@ export default function Home() {
       </div>
 
       <div className="container mx-auto px-4 max-w-4xl pb-20">
-        <div className="grid sm:grid-cols-2 gap-5">
-          {PROJECTS.map((p) => (
-            <ProjectCard key={p.href} {...p} data={data} />
-          ))}
+        <div className="dd-window">
+          <div className="dd-window-bar" aria-hidden="true">
+            <span className="dd-window-buttons">
+              <i /><i /><i />
+            </span>
+          </div>
+          <div className="dd-window-well grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
+            {PROJECTS.map((p) => (
+              <ProjectIcon key={p.href} {...p} />
+            ))}
+          </div>
         </div>
       </div>
     </div>

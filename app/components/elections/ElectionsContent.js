@@ -895,7 +895,7 @@ function Segmented({ label, value, options, onChange }) {
     <div className="flex items-center gap-2 min-w-0 max-w-full">
       <span className="dd-kicker shrink-0" style={{ color: 'var(--ink-2)' }}>{label}</span>
       {/* Wraps onto a second row on narrow screens rather than running off the page. */}
-      <div className="flex flex-wrap min-w-0 rounded overflow-hidden" style={{ border: '1px solid var(--line)' }} role="group" aria-label={label}>
+      <div className="dd-seg min-w-0" role="group" aria-label={label}>
         {options.map((o) => {
           const on = o.value === value;
           return (
@@ -905,12 +905,8 @@ function Segmented({ label, value, options, onChange }) {
               aria-pressed={on}
               disabled={o.disabled}
               onClick={() => onChange(o.value)}
-              className="px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap disabled:cursor-not-allowed"
-              style={{
-                background: on ? 'var(--ink)' : 'var(--panel)',
-                color: on ? '#fff' : o.disabled ? 'var(--ink-3)' : 'var(--ink-2)',
-                opacity: o.disabled ? 0.5 : 1,
-              }}
+              className="dd-seg-btn"
+              style={o.disabled ? { opacity: 0.5 } : undefined}
             >
               {o.label}
             </button>

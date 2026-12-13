@@ -141,15 +141,14 @@ function Chip({ active, onClick, color, children }) {
 
 function Segmented({ value, onChange, options }) {
   return (
-    <div className="inline-flex rounded overflow-hidden" style={{ border: '1.5px solid var(--line)' }}>
+    <div className="dd-seg">
       {options.map(([key, label]) => (
         <button
           key={key}
           type="button"
           onClick={() => onChange(key)}
           aria-pressed={value === key}
-          className="px-2.5 py-1.5 text-xs font-bold cursor-pointer"
-          style={value === key ? { background: INK, color: '#fff' } : { background: 'var(--panel)', color: INK2 }}
+          className="dd-seg-btn"
         >
           {label}
         </button>
