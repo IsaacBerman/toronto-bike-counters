@@ -650,7 +650,7 @@ export default function ElectionsContent({ preview = {} }) {
           </h1>
         </div>
 
-        <div className="mb-4 dd-panel-ruled p-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="mb-4 dd-groupbox p-4 flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="flex items-center gap-2">
             <label htmlFor="electionSelect" className="dd-kicker" style={{ color: 'var(--ink-2)' }}>Election</label>
             <Select

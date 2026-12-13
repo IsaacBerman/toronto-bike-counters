@@ -104,19 +104,12 @@ export default function StationMap({ onStationSelect, initialAreas, onAreasChang
 
       markersRef.current = stations.map(station => {
         const radius = !station.dailyTrips ? 6 : 8 + (station.dailyTrips / maxTrips) * 20;
-        const color = station.dailyTrips > 400 ? '#dc2626' :
-                     station.dailyTrips > 200 ? '#f59e0b' :
-                     station.dailyTrips > 100 ? '#ffff00' :
-                     station.dailyTrips > 50 ? '#00ff00' :
-                     station.dailyTrips > 0 ? '#3b82f6' :  "#000";
+        const color = stationColor(station.dailyTrips);
 
         const marker = L.circleMarker([station.lat, station.lon], {
           radius: radius,
           fillColor: color,
-          color: '#000',
-          weight: 1,
-          opacity: 1,
-          fillOpacity: 0.7
+          ...MARKER_STYLES.base,
         }).addTo(map);
 
         marker.bindTooltip(
@@ -363,10 +356,27 @@ export default function StationMap({ onStationSelect, initialAreas, onAreasChang
 }
 
 const MARKER_STYLES = {
-  selected: { color: SELECTED_STROKE, weight: 3, opacity: 1, fillOpacity: 0.9 },
-  faded: { color: '#000', weight: 1, opacity: 0.3, fillOpacity: 0.2 },
-  base: { color: '#000', weight: 1, opacity: 1, fillOpacity: 0.7 },
+  selected: { color: SELECTED_STROKE, weight: 3, opacity: 1, fillOpacity: 0.95 },
+  faded: { color: '#ffffff', weight: 1, opacity: 0.3, fillOpacity: 0.2 },
+  base: { color: '#ffffff', weight: 1, opacity: 1, fillOpacity: 0.85 },
 };
+
+// One blue ramp, light to dark, by average daily trips. Size shows the same
+// thing, so colour only has to sort stations into bands. Stations with no
+// trips are grey. The orange selection ring stays clear of every step.
+export const STATION_BANDS = [
+  { min: 400, color: '#0d3466', label: '>400 Trips' },
+  { min: 200, color: '#245fa0', label: '>200 Trips' },
+  { min: 100, color: '#4f8cc6', label: '>100 Trips' },
+  { min: 50, color: '#8fb7dc', label: '>50 Trips' },
+  { min: 0, color: '#c6dbef', label: '>0 Trips' },
+];
+const NO_TRIPS_COLOR = '#8a887c';
+
+function stationColor(trips) {
+  if (!trips) return NO_TRIPS_COLOR;
+  return STATION_BANDS.find((b) => trips > b.min)?.color ?? STATION_BANDS[STATION_BANDS.length - 1].color;
+}
 
 // Ray casting: is (lat, lng) inside the ring of [lat, lng] points?
 function pointInRing(lat, lng, ring) {

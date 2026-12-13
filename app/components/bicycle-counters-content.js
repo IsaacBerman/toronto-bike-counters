@@ -7,7 +7,7 @@ import { uncoverLink } from './link-cover';
 import { loadCounterSeries, fetchLiveBikeshare, mergeBikeshare, processBikeshareCounter, loadBikeshareHourlyData, processBikeshareHourlyData, getCurrentESTTime, bikeshareMonthlyBreakdown, USER_TYPES, BIKE_TYPES } from '../lib/dataUtils';
 import CounterChart from './counterChart';
 import HourlyBarChart from './hourlyBarChart';
-import StationMap from './stationMap';
+import StationMap, { STATION_BANDS } from './stationMap';
 import StationDetail from './stationDetail';
 import TripTypeBreakdownChart from './tripTypeBreakdownChart';
 
@@ -316,7 +316,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
         </div>
 
         {/* Control Panel */}
-        <div className="mb-4 dd-panel-ruled p-4">
+        <div className="mb-4 dd-groupbox p-4">
           <div className="flex flex-col gap-3">
             <div>
               <label htmlFor="counterSelect" className="dd-kicker block mb-1.5" style={{ color: 'var(--ink-2)' }}>
@@ -454,7 +454,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
 
         {/* Chart Display */}
         {isBikeShare && bikeshareTab === 'wards' ? (
-          <div className="dd-panel overflow-hidden">
+          <div className="dd-panel-ruled overflow-hidden">
             <div className="p-4" style={{ borderBottom: '1px solid var(--line)' }}>
               <h2 className="dd-title text-xl" style={{ color: 'var(--ink)' }}>
                 Bike Share Toronto — Ward breakdown
@@ -465,7 +465,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
             </div>
           </div>
         ) : isBikeShare && bikeshareTab === 'breakdown' ? (
-          <div className="dd-panel overflow-hidden">
+          <div className="dd-panel-ruled overflow-hidden">
             <div className="p-4" style={{ borderBottom: '1px solid var(--line)' }}>
               <h2 className="dd-title text-xl" style={{ color: 'var(--ink)' }}>
                 Bike Share Toronto — Trip type breakdown
@@ -480,7 +480,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
         ) : selectedCounterData.stub ? (
           <BikeLoader label="Loading bicycle counter data..." />
         ) : viewMode === 'hourly' && isBikeShare ? (
-          <div className="dd-panel overflow-hidden">
+          <div className="dd-panel-ruled overflow-hidden">
             <div className="p-4" style={{ borderBottom: '1px solid var(--line)' }}>
               <h2 className="dd-title text-xl mb-1" style={{ color: 'var(--ink)' }}>
                 {selectedCounterData.location} — Hourly Comparison (Last 2 Weeks)
@@ -495,7 +495,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
             <HourlyBarChart data={hourlyData} />
           </div>
         ) : !showStationDetail ? (
-          <div className="dd-panel overflow-hidden">
+          <div className="dd-panel-ruled overflow-hidden">
             <div className="p-4" style={{ borderBottom: '1px solid var(--line)' }}>
               <h2 className="dd-title text-xl" style={{ color: 'var(--ink)' }}>
                 {selectedCounterData.location}
@@ -561,7 +561,14 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
               </h3>
              <div className="text-sm mb-2 space-y-1" style={{ color: 'var(--ink-2)' }}>
                 <p>Circle size indicates average daily trips over last 2 weeks.</p>
-                <p>🔵: {">"}0 Trips, 🟢: {">"}50 Trips, 🟡: {">"}100 Trips, 🟠: {">"}200 Trips, 🔴: {">"}400 Trips</p>
+                <p className="flex flex-wrap gap-x-4 gap-y-1">
+                  {[...STATION_BANDS].reverse().map((b) => (
+                    <span key={b.label} className="inline-flex items-center gap-1.5">
+                      <span className="inline-block w-3 h-3 rounded-full" style={{ background: b.color }} />
+                      {b.label}
+                    </span>
+                  ))}
+                </p>
                 <p>Click a station to view its history, or draw areas to chart the stations inside them together.</p>
               </div>
               <StationMap

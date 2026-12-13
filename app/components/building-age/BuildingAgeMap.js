@@ -602,7 +602,7 @@ export default function BuildingAgeMap() {
 
   return (
     <div>
-      <div className="dd-panel p-3 sm:p-4 mb-3">
+      <div className="dd-groupbox p-3 sm:p-4 mb-3">
         <div className="dd-seg mb-3" role="group" aria-label="Colour buildings by">
           {[['age', 'Year built'], ['height', 'Height']].map(([m, label]) => (
             <button

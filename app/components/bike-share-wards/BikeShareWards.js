@@ -345,7 +345,7 @@ export default function BikeShareWards({ embedded = false, ward: controlledWard,
         />
       </div>
 
-      <div className="dd-panel-ruled p-4 sm:p-5 mt-6 grid gap-5 md:grid-cols-2">
+      <div className="dd-groupbox p-4 sm:p-5 mt-6 grid gap-5 md:grid-cols-2">
         <Control label="Colour map by">
           <Dropdown
             options={METRICS.map((m) => ({ id: m.id, label: m.label }))}

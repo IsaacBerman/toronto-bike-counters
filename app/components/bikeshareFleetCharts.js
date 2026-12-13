@@ -54,7 +54,7 @@ function MonthlyBars({ data, dataKey, yLabel, unit, digits = 0 }) {
   return (
     <ResponsiveContainer width="100%" height={320}>
       <BarChart data={data} margin={{ top: 10, right: 20, left: 20, bottom: 60 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+        <CartesianGrid stroke="#e5e3da" vertical={false} />
         <XAxis dataKey="label" angle={-45} textAnchor="end" height={70} interval={interval} tick={{ fontSize: 12 }} />
         <YAxis
           tick={{ fontSize: 12 }}

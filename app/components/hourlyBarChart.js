@@ -368,7 +368,7 @@ export default function HourlyBarChart({ data }) {
                 onMouseMove={restoreTooltip}
                 onTouchMove={restoreTooltip}
               >
-                <CartesianGrid strokeDasharray="3 3" />
+                <CartesianGrid stroke="#e5e3da" vertical={false} />
                 <XAxis 
                   dataKey="hour"
                   label={{ value: 'Hour of Day (EST)', position: 'insideBottom', offset: -5 }}
@@ -433,7 +433,7 @@ export default function HourlyBarChart({ data }) {
                 onMouseMove={restoreTooltip}
                 onTouchMove={restoreTooltip}
               >
-                <CartesianGrid strokeDasharray="3 3" />
+                <CartesianGrid stroke="#e5e3da" vertical={false} />
                 <XAxis 
                   dataKey="hour"
                   label={{ value: 'Hour of Day (EST)', position: 'insideBottom', offset: -5 }}

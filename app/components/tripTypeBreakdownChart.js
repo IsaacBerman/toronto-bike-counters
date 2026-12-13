@@ -63,7 +63,7 @@ function GroupedMonthlyChart({ data, keys, note }) {
           <defs>
             <HatchPattern id={hatchId} opacity={0.3} />
           </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke="#e5e3da" vertical={false} />
           {missing.length > 0 && (
             <ReferenceArea
               x1={missing[0].label}

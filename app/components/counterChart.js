@@ -419,10 +419,9 @@ export default function CounterChart({ data, title, measureLabel }) {
               onMouseMove={restoreTooltip}
               onTouchMove={restoreTooltip}
             >
-              <CartesianGrid strokeDasharray="3 3" />
+              <CartesianGrid stroke="#e5e3da" vertical={false} />
               <XAxis 
                 dataKey="displayDate"
-                label={{ value: 'Date', position: 'insideBottom', offset: -5 }}
                 ticks={monthTicks}
                 tickFormatter={monthName}
                 // Drops any month that would collide, so a phone shows every

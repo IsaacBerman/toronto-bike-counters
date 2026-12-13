@@ -271,7 +271,7 @@ export default function TravelExplorer({ initialData = null }) {
         {tracker && <TransformTracker tracker={tracker} />}
 
         {/* Controls */}
-        <div className="dd-panel-ruled p-4 sm:p-5 mt-6 grid gap-5 md:grid-cols-2">
+        <div className="dd-groupbox p-4 sm:p-5 mt-6 grid gap-5 md:grid-cols-2">
           <Control label="Trips">
             <Dropdown
               options={tripSets.map((t) => ({ id: t.id, label: t.label }))}

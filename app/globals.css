@@ -596,8 +596,8 @@ body {
 }
 .dd-tab[aria-selected='true'] {
   color: var(--ink);
-  background: var(--panel);
-  border-bottom-color: var(--panel);
+  background: var(--paper);
+  border-bottom-color: var(--paper);
   z-index: 1;
 }
 .dd-tab:focus {
@@ -608,8 +608,9 @@ body {
   outline-offset: -4px;
 }
 
-/* Checkboxes: square, inked, with a drawn check, as in the old Mac OS. */
-input[type='checkbox'] {
+/* Checkboxes: square, inked, with a drawn check, as in the old Mac OS.
+   Family Feud (.ff-root) is a separate thing with its own look. */
+input[type='checkbox']:not(.ff-root *) {
   appearance: none;
   -webkit-appearance: none;
   flex: none;
@@ -624,43 +625,43 @@ input[type='checkbox'] {
   display: inline-grid;
   place-content: center;
 }
-input[type='checkbox']:checked {
+input[type='checkbox']:not(.ff-root *):checked {
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='9' viewBox='0 0 10 9'%3E%3Cpath d='M1 4.5l2.8 3L9 1' fill='none' stroke='%2316150f' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E") center / 10px 9px no-repeat;
 }
-input[type='checkbox']:disabled {
+input[type='checkbox']:not(.ff-root *):disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-input[type='checkbox']:focus {
+input[type='checkbox']:not(.ff-root *):focus {
   outline: none;
 }
-input[type='checkbox']:focus-visible {
+input[type='checkbox']:not(.ff-root *):focus-visible {
   outline: 1px dotted var(--ink);
   outline-offset: 2px;
 }
 
 /* Sliders: a grooved track and a bevelled grey thumb. */
-input[type='range'] {
+input[type='range']:not(.ff-root *) {
   appearance: none;
   -webkit-appearance: none;
   height: 18px;
   background: transparent;
   cursor: pointer;
 }
-input[type='range']::-webkit-slider-runnable-track {
+input[type='range']:not(.ff-root *)::-webkit-slider-runnable-track {
   height: 4px;
   background: #d6d3c6;
   border: 1px solid var(--ink);
   border-radius: 2px;
   box-shadow: inset 1px 1px 0 #a8a596;
 }
-input[type='range']::-moz-range-track {
+input[type='range']:not(.ff-root *)::-moz-range-track {
   height: 4px;
   background: #d6d3c6;
   border: 1px solid var(--ink);
   border-radius: 2px;
 }
-input[type='range']::-webkit-slider-thumb {
+input[type='range']:not(.ff-root *)::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 12px;
   height: 18px;
@@ -670,7 +671,7 @@ input[type='range']::-webkit-slider-thumb {
   border-radius: 2px;
   box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596, 1px 1px 0 var(--ink);
 }
-input[type='range']::-moz-range-thumb {
+input[type='range']:not(.ff-root *)::-moz-range-thumb {
   width: 12px;
   height: 18px;
   background: #e9e7de;
@@ -678,10 +679,64 @@ input[type='range']::-moz-range-thumb {
   border-radius: 2px;
   box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596, 1px 1px 0 var(--ink);
 }
-input[type='range']:focus {
+input[type='range']:not(.ff-root *):focus {
   outline: none;
 }
-input[type='range']:focus-visible {
+input[type='range']:not(.ff-root *):focus-visible {
   outline: 1px dotted var(--ink);
   outline-offset: 2px;
+}
+
+/* Group box: the etched outline Mac OS 8 drew around a set of controls. Used
+   for panels that hold only controls; panels holding data keep the heavy
+   top rule. */
+.dd-groupbox {
+  background: transparent;
+  border: 1px solid #a8a596;
+  border-radius: 4px;
+  box-shadow: inset 1px 1px 0 #fff, 1px 1px 0 #fff;
+}
+
+/* Charts: one quiet axis style everywhere, whatever each chart sets. */
+.recharts-cartesian-axis-tick-value {
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: #d6d3c6;
+}
+.recharts-label {
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+
+/* Leaflet zoom buttons as bevelled keys, like the rest of the controls. */
+.leaflet-bar {
+  border: 1px solid var(--ink) !important;
+  border-radius: 4px !important;
+  box-shadow: 1px 1px 0 var(--ink) !important;
+  overflow: hidden;
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: #e9e7de;
+  color: var(--ink);
+  box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #a8a596;
+  font-family: var(--font-libre-franklin), system-ui, sans-serif;
+}
+.leaflet-bar a:hover {
+  background: #f3f2ec;
+}
+.leaflet-bar a:active {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
+}
+.leaflet-bar a:first-child {
+  border-bottom: 1px solid var(--ink);
+}
+.leaflet-bar a.leaflet-disabled {
+  color: #a8a596;
+  background: #e9e7de;
 }
