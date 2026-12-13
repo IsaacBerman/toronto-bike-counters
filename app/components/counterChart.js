@@ -148,27 +148,32 @@ const CustomTooltip = ({ active, payload, label, coordinate, availableYears, vis
       // that a year-heavy box rests on the bottom axis instead of running off
       // the bottom of the chart.
       <ChartTooltipFrame coordinate={coordinate}>
-        <div className="bg-white p-2 md:p-3 border border-gray-300 rounded-lg shadow-lg font-sans max-w-[120px] md:max-w-[280px]" style={{zIndex: 9999}}>
-          <p className="font-semibold text-gray-800 text-xs md:text-sm mb-1 md:mb-2">
-            {label}
-          </p>
-          {yearData.map(({year, value, dailyValue}) => (
-            <div key={year} className="mb-1">
-              <p className="text-[11px] md:text-sm" style={{ color: getYearColor(year) }}>
-                <span className="font-semibold">{year}:</span>
-                <span className="ml-1 md:ml-2">
-                  {showCumulative ? (
-                    <><span className="hidden md:inline">Cumulative: </span><span className="font-semibold">{value.toLocaleString()}</span></>
-                  ) : (
-                    <><span className="hidden md:inline">14-day </span>avg: <span className="font-semibold">{value.toLocaleString()}</span></>
+        <div className="dd-chart-tip" style={{ zIndex: 9999 }}>
+          <p className="dd-chart-tip-title">{label}</p>
+          {/* One row per year, numbers in columns. */}
+          <table>
+            <thead>
+              <tr>
+                <th />
+                <th>{showCumulative ? 'total' : 'avg'}</th>
+                {!showCumulative && <th>daily</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {yearData.map(({ year, value, dailyValue }) => (
+                <tr key={year}>
+                  <td>
+                    <span className="dd-chart-tip-swatch" style={{ background: getYearColor(year) }} />
+                    {year}
+                  </td>
+                  <td className="font-semibold">{value.toLocaleString()}</td>
+                  {!showCumulative && (
+                    <td className="dd-chart-tip-muted">{dailyValue > 0 ? dailyValue.toLocaleString() : ''}</td>
                   )}
-                </span>
-                {!showCumulative && dailyValue && dailyValue > 0 && (
-                  <span className="ml-1 md:ml-2 text-gray-600">(daily: {dailyValue.toLocaleString()})</span>
-                )}
-              </p>
-            </div>
-          ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </ChartTooltipFrame>
     );
@@ -365,48 +370,40 @@ export default function CounterChart({ data, title, measureLabel }) {
       <div className={`transition-opacity duration-300 ${isChartReady ? 'opacity-100' : 'opacity-0'}`}>
         {title && <h3 className="text-lg font-semibold mb-4">{title}</h3>}
         
-        {/* Year Checkboxes and Toggle */}
-        <div className="mb-6 px-4 pt-2 border-b border-gray-200">
-          {/* Row 1: Cumulative Toggle and Show/Hide All button */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-            {/* Cumulative Checkbox */}
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={showCumulative}
-                onChange={() => setShowCumulative(!showCumulative)}
-                className="cursor-pointer"
-              />
-              <span className="text-sm font-medium text-gray-700">Show cumulative</span>
-            </label>
-            
-            {/* Show/Hide All button */}
-            <button
-              onClick={toggleAllYears}
-              className="dd-btn dd-btn-ghost"
-            >
+        {/* Cumulative switch, then the years: each year is a key that both
+            labels its line and turns it on and off. */}
+        <div className="mb-6 px-4 pt-2 pb-3 border-b border-gray-200">
+          <label className="flex items-center gap-2 cursor-pointer select-none mb-3">
+            <input
+              type="checkbox"
+              checked={showCumulative}
+              onChange={() => setShowCumulative(!showCumulative)}
+              className="cursor-pointer"
+            />
+            <span className="text-sm font-medium text-gray-700">Show cumulative</span>
+          </label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {availableYears.map((year) => {
+              const on = Boolean(visibleYears[year]);
+              return (
+                <button
+                  key={year}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleYear(year)}
+                  className="dd-legend-key"
+                >
+                  <span className="dd-legend-swatch" style={{ background: getYearColor(year) }} />
+                  {year}
+                </button>
+              );
+            })}
+            <button type="button" onClick={toggleAllYears} className="dd-btn dd-btn-ghost ml-auto">
               {allVisible ? 'Hide All' : 'Show All'}
             </button>
           </div>
-          
-          {/* Row 2: Year checkboxes */}
-          <div className="flex flex-wrap gap-4 mb-3">
-            {availableYears.map(year => (
-              <label key={year} className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={visibleYears[year] || false}
-                  onChange={() => toggleYear(year)}
-                  className="cursor-pointer"
-                />
-                <span className="text-sm font-medium" style={{ color: getYearColor(year) }}>
-                  {year}
-                </span>
-              </label>
-            ))}
-          </div>
         </div>
-          
+
         {!hasVisibleYears ? (
           <div className="text-center py-16 text-gray-500">
             <p>No years selected. Please toggle at least one year to view data.</p>

@@ -789,3 +789,102 @@ input[type='range']:not(.ff-root *):focus-visible {
     font-size: 0.85rem;
   }
 }
+
+/* Legend keys: each series is a key showing its line colour. Shown keys are
+   raised and white; hidden ones sit flat and faded. */
+.dd-legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 1px 1px 0 var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dd-legend-key[aria-pressed='false'] {
+  color: var(--ink-3);
+  background: #e9e7de;
+  border-color: #a8a596;
+  box-shadow: none;
+}
+.dd-legend-key[aria-pressed='false'] .dd-legend-swatch {
+  opacity: 0.3;
+}
+.dd-legend-key:focus {
+  outline: none;
+}
+.dd-legend-key:focus-visible {
+  outline: 1px dotted var(--ink);
+  outline-offset: 2px;
+}
+.dd-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+@media (pointer: coarse) {
+  .dd-legend-key {
+    height: 32px;
+    padding: 0 9px;
+  }
+}
+
+/* Chart tooltip: a small panel with the numbers in columns. */
+.dd-chart-tip {
+  background: #fff;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 1px 1px 0 var(--ink);
+  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.dd-chart-tip-title {
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+.dd-chart-tip table {
+  border-collapse: collapse;
+}
+.dd-chart-tip th {
+  font-weight: 600;
+  color: var(--ink-3);
+  text-align: right;
+  padding: 0 0 1px 8px;
+}
+.dd-chart-tip td {
+  text-align: right;
+  padding: 0 0 0 8px;
+  white-space: nowrap;
+}
+.dd-chart-tip td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.dd-chart-tip-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.dd-chart-tip-muted {
+  color: var(--ink-3);
+}
+@media (min-width: 768px) {
+  .dd-chart-tip {
+    font-size: 12.5px;
+    padding: 8px 10px;
+  }
+}
