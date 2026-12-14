@@ -260,10 +260,10 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
     const newMode = viewMode === 'daily' ? 'hourly' : 'daily';
     setViewMode(newMode);
     
-    // When switching to hourly, hide the map
+    // When switching to hourly, hide the map. An open station stays open
+    // and shows its own hourly chart.
     if (newMode === 'hourly') {
       setShowMap(false);
-      setShowStationDetail(false);
     } else {
       // When switching back to daily, show the map
       setShowMap(true);
@@ -479,7 +479,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
           </div>
         ) : selectedCounterData.stub ? (
           <BikeLoader label="Loading bicycle counter data..." />
-        ) : viewMode === 'hourly' && isBikeShare ? (
+        ) : viewMode === 'hourly' && isBikeShare && !showStationDetail ? (
           <div className="dd-panel-ruled overflow-hidden">
             <div className="p-4" style={{ borderBottom: '1px solid var(--line)' }}>
               <h2 className="dd-title text-xl mb-1" style={{ color: 'var(--ink)' }}>
@@ -591,6 +591,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
               stationId={selectedStationId}
               stationIds={selectedStationIds ?? undefined}
               onBack={handleBackToMap}
+              hourly={viewMode === 'hourly'}
             />
           </div>
         )}

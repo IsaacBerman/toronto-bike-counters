@@ -58,6 +58,50 @@ export async function loadBikeshareHourlyData() {
   }
 }
 
+// The same two-week comparison for one station, or the summed trips of
+// several. The City's hourly archive is system-wide only, so both years come
+// from bikeraccoon's station feed. Stations are fetched a few at a time so a
+// large drawn area does not open hundreds of requests at once.
+export async function loadStationHourlyData(stationIds) {
+  try {
+    const estTime = getCurrentESTTime();
+    const endDate = estTime.date;
+    const startDate = new Date(endDate);
+    startDate.setDate(startDate.getDate() - 14);
+    const lastYearStartDate = new Date(startDate);
+    const lastYearEndDate = new Date(endDate);
+    lastYearStartDate.setFullYear(lastYearStartDate.getFullYear() - 1);
+    lastYearEndDate.setFullYear(lastYearEndDate.getFullYear() - 1);
+
+    const ids = [...new Set(stationIds.map(String))];
+    const current = [];
+    const lastYear = [];
+    for (let i = 0; i < ids.length; i += 6) {
+      const batch = ids.slice(i, i + 6);
+      const results = await Promise.all(batch.flatMap((id) => [
+        loadBikeshareHourlyDataForDateRange(startDate, endDate, id),
+        loadBikeshareHourlyDataForDateRange(lastYearStartDate, lastYearEndDate, id),
+      ]));
+      results.forEach((rows, j) => (j % 2 ? lastYear : current).push(...rows));
+    }
+
+    return {
+      currentYear: processBikeshareHourlyData(sumByHour(current), 'current', estTime),
+      lastYear: processBikeshareHourlyData(sumByHour(lastYear), 'lastYear', estTime),
+    };
+  } catch (error) {
+    console.error('Error loading station hourly data:', error);
+    return { currentYear: [], lastYear: [] };
+  }
+}
+
+// Station rows -> one row per hour with the trips added up.
+function sumByHour(rows) {
+  const totals = new Map();
+  for (const row of rows) totals.set(row.datetime, (totals.get(row.datetime) || 0) + (row.trips || 0));
+  return [...totals].map(([datetime, trips]) => ({ datetime, trips }));
+}
+
 // Pre-extracted hourly trip counts from the City's trip-level ridership
 // archives (see scripts/build-bikeshare-hourly.mjs). Same in-flight-promise
 // shape as loadCyclingCounts below, for the same reason.
@@ -792,13 +836,15 @@ function calculateGapInterpolation(missingDate, gap, dataPoints) {
   }
 }
 
-// Add this new function to fetch hourly data for last year
-export async function loadBikeshareHourlyDataForDateRange(startDate, endDate) {
+// Hourly trips from bikeraccoon, system-wide or, with `stationId`, for one
+// station (its station feed, same row shape).
+export async function loadBikeshareHourlyDataForDateRange(startDate, endDate, stationId = null) {
   try {
     const startDateStr = `${startDate.getFullYear()}${String(startDate.getMonth() + 1).padStart(2, '0')}${String(startDate.getDate()).padStart(2, '0')}00`;
     const endDateStr = `${endDate.getFullYear()}${String(endDate.getMonth() + 1).padStart(2, '0')}${String(endDate.getDate()).padStart(2, '0')}23`;
-    
-    const apiUrl = `https://api.raccoon.bike/activity?system=bike_share_toronto&start=${startDateStr}&end=${endDateStr}&frequency=h&key=YIOJaaLtLdazfrG7GVwcyAybB2WfpmSaxtCUx6gxLBw`;
+    const stationParams = stationId == null ? '' : `&feed=station&station=${encodeURIComponent(stationId)}`;
+
+    const apiUrl = `https://api.raccoon.bike/activity?system=bike_share_toronto${stationParams}&start=${startDateStr}&end=${endDateStr}&frequency=h&key=YIOJaaLtLdazfrG7GVwcyAybB2WfpmSaxtCUx6gxLBw`;
     
     const response = await fetch(apiUrl);
     

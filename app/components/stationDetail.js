@@ -4,16 +4,33 @@
 import { useState, useEffect } from 'react';
 import { fetchStationActivity, fetchStationsActivity, fetchStationList } from '../lib/stationDataUtils';
 import CounterChart from './counterChart';
+import HourlyBarChart from './hourlyBarChart';
+import { loadStationHourlyData } from '../lib/dataUtils';
 
 // One station (`stationId`), or the summed trips of several (`stationIds`,
-// from the areas drawn on the station map).
-export default function StationDetail({ stationId, stationIds, onBack }) {
+// from the areas drawn on the station map). `hourly` swaps the daily history
+// for the last two weeks by hour against the same weeks a year ago.
+export default function StationDetail({ stationId, stationIds, onBack, hourly = false }) {
   const isGroup = Array.isArray(stationIds);
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stationName, setStationName] = useState('');
   const [stationInfo, setStationInfo] = useState(null);
   const [archiveEnd, setArchiveEnd] = useState(null);
+  const [hourlyData, setHourlyData] = useState(null);
+  const stationKey = isGroup ? stationIds.join(',') : stationId;
+
+  useEffect(() => {
+    if (!hourly || !stationKey) return;
+    let cancelled = false;
+    setHourlyData(null);
+    loadStationHourlyData(isGroup ? stationIds : [stationId]).then((result) => {
+      if (!cancelled) setHourlyData(result);
+    });
+    return () => { cancelled = true; };
+    // stationKey stands in for stationId/stationIds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hourly, stationKey]);
 
   useEffect(() => {
     async function loadStationData() {
@@ -65,7 +82,7 @@ export default function StationDetail({ stationId, stationIds, onBack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stationId, isGroup ? stationIds.join(',') : null]);
 
-  if (loading) {
+  if (loading && !hourly) {
     return (
       <div className="bg-white rounded-2xl shadow-lg p-8">
         <div className="text-center">
@@ -100,16 +117,25 @@ export default function StationDetail({ stationId, stationIds, onBack }) {
             </p>
           )}
           <p className="text-xs text-black/50 mt-1">
-            Last 7 years of activity
+            {hourly ? 'Last 2 weeks by hour, Eastern Time' : 'Last 7 years of activity'}
           </p>
         </div>
         <button
           onClick={onBack}
           className="dd-btn dd-btn-primary"
         >
-          ← Back to Map
+          {hourly ? '← All stations' : '← Back to Map'}
         </button>
       </div>
+      {hourly ? (
+        <>
+          <HourlyBarChart data={hourlyData} />
+          <p className="text-xs px-4 pb-4" style={{ color: 'var(--ink-3)' }}>
+            Hourly station trips are bikeraccoon estimates from dock counts, which also count
+            bikes moved by staff.
+          </p>
+        </>
+      ) : (
       <div className="p-4">
         {data.length > 0 ? (
           <>
@@ -143,6 +169,7 @@ export default function StationDetail({ stationId, stationIds, onBack }) {
           </p>
         )}
       </div>
+      )}
     </div>
   );
 }
