@@ -1,9 +1,38 @@
-// 32×32 pixel icons for the homepage, drawn the way Mac OS 8 Finder icons
-// were: each is an object with its own silhouette, a 1px black outline round
-// the whole shape, and light from the top left. The icons below only lay down
-// fills; finish() adds the outline and shading, so every icon gets them the
-// same way. Rendered as crisp SVG rects, one run of same-coloured pixels per
-// rect.
+// 32×32 pixel icons for the homepage, inspired by Mac OS 8 Finder icons
+// (not copies of them). Rendered as crisp SVG rects, one run of
+// same-coloured pixels per rect.
+//
+// RULES FOR EVERY ICON. A new page's icon follows all of these; checkIcon()
+// below warns in development about the ones code can test (marked *).
+//
+//  1. Grid. 32×32, shown only at whole multiples of that (64px on the
+//     homepage) so every pixel stays square.
+//  2. Subject. One physical object, or a tight group that reads as one
+//     (three people at a table), seen straight on from the front or side like
+//     the rest of the set. Not a chart, a map tile or a screenshot of the
+//     page. A Toronto detail is welcome (Line 1 yellow, the TTC train front).
+//  3. Silhouette.* The object has its own shape and leaves empty space round
+//     it; it must not fill the square like a tile. Its longer side spans
+//     about 24–30px so the set looks evenly sized.
+//  4. Margin.* Keep coloured fills off the outermost row and column, so the
+//     outline has room to go round them. Black may touch the edge.
+//  5. Fills only. Draw flat colour fills. Do not draw the outer outline or
+//     any shading: finish() adds a 1px black outline round the whole
+//     silhouette and lights every fill from the top left (lighter edge top
+//     and left, darker edge bottom and right), the same way for every icon.
+//     Draw black yourself only for inside lines and details (a slot, a door,
+//     a window frame).
+//  6. Overlaps. A part lying on top of another fill (the pencil on the map)
+//     draws its own black outline, since finish() only outlines against
+//     empty space.
+//  7. Colour.* Use only the keys in C. A new colour is added there with its
+//     light and dark shades. Keep loud colours to small areas; let white,
+//     greys and one or two accents carry the icon.
+//  8. Never: anti-aliasing, gradients, dithering, soft or drop shadows,
+//     letters or numbers, emoji.
+//  9. Check. Look at it zoomed in and beside the rest of the set on the
+//     homepage before calling it done; it should match their weight and
+//     level of detail.
 
 const N = 32;
 
@@ -195,7 +224,7 @@ const ICONS = {
       for (const x of [11, 15, 19]) if (!(i === 3 && x === 15)) rect(x, y + 1, 2, 3, 's');
     });
     rect(14, 25, 4, 5, 'd');
-    rect(15, 1, 2, 4, 'g'); px(15, 0, 'r'); px(16, 0, 'r');
+    rect(15, 2, 2, 3, 'g'); px(15, 1, 'r'); px(16, 1, 'r');
   },
 
   // Three members behind a council table.
@@ -221,8 +250,8 @@ const ICONS = {
     // `along` runs down its axis, `across` measures off it. It lies on top of
     // the map, so it gets its own outline rather than the automatic one.
     const pencil = (x, y) => {
-      const along = x - y, across = Math.abs(x + y - 46);
-      if (along >= 12 && along <= 16 && across <= 2) return 'i';
+      const along = x - y, across = Math.abs(x + y - 44);
+      if (along >= 12 && along <= 15 && across <= 2) return 'i';
       if (along >= 9 && along <= 11 && across <= 2) return 'l';
       if (along >= -5 && along <= 8 && across <= 2) return 'y';
       if (along >= -9 && along <= -6 && across <= (along + 10) / 2) return 'h';
@@ -262,9 +291,30 @@ const ICONS = {
   },
 };
 
+// Warns about breaks of the rules code can test (3, 4 and 7 above). Runs on
+// the raw fills, before finish() adds the outline and shading.
+function checkIcon(name, g) {
+  const problems = [];
+  let filled = 0, x0 = N, y0 = N, x1 = -1, y1 = -1;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const c = g[y][x];
+    if (!c) continue;
+    filled++;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    if (!C[c]) problems.push(`colour "${c}" at ${x},${y} is not in the palette`);
+    if (c !== 'k' && (x === 0 || y === 0 || x === N - 1 || y === N - 1)) problems.push(`fill touches the edge at ${x},${y}`);
+  }
+  const span = Math.max(x1 - x0, y1 - y0) + 1;
+  if (span < 24) problems.push(`only ${span}px across; aim for 24–30`);
+  if (filled > N * N * 0.8) problems.push('fills the square like a tile; give it its own silhouette');
+  if (problems.length) console.warn(`Pixel icon "${name}" breaks the icon rules:\n  ${[...new Set(problems)].slice(0, 6).join('\n  ')}`);
+}
+
 export default function PixelIcon({ name, size = 64 }) {
+  if (!ICONS[name]) throw new Error(`No pixel icon named "${name}"; add one to ICONS following the rules at the top of pixel-icons.js`);
   const cv = canvas();
   ICONS[name](cv);
+  if (process.env.NODE_ENV !== 'production') checkIcon(name, cv.g);
   const grid = finish(cv.g);
   const rects = [];
   grid.forEach((row, y) => {
