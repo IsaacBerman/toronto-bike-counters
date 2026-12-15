@@ -7,7 +7,7 @@ import SpeedMap from './SpeedMap';
 import Detail from './Detail';
 import { Panel, Segmented, SchoolTrend, Rankings, CameraTickets, WardTable } from './Sections';
 import {
-  INK, INK2, INK3, PAPER, RAMP, BAND_LABELS, decodeMap, schoolRecent, todayDay, monthLabel, pct, kmh,
+  INK, INK2, INK3, PAPER, RAMP, BAND_LABELS, decodeMap, schoolRecent, todayDay,
 } from './speeds';
 
 const LAYERS = [
@@ -16,16 +16,6 @@ const LAYERS = [
   ['mobile', 'Mobile speed signs'],
   ['camera', 'Former speed cameras'],
 ];
-
-function Tile({ label, value, sub }) {
-  return (
-    <div className="dd-panel-ruled p-4">
-      <p className="text-xs font-bold mb-1" style={{ color: INK3 }}>{label}</p>
-      <p className="dd-title text-3xl sm:text-4xl" style={{ color: INK }}>{value}</p>
-      {sub && <p className="text-xs mt-1.5" style={{ color: INK2 }}>{sub}</p>}
-    </div>
-  );
-}
 
 function Swatch({ kind }) {
   if (kind === 'camera') {
@@ -143,9 +133,6 @@ export default function DriverSpeedsContent({ summary }) {
     return next;
   });
 
-  const latest = summary.schoolMonthly[summary.schoolMonthly.length - 1];
-  const [, latestSigns, latestVol, latestO10, latestO20] = latest;
-  const thisYear = summary.streetYears[summary.streetYears.length - 1];
   const item = selected ? byKey.get(selected) : null;
   const kindLabel = { street: 'Street count', school: 'School zone sign', mobile: 'Mobile sign', camera: 'Former camera' };
 
@@ -153,29 +140,6 @@ export default function DriverSpeedsContent({ summary }) {
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
       <div className="container mx-auto px-4 max-w-6xl pt-4 pb-12">
         <h1 className="dd-title text-4xl sm:text-5xl mb-4" style={{ color: INK }}>Toronto Driver Speeds</h1>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <Tile
-            label={`School zones, ${monthLabel(latest[0], summary.schoolEpoch)}`}
-            value={pct(latestO10 / latestVol)}
-            sub={`of drivers 10+ km/h over the limit, at ${latestSigns} signs`}
-          />
-          <Tile
-            label={`School zones, ${monthLabel(latest[0], summary.schoolEpoch)}`}
-            value={pct(latestO20 / latestVol)}
-            sub="of drivers 20+ km/h over the limit"
-          />
-          <Tile
-            label={`Street speed counts, ${thisYear[0]}`}
-            value={kmh(thisYear[2])}
-            sub={`median 85th percentile speed, ${thisYear[1]} counts`}
-          />
-          <Tile
-            label="Speed camera tickets"
-            value={summary.cameraTotal.toLocaleString()}
-            sub={`${monthLabel(0, summary.cameraEpoch)} to ${monthLabel(summary.cameraLastMonth, summary.cameraEpoch)}`}
-          />
-        </div>
 
         <div
           ref={mapSection}
