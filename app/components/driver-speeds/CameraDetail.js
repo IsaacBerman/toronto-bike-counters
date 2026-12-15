@@ -123,8 +123,6 @@ function Key({ color, fill, title, sub }) {
   );
 }
 
-const Sub = ({ children }) => <p className="text-xs font-bold mt-4 mb-1.5" style={{ color: INK3 }}>{children}</p>;
-
 export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide, streets, mobile, school, onSelect }) {
   const key = streetKey(item.name);
 
