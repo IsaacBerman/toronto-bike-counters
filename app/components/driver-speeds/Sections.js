@@ -194,20 +194,32 @@ export function Rankings({ data, ward, wardNames, lastMonth, onSelect }) {
 }
 
 export function CameraTickets({ summary }) {
+  const [cumulative, setCumulative] = useState(false);
+  let running = 0;
   const data = summary.cameraMonthly
     .slice(0, summary.cameraLastMonth + 1)
-    .map((v, m) => ({ label: monthLabel(m, summary.cameraEpoch), value: v }));
+    .map((v, m) => {
+      running += v;
+      return { label: monthLabel(m, summary.cameraEpoch), value: cumulative ? running : v };
+    });
   return (
-    <Panel title={`Speed camera tickets by month · ${summary.cameraTotal.toLocaleString()} in all`}>
+    <Panel
+      title="Speed camera tickets"
+      controls={<Segmented value={cumulative ? 'total' : 'month'} onChange={(v) => setCumulative(v === 'total')} options={[['month', 'By month'], ['total', 'Cumulative']]} />}
+    >
       <ResponsiveContainer width="100%" height={240}>
-        <BarChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -6 }} barCategoryGap={1}>
+        <BarChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 12 }} barCategoryGap={1}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="label" tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={40} />
-          <YAxis tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${Math.round(v / 1000)}k`} />
+          <YAxis
+            tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={false} width={48}
+            tickFormatter={(v) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : `${Math.round(v / 1000)}k`)}
+            label={{ value: 'Tickets', angle: -90, position: 'left', offset: 0, style: { fontSize: 11, fill: INK3, textAnchor: 'middle' } }}
+          />
           <Tooltip
             cursor={{ fill: 'rgba(0,0,0,0.04)' }}
             content={({ active, payload }) => (active && payload?.length ? (
-              <div style={tooltipBox}><b>{payload[0].payload.label}</b>: {payload[0].value.toLocaleString()} tickets</div>
+              <div style={tooltipBox}><b>{payload[0].payload.label}</b>: {payload[0].value.toLocaleString()} tickets{cumulative ? ' so far' : ''}</div>
             ) : null)}
           />
           <Bar dataKey="value" fill={BLUE} isAnimationActive={false} />
