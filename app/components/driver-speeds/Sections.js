@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from 'recharts';
 import {
-  INK, INK2, INK3, GRID, BLUE, RAMP, pct, kmh, fmtDay, monthLabel, schoolRecent, todayDay,
+  INK, INK2, INK3, GRID, BLUE, RAMP, pct, pctTick, kmh, fmtDay, monthLabel, schoolRecent, todayDay,
 } from './speeds';
 import { tooltipBox } from './charts';
 
@@ -53,7 +53,7 @@ export function SchoolTrend({ summary }) {
           <XAxis dataKey="label" tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={40} />
           <YAxis
             tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={false} width={44}
-            tickFormatter={(v) => `${Math.round(v * 100)}%`}
+            tickFormatter={pctTick}
             label={{ value: 'Share of all vehicles', angle: -90, position: 'insideLeft', offset: -2, style: { fontSize: 11, fill: INK3, textAnchor: 'middle' } }}
           />
           <Tooltip

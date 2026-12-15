@@ -41,6 +41,9 @@ export function pct(share) {
   const v = share * 100;
   return `${v > 0 && v < 10 ? v.toFixed(1) : Math.round(v)}%`;
 }
+// Axis ticks as percentages, with a decimal only when the step needs one, so
+// small shares don't come out as 0%, 0%, 1%, 1%.
+export const pctTick = (v) => `${+(v * 100).toFixed(1)}%`;
 export const kmh = (v) => (v == null || v < 0 ? '—' : `${Math.round(v)} km/h`);
 
 // ----- speed bins -----

@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  INK, INK2, INK3, GRID, fmtDay, kmh, pct, monthLabel,
+  INK, INK2, INK3, GRID, fmtDay, kmh, pct, pctTick, monthLabel,
   STREET_BIN_LABELS, SIGN_BIN_LABELS, streetShareOver, signShareAtOrAbove, schoolRecent,
 } from './speeds';
 import { Stat, ShareBars, Histogram, TrendLine } from './charts';
@@ -85,7 +85,7 @@ function SchoolDetail({ item, wardNames, lastMonth, schoolEpoch }) {
           <Sub>Drivers 10+ km/h over, by month</Sub>
           <TrendLine
             name="10+ over"
-            format={(v) => `${Math.round(v * 100)}%`}
+            format={pctTick}
             data={item.months.map((x) => ({ label: monthLabel(x.m, schoolEpoch), value: x.o10 / x.vol }))}
           />
         </>

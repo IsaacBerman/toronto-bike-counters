@@ -3,7 +3,7 @@
 import {
   ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell,
 } from 'recharts';
-import { INK, INK2, INK3, GRID, RAMP, pct } from './speeds';
+import { INK, INK2, INK3, GRID, RAMP, pct, pctTick } from './speeds';
 
 export const tooltipBox = {
   background: '#ffffff',
@@ -49,7 +49,7 @@ export function Histogram({ bins, labels, highlightFrom = null, height = 150 }) 
       <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -26 }} barCategoryGap={1}>
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} interval="preserveStartEnd" />
-        <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${Math.round(v * 100)}%`} />
+        <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={pctTick} />
         <Tooltip
           cursor={{ fill: 'rgba(0,0,0,0.04)' }}
           content={({ active, payload }) => (active && payload?.length ? (

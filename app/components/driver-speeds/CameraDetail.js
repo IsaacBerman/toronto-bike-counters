@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, BarChart, Bar, ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Cell,
 } from 'recharts';
 import {
-  INK, INK2, INK3, GRID, BLUE, fmtDay, pct, monthLabel, metres,
+  INK, INK2, INK3, GRID, BLUE, fmtDay, dayDate, pct, pctTick, monthLabel, metres, todayDay,
 } from './speeds';
 import { tooltipBox } from './charts';
 import { Segmented } from './Sections';
@@ -179,6 +179,25 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
   const which = usable.includes(pick) ? pick : defaultSource;
   const src = which ? sources[which] : null;
 
+  // Timeline runs to today and always includes the removal date, so the
+  // dashed line shows which side every count is on.
+  const timeDomain = src?.points.length
+    ? [Math.min(removed, ...src.points.map((p) => p.day)) - 90, Math.max(todayDay(), ...src.points.map((p) => p.day))]
+    : [0, 1];
+  // Ticks on January 1, or on January and July when that would leave fewer
+  // than three, labelled to match.
+  const timeTicks = (() => {
+    const [a, b] = timeDomain;
+    const y0 = dayDate(a).getUTCFullYear(); const y1 = dayDate(b).getUTCFullYear();
+    const at = (y, m) => Math.round((Date.UTC(y, m, 1) - Date.UTC(2015, 0, 1)) / 86400000);
+    const years = [];
+    for (let y = y0; y <= y1; y += 1) if (at(y, 0) >= a && at(y, 0) <= b) years.push(at(y, 0));
+    if (years.length >= 3) return { ticks: years, opts: { year: 'numeric' } };
+    const halves = [];
+    for (let y = y0; y <= y1; y += 1) for (const m of [0, 6]) if (at(y, m) >= a && at(y, m) <= b) halves.push(at(y, m));
+    return { ticks: halves, opts: { year: 'numeric', month: 'short' } };
+  })();
+
   const tickets = item.tickets.map((v, i) => ({ label: monthLabel(item.first + i, cameraEpoch), value: v }));
   const nb = src?.points.filter((p) => p.period === 'before').length || 0;
   const na = src?.points.filter((p) => p.period === 'after').length || 0;
@@ -235,10 +254,10 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
             <ResponsiveContainer width="100%" height={160}>
               <ScatterChart margin={{ top: 14, right: 8, bottom: 0, left: -16 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis type="number" dataKey="day" domain={['dataMin - 60', 'dataMax + 60']} tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }}
-                  tickFormatter={(d) => fmtDay(Math.round(d), { year: 'numeric' })} tickCount={5} />
-                <YAxis type="number" dataKey="share" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${Math.round(v * 100)}%`} />
-                <ReferenceLine x={removed} stroke={INK} strokeDasharray="4 3" label={{ value: 'Camera removed', position: 'top', fontSize: 10, fill: INK2 }} />
+                <XAxis type="number" dataKey="day" domain={timeDomain} allowDataOverflow tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }}
+                  ticks={timeTicks.ticks} tickFormatter={(d) => fmtDay(Math.round(d), timeTicks.opts)} />
+                <YAxis type="number" dataKey="share" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={pctTick} />
+                <ReferenceLine x={removed} ifOverflow="extendDomain" stroke={INK} strokeDasharray="4 3" label={{ value: 'Camera removed', position: 'top', fontSize: 10, fill: INK2 }} />
                 <Tooltip
                   cursor={false}
                   content={({ active, payload }) => (active && payload?.length ? (
