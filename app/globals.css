@@ -697,6 +697,13 @@ input[type='range']:not(.ff-root *):focus-visible {
   fill: var(--ink-3);
 }
 
+/* Leaflet gives its panes and controls z-indexes up to 1000, which lets the
+   zoom buttons slide over sticky filter bars and the header when scrolling.
+   Isolating each map keeps all of that inside the map. */
+.leaflet-container {
+  isolation: isolate;
+}
+
 /* Leaflet zoom buttons as bevelled keys, like the rest of the controls. */
 .leaflet-bar {
   border: 1px solid var(--ink) !important;

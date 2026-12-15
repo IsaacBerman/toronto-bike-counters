@@ -14,8 +14,9 @@ const BEFORE = '#9a978a';
 const AFTER = '#e8590c';
 // Ontario's ban took the last cameras down on November 14, 2025.
 const BAN_DAY = Math.round((Date.UTC(2025, 10, 14) - Date.UTC(2015, 0, 1)) / 86400000);
-// Speed data counted as "around" a camera: same street, this close.
-const RADIUS = 400;
+// Speed data counted as "around" a camera: same street, within one of these
+// distances in metres.
+const RADII = [200, 400, 800];
 const OVER = 10;
 
 // Bin edges in km/h. Street counts: 1-19, 20-25, 26-30 ... 76-80, 81+.
@@ -131,8 +132,8 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
   const limit = limitSign?.z.limit ?? null;
   const threshold = limit ? limit + OVER : 60;
 
-  const sources = useMemo(() => {
-    const near = (x) => streetKey(x.name) === key && metres(x, item) < RADIUS;
+  const byRadius = useMemo(() => Object.fromEntries(RADII.map((radius) => {
+    const near = (x) => streetKey(x.name) === key && metres(x, item) < radius;
     const streetPoints = [];
     let sb = null; let sa = null;
     for (const s of streets) {
@@ -156,15 +157,26 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
         signPoints.push({ day: d.install, period, share: shareOver(d.bins, SIGN_EDGES, threshold), name: `${p.name}, ${p.from} to ${p.to}`, key: p.key });
       }
     }
-    return {
+    return [radius, {
       street: { before: sb, after: sa, points: streetPoints, edges: STREET_EDGES, label: 'Street counts' },
       sign: { before: mb, after: ma, points: signPoints, edges: SIGN_EDGES, label: 'Speed signs' },
-    };
-  }, [streets, mobile, item, key, threshold]); // eslint-disable-line react-hooks/exhaustive-deps
+    }];
+  })), [streets, mobile, item, key, threshold]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const usable = ['street', 'sign'].filter((k) => sources[k].points.length);
+  // Only offer distances that have some data. Start at the smallest one with
+  // data from both before and after the camera came out.
+  const hasData = (r) => ['street', 'sign'].some((k) => byRadius[r][k].points.length);
+  const hasBoth = (r, k) => byRadius[r][k].before && byRadius[r][k].after;
+  const radii = RADII.filter(hasData);
+  const defaultRadius = radii.find((r) => hasBoth(r, 'street') || hasBoth(r, 'sign')) ?? radii[0];
+  const [pickRadius, setPickRadius] = useState(null);
+  const radius = radii.includes(pickRadius) ? pickRadius : defaultRadius;
+  const sources = radius ? byRadius[radius] : null;
+
+  const usable = sources ? ['street', 'sign'].filter((k) => sources[k].points.length) : [];
+  const defaultSource = usable.find((k) => hasBoth(radius, k)) ?? usable[0];
   const [pick, setPick] = useState(null);
-  const which = usable.includes(pick) ? pick : usable[0];
+  const which = usable.includes(pick) ? pick : defaultSource;
   const src = which ? sources[which] : null;
 
   const tickets = item.tickets.map((v, i) => ({ label: monthLabel(item.first + i, cameraEpoch), value: v }));
@@ -185,10 +197,17 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
       {src ? (
         <>
           <div className="flex flex-col items-start gap-1.5 mb-2">
-            <p className="text-xs font-bold" style={{ color: INK3 }}>Speeds within {RADIUS} m on this street</p>
-            {usable.length > 1 && (
-              <Segmented value={which} onChange={setPick} options={usable.map((k) => [k, sources[k].label])} />
-            )}
+            <p className="text-xs font-bold" style={{ color: INK3 }}>Speeds on this street within</p>
+            <div className="flex flex-wrap gap-1.5">
+              {radii.length > 1 ? (
+                <Segmented value={radius} onChange={setPickRadius} options={radii.map((r) => [r, `${r} m`])} />
+              ) : (
+                <span className="text-xs font-bold" style={{ color: INK }}>{radius} m</span>
+              )}
+              {usable.length > 1 && (
+                <Segmented value={which} onChange={setPick} options={usable.map((k) => [k, sources[k].label])} />
+              )}
+            </div>
           </div>
           {src.before && src.after ? (
             <>
@@ -210,33 +229,41 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
             <Key color={AFTER} fill={`${AFTER}40`} title="After removal" sub={`${na} ${na === 1 ? 'count' : 'counts'}, after ${fmtDay(removed)}`} />
           </div>
 
-          <Sub>Each count, share {overLabel}</Sub>
-          <ResponsiveContainer width="100%" height={160}>
-            <ScatterChart margin={{ top: 14, right: 8, bottom: 0, left: -16 }}>
-              <CartesianGrid stroke={GRID} vertical={false} />
-              <XAxis type="number" dataKey="day" domain={['dataMin - 60', 'dataMax + 60']} tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }}
-                tickFormatter={(d) => fmtDay(Math.round(d), { year: 'numeric' })} tickCount={5} />
-              <YAxis type="number" dataKey="share" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${Math.round(v * 100)}%`} />
-              <ReferenceLine x={removed} stroke={INK} strokeDasharray="4 3" label={{ value: 'Camera removed', position: 'top', fontSize: 10, fill: INK2 }} />
-              <Tooltip
-                cursor={false}
-                content={({ active, payload }) => (active && payload?.length ? (
-                  <div style={tooltipBox}>
-                    <b>{payload[0].payload.name}</b><br />{fmtDay(payload[0].payload.day)}: {pct(payload[0].payload.share)}
-                  </div>
-                ) : null)}
-              />
-              <Scatter data={src.points} onClick={(p) => p?.key && onSelect(p.key)} isAnimationActive={false}>
-                {src.points.map((p) => <Cell key={`${p.key}-${p.day}`} fill={p.period === 'after' ? AFTER : BEFORE} />)}
-              </Scatter>
-            </ScatterChart>
-          </ResponsiveContainer>
+          {src.points.length > 1 ? (
+            <>
+              <Sub>Each count, share {overLabel}</Sub>
+            <ResponsiveContainer width="100%" height={160}>
+              <ScatterChart margin={{ top: 14, right: 8, bottom: 0, left: -16 }}>
+                <CartesianGrid stroke={GRID} vertical={false} />
+                <XAxis type="number" dataKey="day" domain={['dataMin - 60', 'dataMax + 60']} tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }}
+                  tickFormatter={(d) => fmtDay(Math.round(d), { year: 'numeric' })} tickCount={5} />
+                <YAxis type="number" dataKey="share" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${Math.round(v * 100)}%`} />
+                <ReferenceLine x={removed} stroke={INK} strokeDasharray="4 3" label={{ value: 'Camera removed', position: 'top', fontSize: 10, fill: INK2 }} />
+                <Tooltip
+                  cursor={false}
+                  content={({ active, payload }) => (active && payload?.length ? (
+                    <div style={tooltipBox}>
+                      <b>{payload[0].payload.name}</b><br />{fmtDay(payload[0].payload.day)}: {pct(payload[0].payload.share)}
+                    </div>
+                  ) : null)}
+                />
+                <Scatter data={src.points} onClick={(p) => p?.key && onSelect(p.key)} isAnimationActive={false}>
+                  {src.points.map((p) => <Cell key={`${p.key}-${p.day}`} fill={p.period === 'after' ? AFTER : BEFORE} />)}
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+            </>
+          ) : (
+            <p className="text-2xl font-bold tabular-nums mt-3" style={{ color: src.points[0].period === 'after' ? AFTER : INK2 }}>
+              {pct(src.points[0].share)}
+            </p>
+          )}
           {!limit && (
             <p className="text-xs mt-1" style={{ color: INK3 }}>No City speed sign lists a limit near here, so this shows speeds in km/h.</p>
           )}
         </>
       ) : (
-        <p className="text-sm" style={{ color: INK2 }}>No speed counts or speed signs on this street within {RADIUS} m of the camera, from while it was up or since.</p>
+        <p className="text-sm" style={{ color: INK2 }}>No speed counts or speed signs on this street within {RADII[RADII.length - 1]} m of the camera, from while it was up or since.</p>
       )}
 
       <Sub>Tickets by month · {item.total.toLocaleString()} in all</Sub>

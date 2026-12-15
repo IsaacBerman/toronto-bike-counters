@@ -220,10 +220,9 @@ export default function DriverSpeedsContent({ summary }) {
           </div>
         </div>
 
-        <AdSlot slot={BETWEEN_AD_SLOT} format="horizontal" inline />
-
         <div className="flex flex-col gap-6">
           <SchoolTrend summary={summary} />
+          <AdSlot slot={BETWEEN_AD_SLOT} format="horizontal" inline />
           {data && (
             <Rankings data={data} ward={ward} wardNames={summary.wardNames} lastMonth={lastMonth} onSelect={select} />
           )}

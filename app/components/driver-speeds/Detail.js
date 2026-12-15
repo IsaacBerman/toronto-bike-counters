@@ -146,5 +146,6 @@ export default function Detail({ item, ...rest }) {
   if (item.kind === 'street') return <StreetDetail item={item} {...rest} />;
   if (item.kind === 'school') return <SchoolDetail item={item} {...rest} />;
   if (item.kind === 'mobile') return <MobileDetail item={item} {...rest} />;
-  return <CameraDetail item={item} {...rest} />;
+  // Keyed so the distance and source choices reset for each camera.
+  return <CameraDetail key={item.key} item={item} {...rest} />;
 }
