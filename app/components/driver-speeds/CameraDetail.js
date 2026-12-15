@@ -17,23 +17,43 @@ const AFTER = '#e8590c';
 const OVER = 10;
 // Sources in the order they're offered. Speed display signs come first: the
 // same sign every month, either side of the camera coming out.
-const KINDS = ['school', 'street', 'sign'];
+const KINDS = ['school', 'street'];
 
 // Bin edges in km/h. Street counts: 1-19, 20-25, 26-30 ... 76-80, 81+.
 const STREET_EDGES = [0.5, 19.5, 25.5, 30.5, 35.5, 40.5, 45.5, 50.5, 55.5, 60.5, 65.5, 70.5, 75.5, 80.5, 100.5];
-// Speed signs: 0-4, 5-9 ... 95-99, 100+.
+// Mobile speed signs: 0-4, 5-9 ... 95-99, 100+.
 const SIGN_EDGES = [...Array.from({ length: 21 }, (_, i) => i * 5 - 0.5), 120];
+// Street counts and mobile signs are pooled on common 5 km/h bins (1-5,
+// 6-10 ... 116-120), so "more than 10 over" a limit in tens falls on an edge.
+// Each source bin is spread evenly over the common bins it overlaps.
+const COMMON_EDGES = Array.from({ length: 25 }, (_, i) => i * 5 + 0.5);
+function rebin(bins, edges) {
+  const out = new Array(COMMON_EDGES.length - 1).fill(0);
+  bins.forEach((v, i) => {
+    const a = edges[i]; const b = edges[i + 1];
+    if (!v || b <= a) return;
+    for (let j = 0; j < out.length; j += 1) {
+      const lo = j === 0 ? -Infinity : COMMON_EDGES[j];
+      const hi = j === out.length - 1 ? Infinity : COMMON_EDGES[j + 1];
+      const overlap = Math.min(b, hi) - Math.max(a, lo);
+      if (overlap > 0) out[j] += (v * overlap) / (b - a);
+    }
+  });
+  return out;
+}
 
-// Share of vehicles faster than `speed`. Bins that straddle it count in
-// proportion, which only happens when there's no posted limit to line up with.
+// Share of vehicles faster than `speed`. Speeds are whole km/h, so "more
+// than 50" starts at 51, the bin edge at 50.5. Bins that straddle the cut
+// count in proportion.
 function shareOver(bins, edges, speed) {
   const total = bins.reduce((s, v) => s + v, 0);
   if (!total) return null;
+  const cut = speed + 0.5;
   let n = 0;
   bins.forEach((v, i) => {
     const a = edges[i]; const b = edges[i + 1];
-    if (a >= speed) n += v;
-    else if (b > speed) n += (v * (b - speed)) / (b - a);
+    if (a >= cut) n += v;
+    else if (b > cut) n += (v * (b - cut)) / (b - a);
   });
   return n / total;
 }
@@ -137,27 +157,26 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
         if (!c.bins) continue;
         const period = withCamera(c.day) ? 'before' : c.day > removed ? 'after' : null;
         if (!period) continue;
-        if (period === 'before') sb = addBins(sb, c.bins); else sa = addBins(sa, c.bins);
-        streetPoints.push({ day: c.day, period, share: shareOver(c.bins, STREET_EDGES, threshold), name: s.name, key: s.key });
+        const bins = rebin(c.bins, STREET_EDGES);
+        if (period === 'before') sb = addBins(sb, bins); else sa = addBins(sa, bins);
+        streetPoints.push({ day: c.day, period, share: shareOver(bins, COMMON_EDGES, threshold), name: s.name, key: s.key, kind: 'street' });
       }
     }
-    const signPoints = [];
-    let mb = null; let ma = null;
     for (const p of mobile) {
       if (!near(p)) continue;
       for (const d of p.deployments) {
         const period = withCamera(d.install) ? 'before' : d.install > removed ? 'after' : null;
         if (!period) continue;
-        if (period === 'before') mb = addBins(mb, d.bins); else ma = addBins(ma, d.bins);
-        signPoints.push({ day: d.install, period, share: shareOver(d.bins, SIGN_EDGES, threshold), name: `${p.name}, ${p.from} to ${p.to}`, key: p.key });
+        const bins = rebin(d.bins, SIGN_EDGES);
+        if (period === 'before') sb = addBins(sb, bins); else sa = addBins(sa, bins);
+        streetPoints.push({ day: d.install, period, share: shareOver(bins, COMMON_EDGES, threshold), name: `Mobile sign: ${p.name}, ${p.from} to ${p.to}`, key: p.key, kind: 'mobile' });
       }
     }
     const signs = signsNear(item, school, radius);
     const cmp = signComparison(item, signs);
     return [radius, {
       school: { before: cmp.before, after: cmp.after, points: cmp.series, cmp, signs, label: 'Speed display signs' },
-      street: { before: sb, after: sa, points: streetPoints, edges: STREET_EDGES, label: 'Street counts' },
-      sign: { before: mb, after: ma, points: signPoints, edges: SIGN_EDGES, label: 'Mobile signs' },
+      street: { before: sb, after: sa, points: streetPoints, edges: COMMON_EDGES, label: 'Counts & mobile signs' },
     }];
   })), [streets, mobile, school, item, key, threshold]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -213,8 +232,14 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
     running += v;
     return { label: monthLabel(item.first + i, cameraEpoch), value: cumulative ? running : v };
   });
-  const nb = counted.filter((p) => p.period === 'before').length;
-  const na = counted.filter((p) => p.period === 'after').length;
+  // "2 street counts, 1 mobile sign"
+  const tally = (period) => {
+    const n = (kind) => counted.filter((p) => p.period === period && p.kind === kind).length;
+    const parts = [];
+    if (n('street')) parts.push(`${n('street')} street ${n('street') === 1 ? 'count' : 'counts'}`);
+    if (n('mobile')) parts.push(`${n('mobile')} mobile ${n('mobile') === 1 ? 'sign' : 'signs'}`);
+    return parts.join(', ') || 'none';
+  };
   const overLabel = limit ? `more than ${OVER} km/h over the ${limit} km/h limit` : `over ${threshold} km/h`;
 
   return (
@@ -277,17 +302,21 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
             </p>
           )}
           <div className="flex flex-col gap-1 mt-2">
-            <Key color={BEFORE} fill={`${BEFORE}66`} title="With camera" sub={`${nb} ${nb === 1 ? 'count' : 'counts'}`} />
-            <Key color={AFTER} fill={`${AFTER}40`} title="After removal" sub={`${na} ${na === 1 ? 'count' : 'counts'}, after ${fmtDay(removed)}`} />
+            <Key color={BEFORE} fill={`${BEFORE}66`} title="With camera" sub={tally('before')} />
+            <Key color={AFTER} fill={`${AFTER}40`} title="After removal" sub={`${tally('after')}, after ${fmtDay(removed)}`} />
           </div>
 
-          <Sub>Each count, share {overLabel}</Sub>
+          <div className="mt-4" />
           <ResponsiveContainer width="100%" height={160}>
-            <ScatterChart margin={{ top: 14, right: 8, bottom: 0, left: -16 }}>
+            <ScatterChart margin={{ top: 14, right: 8, bottom: 14, left: 12 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis type="number" dataKey="day" domain={timeDomain} allowDataOverflow tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }}
-                ticks={timeTicks.ticks} tickFormatter={(d) => fmtDay(Math.round(d), timeTicks.opts)} />
-              <YAxis type="number" dataKey="share" domain={yAxis.domain} ticks={yAxis.ticks} tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={pctTick} />
+                ticks={timeTicks.ticks} tickFormatter={(d) => fmtDay(Math.round(d), timeTicks.opts)}
+                label={{ value: 'Date of count', position: 'insideBottom', offset: -14, style: { fontSize: 10, fill: INK3 } }} />
+              <YAxis
+                type="number" dataKey="share" domain={yAxis.domain} ticks={yAxis.ticks} tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={pctTick} width={40}
+                label={{ value: limit ? `More than ${OVER} over` : `Over ${threshold} km/h`, angle: -90, position: 'left', offset: 0, style: { fontSize: 10, fill: INK3, textAnchor: 'middle' } }}
+              />
               <ReferenceLine x={removed} ifOverflow="extendDomain" stroke={INK} strokeDasharray="4 3" label={{ value: 'Camera removed', position: 'top', fontSize: 10, fill: INK2 }} />
               <Tooltip
                 cursor={false}
