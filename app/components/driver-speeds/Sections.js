@@ -48,10 +48,14 @@ export function SchoolTrend({ summary }) {
   return (
     <Panel title="School zone signs, citywide: drivers over the limit by month">
       <ResponsiveContainer width="100%" height={280}>
-        <LineChart data={data} margin={{ top: 22, right: 12, bottom: 0, left: -12 }}>
+        <LineChart data={data} margin={{ top: 22, right: 12, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="label" tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={40} />
-          <YAxis tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${Math.round(v * 100)}%`} />
+          <YAxis
+            tick={{ fontSize: 11, fill: INK3 }} tickLine={false} axisLine={false} width={44}
+            tickFormatter={(v) => `${Math.round(v * 100)}%`}
+            label={{ value: 'Share of all vehicles', angle: -90, position: 'insideLeft', offset: -2, style: { fontSize: 11, fill: INK3, textAnchor: 'middle' } }}
+          />
           <Tooltip
             cursor={{ stroke: INK3, strokeWidth: 1 }}
             content={({ active, payload }) => (active && payload?.length ? (
@@ -74,7 +78,6 @@ export function SchoolTrend({ summary }) {
       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs" style={{ color: INK2 }}>
         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4" style={{ height: 2, background: RAMP[2] }} />10+ km/h over the limit</span>
         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4" style={{ height: 2, background: RAMP[5] }} />20+ km/h over</span>
-        <span style={{ color: INK3 }}>Share of all vehicles the signs measured. Months with at least {MIN_SIGNS} signs reporting.</span>
       </div>
     </Panel>
   );
@@ -109,7 +112,7 @@ export function Rankings({ data, ward, wardNames, lastMonth, onSelect }) {
     >
       <p className="text-xs mb-2" style={{ color: INK3 }}>
         {tab === 'school'
-          ? 'Last 12 months, signs that measured at least 5,000 vehicles, most drivers 10+ km/h over first.'
+          ? 'Last 12 months, signs that measured at least 5,000 vehicles.'
           : 'Latest count at each spot from the last 3 years, highest 85th percentile speed first.'}
       </p>
       <div className="overflow-x-auto">
