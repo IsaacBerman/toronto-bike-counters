@@ -1,0 +1,71 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { INK, INK2, INK3, GRID, pct, fmtDay } from './speeds';
+import { Panel } from './Sections';
+import { cameraSignSummary, cameraTimes } from './cameraData';
+
+const SHOW = 20;
+
+// Every camera with school zone sign data on its street from both while it
+// was up and after, at the smallest distance that has both.
+export default function CameraTable({ data, ward, wardNames, onSelect }) {
+  const [all, setAll] = useState(false);
+  const rows = useMemo(() => data.cameras
+    .map((c) => ({ c, s: cameraSignSummary(c, data.school) }))
+    .filter((x) => x.s)
+    .map((x) => ({ ...x, change: x.s.after.share - x.s.before.share, removed: cameraTimes(x.c).removed }))
+    .sort((a, b) => b.change - a.change), [data]);
+  const shown = rows.filter((r) => !ward || r.c.ward === ward);
+  const up = shown.filter((r) => r.change > 0).length;
+  const list = all ? shown : shown.slice(0, SHOW);
+  const th = 'py-1.5 px-2 font-bold text-right';
+
+  return (
+    <Panel title={`Speed cameras: drivers 10+ km/h over the limit at the nearest school zone signs${ward ? `, Ward ${ward} ${wardNames[ward]}` : ''}`}>
+      <p className="text-xs mb-2" style={{ color: INK3 }}>
+        The 12 months before and after each camera came out. Higher after at {up} of {shown.length}.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs tabular-nums">
+          <thead>
+            <tr style={{ color: INK3 }}>
+              <th className="py-1.5 pr-2 font-bold text-left">Camera</th>
+              <th className={th}>Ward</th>
+              <th className={th}>Removed</th>
+              <th className={th}>Signs within</th>
+              <th className={th}>With camera</th>
+              <th className={th}>After</th>
+              <th className={th}>Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map(({ c, s, change, removed }) => (
+              <tr
+                key={c.key}
+                onClick={() => onSelect(c.key, true)}
+                className="cursor-pointer hover:bg-[var(--paper)]"
+                style={{ borderTop: `1px solid ${GRID}`, color: INK }}
+              >
+                <td className="py-1.5 pr-2">{c.name}</td>
+                <td className="py-1.5 px-2 text-right" style={{ color: INK2 }}>{c.ward || ''}</td>
+                <td className="py-1.5 px-2 text-right whitespace-nowrap" style={{ color: INK2 }}>{fmtDay(removed, { year: 'numeric', month: 'short' })}</td>
+                <td className="py-1.5 px-2 text-right" style={{ color: INK2 }}>{s.radius} m</td>
+                <td className="py-1.5 px-2 text-right">{pct(s.before.share)}</td>
+                <td className="py-1.5 px-2 text-right font-bold">{pct(s.after.share)}</td>
+                <td className="py-1.5 px-2 text-right font-bold" style={{ color: change > 0 ? '#c2410c' : INK2 }}>
+                  {change > 0 ? '+' : change < 0 ? '−' : ''}{(Math.abs(change) * 100).toFixed(1)} pts
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {shown.length > SHOW && (
+        <button type="button" className="dd-btn mt-3" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show fewer' : `Show all ${shown.length}`}
+        </button>
+      )}
+    </Panel>
+  );
+}

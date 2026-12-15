@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AdSlot from '../ad-slot';
 import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
 import SpeedMap from './SpeedMap';
+import CameraTable from './CameraTable';
 import Detail from './Detail';
 import { Segmented, SchoolTrend, Rankings, CameraTickets, WardTable } from './Sections';
 import {
@@ -53,6 +54,10 @@ export default function DriverSpeedsContent({ summary }) {
   }, []);
 
   const lastMonth = summary.schoolLastMonth;
+  // Citywide school zone share 10+ over, for the camera panel's background line.
+  const citywide = useMemo(() => summary.schoolMonthly
+    .filter(([, signs]) => signs >= 50)
+    .map(([m, , vol, o10]) => ({ m, share: o10 / vol })), [summary]);
   const byKey = useMemo(() => {
     const m = new Map();
     if (data) for (const list of Object.values(data)) for (const x of list) m.set(x.key, x);
@@ -139,7 +144,8 @@ export default function DriverSpeedsContent({ summary }) {
   return (
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
       <div className="container mx-auto px-4 max-w-6xl pt-4 pb-12">
-        <h1 className="dd-title text-4xl sm:text-5xl mb-4" style={{ color: INK }}>Toronto Driver Speeds</h1>
+        <h1 className="dd-title text-4xl sm:text-5xl mb-6" style={{ color: INK }}>Toronto Driver Speeds</h1>
+        <h2 className="dd-title text-3xl sm:text-4xl mb-3" style={{ color: INK }}>Speeds on your street</h2>
 
         <div
           ref={mapSection}
@@ -215,18 +221,24 @@ export default function DriverSpeedsContent({ summary }) {
               streets={data?.streets || []}
               mobile={data?.mobile || []}
               school={data?.school || []}
+              citywide={citywide}
               onSelect={select}
             />
           </div>
         </div>
 
-        <div className="flex flex-col gap-6">
-          <SchoolTrend summary={summary} />
-          <AdSlot slot={BETWEEN_AD_SLOT} format="horizontal" inline />
+        <div className="flex flex-col gap-6 mt-6">
           {data && (
             <Rankings data={data} ward={ward} wardNames={summary.wardNames} lastMonth={lastMonth} onSelect={select} />
           )}
           <WardTable summary={summary} ward={ward} onWard={setWard} />
+        </div>
+
+        <h2 className="dd-title text-3xl sm:text-4xl mt-14 mb-4" style={{ color: INK }}>After the speed cameras</h2>
+        <div className="flex flex-col gap-6">
+          <SchoolTrend summary={summary} />
+          <AdSlot slot={BETWEEN_AD_SLOT} format="horizontal" inline />
+          {data && <CameraTable data={data} ward={ward} wardNames={summary.wardNames} onSelect={select} />}
           <CameraTickets summary={summary} />
         </div>
 

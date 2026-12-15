@@ -9,27 +9,20 @@ import {
 } from './speeds';
 import { tooltipBox } from './charts';
 import { Segmented } from './Sections';
+import { BAN_DAY, RADII, streetKey, signsNear, signComparison } from './cameraData';
+import SignTrend from './SignTrend';
 
 const BEFORE = '#9a978a';
 const AFTER = '#e8590c';
-// Ontario's ban took the last cameras down on November 14, 2025.
-const BAN_DAY = Math.round((Date.UTC(2025, 10, 14) - Date.UTC(2015, 0, 1)) / 86400000);
-// Speed data counted as "around" a camera: same street, within one of these
-// distances in metres.
-const RADII = [200, 400, 800];
 const OVER = 10;
+// Sources in the order they're offered. School zone signs come first: the
+// same sign every month, either side of the camera coming out.
+const KINDS = ['school', 'street', 'sign'];
 
 // Bin edges in km/h. Street counts: 1-19, 20-25, 26-30 ... 76-80, 81+.
 const STREET_EDGES = [0.5, 19.5, 25.5, 30.5, 35.5, 40.5, 45.5, 50.5, 55.5, 60.5, 65.5, 70.5, 75.5, 80.5, 100.5];
 // Speed signs: 0-4, 5-9 ... 95-99, 100+.
 const SIGN_EDGES = [...Array.from({ length: 21 }, (_, i) => i * 5 - 0.5), 120];
-
-// "Parkside Dr. South of Algonquin Ave." -> "parkside"
-function streetKey(s) {
-  const base = String(s || '').toLowerCase().replace(/[.']/g, '')
-    .split(/\s+(?:near|north of|south of|east of|west of|between|at)\s+|:/)[0].trim();
-  return base.split(/\s+/)[0];
-}
 
 // Share of vehicles faster than `speed`. Bins that straddle it count in
 // proportion, which only happens when there's no posted limit to line up with.
@@ -112,7 +105,7 @@ function Key({ color, fill, title, sub }) {
 
 const Sub = ({ children }) => <p className="text-xs font-bold mt-4 mb-1.5" style={{ color: INK3 }}>{children}</p>;
 
-export default function CameraDetail({ item, cameraEpoch, streets, mobile, school, onSelect }) {
+export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide, streets, mobile, school, onSelect }) {
   const key = streetKey(item.name);
 
   // Days the camera was there, and the day it came out for good.
@@ -157,34 +150,38 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
         signPoints.push({ day: d.install, period, share: shareOver(d.bins, SIGN_EDGES, threshold), name: `${p.name}, ${p.from} to ${p.to}`, key: p.key });
       }
     }
+    const signs = signsNear(item, school, radius);
+    const cmp = signComparison(item, signs);
     return [radius, {
+      school: { before: cmp.before, after: cmp.after, points: cmp.series, cmp, signs, label: 'School zone signs' },
       street: { before: sb, after: sa, points: streetPoints, edges: STREET_EDGES, label: 'Street counts' },
-      sign: { before: mb, after: ma, points: signPoints, edges: SIGN_EDGES, label: 'Speed signs' },
+      sign: { before: mb, after: ma, points: signPoints, edges: SIGN_EDGES, label: 'Mobile signs' },
     }];
-  })), [streets, mobile, item, key, threshold]); // eslint-disable-line react-hooks/exhaustive-deps
+  })), [streets, mobile, school, item, key, threshold]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Only offer distances that have some data. Start at the smallest one with
   // data from both before and after the camera came out.
-  const hasData = (r) => ['street', 'sign'].some((k) => byRadius[r][k].points.length);
+  const hasData = (r) => KINDS.some((k) => byRadius[r][k].points.length);
   const hasBoth = (r, k) => byRadius[r][k].before && byRadius[r][k].after;
   const radii = RADII.filter(hasData);
-  const defaultRadius = radii.find((r) => hasBoth(r, 'street') || hasBoth(r, 'sign')) ?? radii[0];
+  const defaultRadius = radii.find((r) => KINDS.some((k) => hasBoth(r, k))) ?? radii[0];
   const [pickRadius, setPickRadius] = useState(null);
   const radius = radii.includes(pickRadius) ? pickRadius : defaultRadius;
   const sources = radius ? byRadius[radius] : null;
 
-  const usable = sources ? ['street', 'sign'].filter((k) => sources[k].points.length) : [];
+  const usable = sources ? KINDS.filter((k) => sources[k].points.length) : [];
   const defaultSource = usable.find((k) => hasBoth(radius, k)) ?? usable[0];
   const [pick, setPick] = useState(null);
   const which = usable.includes(pick) ? pick : defaultSource;
   const src = which ? sources[which] : null;
 
-  const yAxis = shareAxis(src ? src.points.map((p) => p.share) : []);
+  const counted = src && which !== 'school' ? src.points : [];
+  const yAxis = shareAxis(counted.map((p) => p.share));
 
   // Timeline runs to today and always includes the removal date, so the
   // dashed line shows which side every count is on.
-  const timeDomain = src?.points.length
-    ? [Math.min(removed, ...src.points.map((p) => p.day)) - 90, Math.max(todayDay(), ...src.points.map((p) => p.day))]
+  const timeDomain = counted.length
+    ? [Math.min(removed, ...counted.map((p) => p.day)) - 90, Math.max(todayDay(), ...counted.map((p) => p.day))]
     : [0, 1];
   // Ticks on January 1, or on January and July when that would leave fewer
   // than three, labelled to match.
@@ -201,8 +198,8 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
   })();
 
   const tickets = item.tickets.map((v, i) => ({ label: monthLabel(item.first + i, cameraEpoch), value: v }));
-  const nb = src?.points.filter((p) => p.period === 'before').length || 0;
-  const na = src?.points.filter((p) => p.period === 'after').length || 0;
+  const nb = counted.filter((p) => p.period === 'before').length;
+  const na = counted.filter((p) => p.period === 'after').length;
   const overLabel = limit ? `more than ${OVER} km/h over the ${limit} km/h limit` : `over ${threshold} km/h`;
 
   return (
@@ -226,6 +223,27 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
               )}
             </div>
           </div>
+          {which === 'school' ? (
+            <>
+              {src.before && src.after && (
+                <>
+                  <p className="text-2xl font-bold tabular-nums" style={{ color: INK }}>
+                    <span style={{ color: INK2 }}>{pct(src.before.share)}</span>
+                    {' → '}
+                    <span style={{ color: AFTER }}>{pct(src.after.share)}</span>
+                  </p>
+                  <p className="text-xs mb-2" style={{ color: INK2 }}>of drivers 10+ km/h over the limit</p>
+                </>
+              )}
+              <SignTrend series={src.cmp.series} citywide={citywide} monthPeriods={src.cmp.monthPeriods} removedMonth={src.cmp.removedMonth} epoch={schoolEpoch} />
+              <div className="flex flex-col gap-1 mt-3">
+                <Key color={BEFORE} fill={`${BEFORE}66`} title="With camera" sub={src.before ? `${src.before.months} months` : 'no months'} />
+                <Key color={AFTER} fill={`${AFTER}40`} title="After removal" sub={src.after ? `${src.after.months} months` : 'no months yet'} />
+              </div>
+              <p className="text-xs mt-2" style={{ color: INK3 }}>{src.signs.map((z) => [z.address, z.dir].filter(Boolean).join(', ')).join(' · ')}</p>
+            </>
+          ) : (
+          <>
           {src.before && src.after ? (
             <>
               <p className="text-2xl font-bold tabular-nums" style={{ color: INK }}>
@@ -269,6 +287,8 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
           </ResponsiveContainer>
           {!limit && (
             <p className="text-xs mt-1" style={{ color: INK3 }}>No City speed sign lists a limit near here, so this shows speeds in km/h.</p>
+          )}
+          </>
           )}
         </>
       ) : (
