@@ -5,7 +5,7 @@ import AdSlot from '../ad-slot';
 import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
 import SpeedMap from './SpeedMap';
 import Detail from './Detail';
-import { Panel, Segmented, SchoolTrend, Rankings, CameraTickets, WardTable } from './Sections';
+import { Segmented, SchoolTrend, Rankings, CameraTickets, WardTable } from './Sections';
 import {
   INK, INK2, INK3, PAPER, RAMP, BAND_LABELS, decodeMap, schoolRecent, todayDay,
 } from './speeds';
@@ -231,43 +231,14 @@ export default function DriverSpeedsContent({ summary }) {
 
         <AdSlot slot={FOOTER_AD_SLOT} inline />
 
-        <Panel title="About the data" className="mt-6">
-          <div className="text-xs flex flex-col gap-2" style={{ color: INK2 }}>
-            <p>
-              <b>85th percentile speed</b> is the speed 85% of drivers were at or under. Traffic engineers use it as the
-              typical top speed on a street.
-            </p>
-            <p>
-              <b>Street speed counts</b> are the City&rsquo;s tube counts, usually two or three days at a spot, both
-              directions together. The City doesn&rsquo;t publish posted limits for them, so they show speeds, not
-              speeding. Counts since 2015.
-            </p>
-            <p>
-              <b>School zone signs</b> are the permanent speed display signs in school and community safety zones. The
-              limit is the one the City lists for each sign. They measure weekdays 7 AM to 9 PM all year, and some
-              school zone limits only apply at certain times, so the share over the limit can be higher than the share
-              breaking the law at that moment. &ldquo;10+ over&rdquo; is from 5 km/h speed bins, so it counts drivers at
-              the limit plus 10 or faster.
-            </p>
-            <p>
-              <b>Mobile speed signs</b> are put up for a few weeks at a time on residential streets. The City gives the
-              street and cross streets; each is placed between its cross streets on the City&rsquo;s street map. A few
-              hundred couldn&rsquo;t be placed and aren&rsquo;t shown.
-            </p>
-            <p>
-              <b>Speed cameras</b> are the City&rsquo;s automated speed enforcement sites and the tickets each one
-              issued, through November 2025.
-            </p>
-            <p style={{ color: INK3 }}>
-              Source: City of Toronto Open Data,{' '}
-              <a className="dd-link-accent" href={summary.sources.streets.url} target="_blank" rel="noopener noreferrer">speed counts</a>,{' '}
-              <a className="dd-link-accent" href={summary.sources.school.url} target="_blank" rel="noopener noreferrer">school zone signs</a>,{' '}
-              <a className="dd-link-accent" href={summary.sources.mobile.url} target="_blank" rel="noopener noreferrer">mobile signs</a>,{' '}
-              <a className="dd-link-accent" href={summary.sources.cameras.url} target="_blank" rel="noopener noreferrer">speed camera charges</a>.
-              Updated {summary.builtAt}.
-            </p>
-          </div>
-        </Panel>
+        <p className="text-xs mt-6" style={{ color: INK3 }}>
+          Sources: City of Toronto Open Data,{' '}
+          <a className="dd-link-accent" href={summary.sources.streets.url} target="_blank" rel="noopener noreferrer">speed counts</a>,{' '}
+          <a className="dd-link-accent" href={summary.sources.school.url} target="_blank" rel="noopener noreferrer">school zone signs</a>,{' '}
+          <a className="dd-link-accent" href={summary.sources.mobile.url} target="_blank" rel="noopener noreferrer">mobile signs</a>,{' '}
+          <a className="dd-link-accent" href={summary.sources.cameras.url} target="_blank" rel="noopener noreferrer">speed camera charges</a>.
+          {' '}Updated {summary.builtAt}.
+        </p>
       </div>
     </div>
   );
