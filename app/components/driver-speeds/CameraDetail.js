@@ -230,14 +230,6 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
     running += v;
     return { label: monthLabel(item.first + i, cameraEpoch), value: cumulative ? running : v };
   });
-  // "2 street counts, 1 mobile sign"
-  const tally = (period) => {
-    const n = (kind) => counted.filter((p) => p.period === period && p.kind === kind).length;
-    const parts = [];
-    if (n('street')) parts.push(`${n('street')} street ${n('street') === 1 ? 'count' : 'counts'}`);
-    if (n('mobile')) parts.push(`${n('mobile')} mobile ${n('mobile') === 1 ? 'sign' : 'signs'}`);
-    return parts.join(', ') || 'none';
-  };
   const overLabel = limit ? `more than ${OVER} km/h over the ${limit} km/h limit` : `over ${threshold} km/h`;
 
   return (
@@ -300,8 +292,8 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
             </p>
           )}
           <div className="flex flex-col gap-1 mt-2">
-            <Key color={BEFORE} fill={`${BEFORE}66`} title="With camera" sub={tally('before')} />
-            <Key color={AFTER} fill={`${AFTER}40`} title="After removal" sub={`${tally('after')}, after ${fmtDay(removed)}`} />
+            <Key color={BEFORE} fill={`${BEFORE}66`} title="With camera" />
+            <Key color={AFTER} fill={`${AFTER}40`} title="After removal" />
           </div>
 
           <div className="mt-4" />
