@@ -92,3 +92,37 @@ export function cameraSignSummary(item, school) {
   }
   return null;
 }
+
+// Cameras still running when the ban took them down. The City's end date for
+// these is the day before.
+export const atBan = (item) => cameraTimes(item).removed >= BAN_DAY - 1;
+
+// School zone signs on the same street as a camera removed at the ban
+// (within 400 m) against signs more than 1 km from any camera, over the same
+// calendar months a year apart. Only signs with data in both years, so the
+// two groups hold the same signs throughout.
+export const NEAR = 400;
+export const FAR = 1000;
+export function banComparison(data) {
+  const banMonth = signMonth(BAN_DAY);
+  const last = Math.max(...data.school.flatMap((z) => z.months.map((x) => x.m)));
+  const a0 = banMonth + 1;
+  const a1 = Math.min(last, a0 + WINDOW - 1);
+  const b0 = a0 - 12;
+  const b1 = a1 - 12;
+  const ban = data.cameras.filter(atBan);
+  const has = (z, from, to) => z.months.some((x) => x.m >= from && x.m <= to);
+  const pool = (signs, from, to) => {
+    let vol = 0;
+    let o10 = 0;
+    for (const z of signs) for (const x of z.months) if (x.m >= from && x.m <= to) { vol += x.vol; o10 += x.o10; }
+    return vol ? o10 / vol : null;
+  };
+  const both = data.school.filter((z) => has(z, b0, b1) && has(z, a0, a1));
+  const near = both.filter((z) => ban.some((c) => metres(c, z) < NEAR && mentions(streetKey(c.name), `${z.name} ${z.address}`)));
+  const far = both.filter((z) => data.cameras.every((c) => metres(c, z) >= FAR));
+  const groups = [near, far].map((signs) => ({ signs: signs.length, before: pool(signs, b0, b1), after: pool(signs, a0, a1) }));
+  const series = [];
+  for (let m = b0 - 12; m <= a1; m += 1) series.push({ m, near: pool(near, m, m), far: pool(far, m, m) });
+  return { near: groups[0], far: groups[1], series, banMonth, b0, b1, a0, a1 };
+}

@@ -5,6 +5,7 @@ import AdSlot from '../ad-slot';
 import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
 import SpeedMap from './SpeedMap';
 import CameraTable from './CameraTable';
+import CameraComparison from './CameraComparison';
 import Detail from './Detail';
 import { Segmented, SchoolTrend, Rankings, CameraTickets, WardTable } from './Sections';
 import {
@@ -237,6 +238,7 @@ export default function DriverSpeedsContent({ summary }) {
 
         <h2 className="dd-title text-3xl sm:text-4xl mt-14 mb-4" style={{ color: INK }}>After the speed cameras</h2>
         <div className="flex flex-col gap-6">
+          {data && <CameraComparison data={data} epoch={summary.schoolEpoch} />}
           <SchoolTrend summary={summary} />
           <AdSlot slot={BETWEEN_AD_SLOT} format="horizontal" inline />
           {data && <CameraTable data={data} ward={ward} wardNames={summary.wardNames} onSelect={select} />}

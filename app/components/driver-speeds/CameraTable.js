@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { INK, INK2, INK3, GRID, pct, fmtDay } from './speeds';
-import { Panel } from './Sections';
-import { cameraSignSummary, cameraTimes } from './cameraData';
+import { Panel, Segmented } from './Sections';
+import { cameraSignSummary, cameraTimes, atBan } from './cameraData';
 
 const SHOW = 20;
 
@@ -11,18 +11,28 @@ const SHOW = 20;
 // was up and after, at the smallest distance that has both.
 export default function CameraTable({ data, ward, wardNames, onSelect }) {
   const [all, setAll] = useState(false);
+  const [which, setWhich] = useState('ban');
   const rows = useMemo(() => data.cameras
     .map((c) => ({ c, s: cameraSignSummary(c, data.school) }))
     .filter((x) => x.s)
-    .map((x) => ({ ...x, change: x.s.after.share - x.s.before.share, removed: cameraTimes(x.c).removed }))
+    .map((x) => ({ ...x, change: x.s.after.share - x.s.before.share, removed: cameraTimes(x.c).removed, ban: atBan(x.c) }))
     .sort((a, b) => b.change - a.change), [data]);
-  const shown = rows.filter((r) => !ward || r.c.ward === ward);
+  const shown = rows.filter((r) => (!ward || r.c.ward === ward) && (which === 'all' || r.ban));
   const up = shown.filter((r) => r.change > 0).length;
   const list = all ? shown : shown.slice(0, SHOW);
   const th = 'py-1.5 px-2 font-bold text-right';
 
   return (
-    <Panel title={`Speed cameras: drivers 10+ km/h over the limit at the nearest school zone signs${ward ? `, Ward ${ward} ${wardNames[ward]}` : ''}`}>
+    <Panel
+      title={`Speed cameras: drivers 10+ km/h over the limit at the nearest school zone signs${ward ? `, Ward ${ward} ${wardNames[ward]}` : ''}`}
+      controls={(
+        <Segmented
+          value={which}
+          onChange={setWhich}
+          options={[['ban', 'Removed at the ban'], ['all', 'All, including moved earlier']]}
+        />
+      )}
+    >
       <p className="text-xs mb-2" style={{ color: INK3 }}>
         The 12 months before and after each camera came out. Higher after at {up} of {shown.length}.
       </p>
