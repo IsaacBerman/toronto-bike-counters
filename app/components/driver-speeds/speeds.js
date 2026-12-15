@@ -43,7 +43,16 @@ export function pct(share) {
 }
 // Axis ticks as percentages, with a decimal only when the step needs one, so
 // small shares don't come out as 0%, 0%, 1%, 1%.
-export const pctTick = (v) => `${+(v * 100).toFixed(1)}%`;
+export const pctTick = (v) => `${+(v * 100).toFixed(2)}%`;
+
+// A 0-to-top range for shares with four even steps, never smaller than 1%,
+// so tiny or all-zero values still get distinct, round ticks.
+export function shareAxis(values) {
+  const max = Math.max(0, ...values.filter((v) => Number.isFinite(v)));
+  const tops = [0.01, 0.02, 0.04, 0.05, 0.08, 0.1, 0.12, 0.16, 0.2, 0.3, 0.4, 0.6, 0.8, 1];
+  const top = tops.find((t) => t >= max * 1.05) ?? 1;
+  return { domain: [0, top], ticks: [0, top / 4, top / 2, (3 * top) / 4, top] };
+}
 export const kmh = (v) => (v == null || v < 0 ? '—' : `${Math.round(v)} km/h`);
 
 // ----- speed bins -----

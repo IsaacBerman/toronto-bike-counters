@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, BarChart, Bar, ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Cell,
 } from 'recharts';
 import {
-  INK, INK2, INK3, GRID, BLUE, fmtDay, dayDate, pct, pctTick, monthLabel, metres, todayDay,
+  INK, INK2, INK3, GRID, BLUE, fmtDay, dayDate, pct, pctTick, monthLabel, metres, todayDay, shareAxis,
 } from './speeds';
 import { tooltipBox } from './charts';
 import { Segmented } from './Sections';
@@ -179,6 +179,8 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
   const which = usable.includes(pick) ? pick : defaultSource;
   const src = which ? sources[which] : null;
 
+  const yAxis = shareAxis(src ? src.points.map((p) => p.share) : []);
+
   // Timeline runs to today and always includes the removal date, so the
   // dashed line shows which side every count is on.
   const timeDomain = src?.points.length
@@ -218,11 +220,7 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
           <div className="flex flex-col items-start gap-1.5 mb-2">
             <p className="text-xs font-bold" style={{ color: INK3 }}>Speeds on this street within</p>
             <div className="flex flex-wrap gap-1.5">
-              {radii.length > 1 ? (
-                <Segmented value={radius} onChange={setPickRadius} options={radii.map((r) => [r, `${r} m`])} />
-              ) : (
-                <span className="text-xs font-bold" style={{ color: INK }}>{radius} m</span>
-              )}
+              <Segmented value={radius} onChange={setPickRadius} options={RADII.map((r) => [r, `${r} m`, !radii.includes(r)])} />
               {usable.length > 1 && (
                 <Segmented value={which} onChange={setPick} options={usable.map((k) => [k, sources[k].label])} />
               )}
@@ -248,35 +246,27 @@ export default function CameraDetail({ item, cameraEpoch, streets, mobile, schoo
             <Key color={AFTER} fill={`${AFTER}40`} title="After removal" sub={`${na} ${na === 1 ? 'count' : 'counts'}, after ${fmtDay(removed)}`} />
           </div>
 
-          {src.points.length > 1 ? (
-            <>
-              <Sub>Each count, share {overLabel}</Sub>
-            <ResponsiveContainer width="100%" height={160}>
-              <ScatterChart margin={{ top: 14, right: 8, bottom: 0, left: -16 }}>
-                <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis type="number" dataKey="day" domain={timeDomain} allowDataOverflow tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }}
-                  ticks={timeTicks.ticks} tickFormatter={(d) => fmtDay(Math.round(d), timeTicks.opts)} />
-                <YAxis type="number" dataKey="share" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={pctTick} />
-                <ReferenceLine x={removed} ifOverflow="extendDomain" stroke={INK} strokeDasharray="4 3" label={{ value: 'Camera removed', position: 'top', fontSize: 10, fill: INK2 }} />
-                <Tooltip
-                  cursor={false}
-                  content={({ active, payload }) => (active && payload?.length ? (
-                    <div style={tooltipBox}>
-                      <b>{payload[0].payload.name}</b><br />{fmtDay(payload[0].payload.day)}: {pct(payload[0].payload.share)}
-                    </div>
-                  ) : null)}
-                />
-                <Scatter data={src.points} onClick={(p) => p?.key && onSelect(p.key)} isAnimationActive={false}>
-                  {src.points.map((p) => <Cell key={`${p.key}-${p.day}`} fill={p.period === 'after' ? AFTER : BEFORE} />)}
-                </Scatter>
-              </ScatterChart>
-            </ResponsiveContainer>
-            </>
-          ) : (
-            <p className="text-2xl font-bold tabular-nums mt-3" style={{ color: src.points[0].period === 'after' ? AFTER : INK2 }}>
-              {pct(src.points[0].share)}
-            </p>
-          )}
+          <Sub>Each count, share {overLabel}</Sub>
+          <ResponsiveContainer width="100%" height={160}>
+            <ScatterChart margin={{ top: 14, right: 8, bottom: 0, left: -16 }}>
+              <CartesianGrid stroke={GRID} vertical={false} />
+              <XAxis type="number" dataKey="day" domain={timeDomain} allowDataOverflow tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }}
+                ticks={timeTicks.ticks} tickFormatter={(d) => fmtDay(Math.round(d), timeTicks.opts)} />
+              <YAxis type="number" dataKey="share" domain={yAxis.domain} ticks={yAxis.ticks} tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={pctTick} />
+              <ReferenceLine x={removed} ifOverflow="extendDomain" stroke={INK} strokeDasharray="4 3" label={{ value: 'Camera removed', position: 'top', fontSize: 10, fill: INK2 }} />
+              <Tooltip
+                cursor={false}
+                content={({ active, payload }) => (active && payload?.length ? (
+                  <div style={tooltipBox}>
+                    <b>{payload[0].payload.name}</b><br />{fmtDay(payload[0].payload.day)}: {pct(payload[0].payload.share)}
+                  </div>
+                ) : null)}
+              />
+              <Scatter data={src.points} onClick={(p) => p?.key && onSelect(p.key)} isAnimationActive={false}>
+                {src.points.map((p) => <Cell key={`${p.key}-${p.day}`} fill={p.period === 'after' ? AFTER : BEFORE} />)}
+              </Scatter>
+            </ScatterChart>
+          </ResponsiveContainer>
           {!limit && (
             <p className="text-xs mt-1" style={{ color: INK3 }}>No City speed sign lists a limit near here, so this shows speeds in km/h.</p>
           )}

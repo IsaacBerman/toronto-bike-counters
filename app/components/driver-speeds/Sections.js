@@ -24,8 +24,15 @@ export function Panel({ title, controls, children, className = '' }) {
 export function Segmented({ value, onChange, options }) {
   return (
     <div className="dd-seg">
-      {options.map(([key, label]) => (
-        <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={value === key} className="dd-seg-btn">
+      {options.map(([key, label, disabled]) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => onChange(key)}
+          aria-pressed={value === key}
+          disabled={disabled}
+          className="dd-seg-btn disabled:opacity-40 disabled:cursor-not-allowed"
+        >
           {label}
         </button>
       ))}

@@ -69,13 +69,15 @@ export function Histogram({ bins, labels, highlightFrom = null, height = 150 }) 
 }
 
 // One line over time. `data` rows are { label, value }.
-export function TrendLine({ data, format, color = RAMP[3], height = 150, name }) {
+export function TrendLine({ data, format, color = RAMP[3], height = 150, name, minMax = 0.01 }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: -20 }}>
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={24} />
-        <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={format} width={46} />
+        {/* A floor on the range, so an all-zero series doesn't print one tick five times. */}
+        <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={format} width={46}
+          domain={data.some((d) => d.value > 0) ? [0, 'auto'] : [0, minMax]} />
         <Tooltip
           cursor={{ stroke: INK3, strokeWidth: 1 }}
           content={({ active, payload }) => (active && payload?.length ? (
