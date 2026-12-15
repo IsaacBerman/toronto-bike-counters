@@ -1,7 +1,12 @@
 import Link from 'next/link';
+import AdSlot from './ad-slot';
+import { FOOTER_AD_SLOT } from './ad-slots';
 
 export default function SiteFooter() {
   return (
+    <>
+    {/* Auto format: it's below all the content, so any size is fine. */}
+    <AdSlot slot={FOOTER_AD_SLOT} />
     <footer style={{ background: 'var(--panel)', borderTop: '1px solid var(--line)' }}>
       <div className="container mx-auto px-4 max-w-6xl py-6 flex items-center justify-between gap-3 flex-wrap">
         <span className="text-sm" style={{ color: 'var(--ink-3)' }}>
@@ -20,5 +25,6 @@ export default function SiteFooter() {
         </nav>
       </div>
     </footer>
+    </>
   );
 }

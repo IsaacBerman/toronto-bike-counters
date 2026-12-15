@@ -8,6 +8,8 @@ import {
 import { X } from 'lucide-react';
 import { addBasemap } from '../../lib/basemap';
 import HatchPattern from '../hatch';
+import AdSlot from '../ad-slot';
+import { BETWEEN_AD_SLOT } from '../ad-slots';
 
 const INK = '#16150f';
 const INK2 = '#57554b';
@@ -813,6 +815,8 @@ export default function VisionZeroContent({ data: raw }) {
                 </LineChart>
               </ResponsiveContainer>
             </Panel>
+
+            <AdSlot slot={BETWEEN_AD_SLOT} format="horizontal" inline />
 
             {/* Period */}
             <div className="flex flex-wrap items-center gap-2 mb-3 mt-10">

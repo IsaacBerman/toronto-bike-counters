@@ -895,3 +895,9 @@ input[type='range']:not(.ff-root *):focus-visible {
   min-width: 0;
   text-overflow: ellipsis;
 }
+
+/* Footer ad: hide the whole block, label included, when AdSense has nothing
+   to show. */
+.dd-ad:has(ins.adsbygoogle[data-ad-status='unfilled']) {
+  display: none;
+}
