@@ -524,7 +524,9 @@ async function buildCameras(locate) {
   const locFile = await download(geo.url, 'ase-locations.geojson');
   const known = new Map();
   for (const f of JSON.parse(fs.readFileSync(locFile, 'utf8')).features) {
-    known.set(normStreet(f.properties.location).replace(/\b(near|of)\b/g, ''), f.geometry.coordinates);
+    // Points come as MultiPoint, [[lon, lat]].
+    const c = f.geometry.type === 'MultiPoint' ? f.geometry.coordinates[0] : f.geometry.coordinates;
+    known.set(normStreet(f.properties.location).replace(/\b(near|of)\b/g, ''), c);
   }
 
   const sites = new Map();
@@ -543,7 +545,7 @@ async function buildCameras(locate) {
         const m = name.match(/^(.*?)\s+(?:near|north of|south of|east of|west of|at|between)\s+(.*?)(?:\s+and\s+(.*))?$/i);
         if (m) [pt] = locate(m[1], m[2], m[3] || null);
       }
-      if (!pt) { missed += 1; sites.set(key, null); continue; }
+      if (!pt || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) { missed += 1; sites.set(key, null); continue; }
       placed += 1;
       site = { name, ward: num(r[2]) ?? 0, pt, placements: [], tickets: new Map() };
       sites.set(key, site);

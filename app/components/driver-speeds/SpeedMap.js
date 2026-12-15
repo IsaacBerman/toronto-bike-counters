@@ -17,13 +17,13 @@ const KIND_LABEL = {
   mobile: 'Mobile speed sign',
   street: 'Street speed count',
   school: 'School zone sign',
-  camera: 'Former speed camera',
+  camera: 'Speed camera (removed)',
 };
 
 const cameraIcon = (L) => L.divIcon({
   className: '',
-  iconSize: [9, 9],
-  html: `<span style="display:block;width:7px;height:7px;margin:1px;background:#fff;border:1.5px solid ${INK};transform:rotate(45deg)"></span>`,
+  iconSize: [16, 16],
+  html: `<span style="display:block;width:11px;height:11px;margin:2.5px;background:${INK};border:2px solid #fff;box-shadow:0 0 0 1px ${INK};transform:rotate(45deg)"></span>`,
 });
 
 // `points` are { key, kind, lat, lon, name, p85 }. `fitTo` changes when the

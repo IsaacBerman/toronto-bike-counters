@@ -14,12 +14,12 @@ const LAYERS = [
   ['street', 'Street speed counts'],
   ['school', 'School zone signs'],
   ['mobile', 'Mobile speed signs'],
-  ['camera', 'Former speed cameras'],
+  ['camera', 'Speed cameras'],
 ];
 
 function Swatch({ kind }) {
   if (kind === 'camera') {
-    return <span className="inline-block w-2 h-2 mx-0.5" style={{ border: `2px solid ${INK}`, transform: 'rotate(45deg)', background: '#fff' }} />;
+    return <span className="inline-block w-2.5 h-2.5 mx-0.5" style={{ background: INK, outline: '1.5px solid #fff', transform: 'rotate(45deg)' }} />;
   }
   const size = { street: 9, school: 11, mobile: 7 }[kind];
   return (
@@ -213,6 +213,8 @@ export default function DriverSpeedsContent({ summary }) {
               schoolEpoch={summary.schoolEpoch}
               cameraEpoch={summary.cameraEpoch}
               streets={data?.streets || []}
+              mobile={data?.mobile || []}
+              school={data?.school || []}
               onSelect={select}
             />
           </div>

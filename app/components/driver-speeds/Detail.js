@@ -1,19 +1,15 @@
 'use client';
 
 import {
-  INK, INK2, INK3, GRID, BLUE, fmtDay, kmh, pct, monthLabel, metres,
+  INK, INK2, INK3, GRID, fmtDay, kmh, pct, monthLabel,
   STREET_BIN_LABELS, SIGN_BIN_LABELS, streetShareOver, signShareAtOrAbove, schoolRecent,
 } from './speeds';
 import { Stat, ShareBars, Histogram, TrendLine } from './charts';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
-import { tooltipBox } from './charts';
+import CameraDetail from './CameraDetail';
 
-function Head({ title, kind, ward, wardNames }) {
+function Head({ title }) {
   return (
     <div className="mb-3">
-      <p className="text-xs font-bold" style={{ color: INK3 }}>
-        {kind}{ward ? ` · Ward ${ward} ${wardNames[ward] || ''}` : ''}
-      </p>
       <h3 className="font-bold text-lg leading-snug" style={{ color: INK }}>{title}</h3>
     </div>
   );
@@ -133,63 +129,6 @@ function MobileDetail({ item, wardNames }) {
               ))}
             </tbody>
           </table>
-        </>
-      )}
-    </>
-  );
-}
-
-function CameraDetail({ item, wardNames, cameraEpoch, streets, onSelect }) {
-  const data = item.tickets.map((v, i) => ({ label: monthLabel(item.first + i, cameraEpoch), value: v }));
-  const nearby = streets
-    .filter((s) => metres(s, item) < 250)
-    .sort((a, b) => metres(a, item) - metres(b, item))
-    .slice(0, 6);
-  return (
-    <>
-      <Head title={item.name} kind="Former speed camera site" ward={item.ward} wardNames={wardNames} />
-      <p className="text-xs mb-3" style={{ color: INK2 }}>
-        Camera here {item.placements.map(([a, b]) => `${fmtDay(a)} to ${b >= 0 ? fmtDay(b) : 'removal'}`).join('; ')}
-      </p>
-      <Stat label="Tickets issued here" value={item.total.toLocaleString()} />
-      {data.length > 0 && (
-        <>
-          <Sub>Tickets by month</Sub>
-          <ResponsiveContainer width="100%" height={150}>
-            <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -18 }} barCategoryGap={1}>
-              <CartesianGrid stroke={GRID} vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={24} />
-              <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} />
-              <Tooltip
-                cursor={{ fill: 'rgba(0,0,0,0.04)' }}
-                content={({ active, payload }) => (active && payload?.length ? (
-                  <div style={tooltipBox}><b>{payload[0].payload.label}</b>: {payload[0].value.toLocaleString()} tickets</div>
-                ) : null)}
-              />
-              <Bar dataKey="value" fill={BLUE} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        </>
-      )}
-      {nearby.length > 0 && (
-        <>
-          <Sub>Street speed counts within 250 m</Sub>
-          <div className="flex flex-col">
-            {nearby.map((s) => {
-              const c = s.counts[s.counts.length - 1];
-              return (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => onSelect(s.key)}
-                  className="text-left text-xs py-1 cursor-pointer hover:underline"
-                  style={{ color: INK2, borderTop: `1px solid ${GRID}` }}
-                >
-                  {s.name} · {s.counts.length} {s.counts.length === 1 ? 'count' : 'counts'}, latest {fmtDay(c.day)}: 85% at or under {kmh(c.p85)}
-                </button>
-              );
-            })}
-          </div>
         </>
       )}
     </>
