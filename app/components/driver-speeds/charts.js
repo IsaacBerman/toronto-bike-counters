@@ -1,9 +1,9 @@
 'use client';
 
 import {
-  ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell,
+  ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell, ReferenceLine,
 } from 'recharts';
-import { INK, INK2, INK3, GRID, RAMP, pct, pctTick } from './speeds';
+import { INK, INK2, INK3, GRID, RAMP, pct, pctTick, shareAxis } from './speeds';
 
 export const tooltipBox = {
   background: '#ffffff',
@@ -44,12 +44,13 @@ export function ShareBars({ rows }) {
 export function Histogram({ bins, labels, highlightFrom = null, height = 150 }) {
   const total = bins.reduce((s, v) => s + v, 0) || 1;
   const data = bins.map((v, i) => ({ label: labels[i], share: v / total, i }));
+  const y = shareAxis(data.map((d) => d.share));
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -26 }} barCategoryGap={1}>
+      <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap={1}>
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} interval="preserveStartEnd" />
-        <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={pctTick} />
+        <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={pctTick} domain={y.domain} ticks={y.ticks} width={44} />
         <Tooltip
           cursor={{ fill: 'rgba(0,0,0,0.04)' }}
           content={({ active, payload }) => (active && payload?.length ? (
@@ -68,16 +69,19 @@ export function Histogram({ bins, labels, highlightFrom = null, height = 150 }) 
   );
 }
 
-// One line over time. `data` rows are { label, value }.
-export function TrendLine({ data, format, color = RAMP[3], height = 150, name, minMax = 0.01 }) {
+// One line over time. `data` rows are { label, value }. `marker` draws a
+// dashed line at one label, as { x, text }.
+export function TrendLine({ data, format, color = RAMP[3], height = 150, name, minMax = 0.01, marker = null }) {
+  // Shares get round percent steps; anything else lets Recharts choose.
+  const y = format === pctTick ? shareAxis(data.map((d) => d.value)) : null;
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: -20 }}>
+      <LineChart data={data} margin={{ top: marker ? 18 : 6, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} />
         <XAxis dataKey="label" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={24} />
         {/* A floor on the range, so an all-zero series doesn't print one tick five times. */}
         <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} tickFormatter={format} width={46}
-          domain={data.some((d) => d.value > 0) ? [0, 'auto'] : [0, minMax]} />
+          domain={y ? y.domain : data.some((d) => d.value > 0) ? [0, 'auto'] : [0, minMax]} ticks={y ? y.ticks : undefined} />
         <Tooltip
           cursor={{ stroke: INK3, strokeWidth: 1 }}
           content={({ active, payload }) => (active && payload?.length ? (
@@ -86,6 +90,10 @@ export function TrendLine({ data, format, color = RAMP[3], height = 150, name, m
             </div>
           ) : null)}
         />
+        {marker && (
+          <ReferenceLine x={marker.x} stroke={INK} strokeDasharray="4 3"
+            label={{ value: marker.text, position: 'top', fontSize: 10, fill: INK2 }} />
+        )}
         <Line dataKey="value" stroke={color} strokeWidth={2} dot={data.length < 30 ? { r: 3, fill: color, strokeWidth: 0 } : false} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>

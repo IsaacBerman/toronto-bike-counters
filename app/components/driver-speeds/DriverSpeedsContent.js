@@ -221,6 +221,7 @@ export default function DriverSpeedsContent({ summary }) {
               streets={data?.streets || []}
               mobile={data?.mobile || []}
               school={data?.school || []}
+              cameras={data?.cameras || []}
               citywide={citywide}
               onSelect={select}
             />

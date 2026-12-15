@@ -1,11 +1,12 @@
 'use client';
 
 import {
-  INK, INK2, INK3, GRID, fmtDay, kmh, pct, pctTick, monthLabel,
+  INK, INK2, INK3, GRID, fmtDay, kmh, pct, pctTick, monthLabel, metres,
   STREET_BIN_LABELS, SIGN_BIN_LABELS, streetShareOver, signShareAtOrAbove, schoolRecent,
 } from './speeds';
 import { Stat, ShareBars, Histogram, TrendLine } from './charts';
 import CameraDetail from './CameraDetail';
+import { BAN_DAY, cameraTimes, mentions, signMonth, streetKey } from './cameraData';
 
 function Head({ title }) {
   return (
@@ -54,8 +55,19 @@ function StreetDetail({ item, wardNames }) {
   );
 }
 
-function SchoolDetail({ item, wardNames, lastMonth, schoolEpoch }) {
+function SchoolDetail({ item, wardNames, lastMonth, schoolEpoch, cameras }) {
   const recent = schoolRecent(item, lastMonth);
+  // Where the line marks the cameras coming out: the nearest camera on this
+  // street within 400 m, or the citywide ban if there isn't one.
+  const camera = cameras
+    .filter((c) => metres(c, item) < 400 && mentions(streetKey(c.name), `${item.name} ${item.address}`))
+    .sort((a, b) => metres(a, item) - metres(b, item))[0];
+  const removedMonth = camera ? cameraTimes(camera).removedMonth : signMonth(BAN_DAY);
+  // The first month on the chart at or after removal, since the line sits on a label.
+  const markerMonth = item.months.find((x) => x.m >= removedMonth)?.m;
+  const marker = markerMonth != null
+    ? { x: monthLabel(markerMonth, schoolEpoch), text: camera ? 'Camera removed' : 'Speed cameras removed' }
+    : null;
   const over10 = item.limit + 10;
   return (
     <>
@@ -87,6 +99,7 @@ function SchoolDetail({ item, wardNames, lastMonth, schoolEpoch }) {
             name="10+ over"
             format={pctTick}
             data={item.months.map((x) => ({ label: monthLabel(x.m, schoolEpoch), value: x.o10 / x.vol }))}
+            marker={marker}
           />
         </>
       )}
