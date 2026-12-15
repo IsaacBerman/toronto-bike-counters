@@ -10,15 +10,18 @@
 //     coordinates, so each one is placed on the street centreline between its
 //     two cross streets.
 //   - Automated Speed Enforcement: camera locations and monthly charges.
-//   - Toronto Centreline (TCL), used only to place the mobile signs and the
-//     older camera sites.
+//   - Toronto Centreline (TCL), used to place the mobile signs and the older
+//     camera sites, and to lay out speed limits.
+//   - Traffic and Parking By-Law Schedules (Chapter 950): Schedule 35 and
+//     Schedule 45 (Part 2) list posted speed limits street by street. See
+//     speed-limits.mjs.
 //
 // Outputs:
 //   public/speeding/summary.json  small, imported by the page at build time
 //   public/speeding/map.json      every location, fetched by the map
 //
 // Run `npm run build:speeding` when the City republishes (monthly), then
-// commit the JSON. Pass --cache <dir> to keep the downloads (about 800 MB)
+// commit the JSON. Pass --cache <dir> to keep the downloads (about 2 GB)
 // between runs.
 import fs from 'fs';
 import path from 'path';
@@ -26,6 +29,7 @@ import { execFileSync } from 'child_process';
 import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
 import Papa from 'papaparse';
+import { readSpeedRules, layLimits } from './speed-limits.mjs';
 import { booleanPointInPolygon, point } from '@turf/turf';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -42,6 +46,7 @@ const PKG = {
   aseLocations: 'automated-speed-enforcement-locations',
   aseCharges: 'automated-speed-enforcement-ase-charges',
   centreline: 'toronto-centreline-tcl',
+  bylaws: 'traffic-and-parking-by-law-schedules',
 };
 
 // Day 0 for every compact date column.
@@ -196,12 +201,17 @@ async function loadCentreline() {
   const file = await download(url, 'centreline-4326.csv');
   const namesAt = new Map();
   const pointAt = new Map();
+  const segments = [];
   await streamCsv(file, (r) => {
     let g;
     try { g = JSON.parse(r.geometry); } catch { return; }
     const cs = g.type === 'MultiLineString' ? g.coordinates.flat() : g.coordinates;
     if (!cs?.length) return;
     const name = normStreet(r.LINEAR_NAME_FULL);
+    segments.push({
+      id: r.CENTRELINE_ID, nameId: Number(r.LINEAR_NAME_ID) || null, name, type: r.FEATURE_CODE_DESC,
+      from: r.FROM_INTERSECTION_ID, to: r.TO_INTERSECTION_ID, cs,
+    });
     for (const [id, pt] of [[r.FROM_INTERSECTION_ID, cs[0]], [r.TO_INTERSECTION_ID, cs[cs.length - 1]]]) {
       if (!namesAt.has(id)) namesAt.set(id, new Set());
       namesAt.get(id).add(name);
@@ -247,7 +257,7 @@ async function loadCentreline() {
 
   // Returns [[lon, lat], precision]: 2 = midway between both cross streets,
   // 1 = at one cross street, 0 = not found.
-  return function locate(street, from, to) {
+  return { segments, locate: function locate(street, from, to) {
     const A = from ? meet(street, from) : [];
     const B = to ? meet(street, to) : [];
     if (A.length && B.length) {
@@ -266,12 +276,83 @@ async function loadCentreline() {
     }
     const one = A[0] || B[0];
     return one ? [pointAt.get(one), 1] : [null, 0];
+  } };
+}
+
+// ---------- posted speed limits ----------
+
+// Streets the by-law doesn't list take Ontario's default inside a city,
+// 50 km/h. Only for ordinary streets: expressways, ramps, laneways and the
+// like are left blank rather than guessed.
+const DEFAULT_LIMIT = 50;
+const DEFAULT_TYPES = new Set(['Local', 'Collector', 'Minor Arterial', 'Major Arterial']);
+
+// Returns limitFor({ id, lon, lat, street }): the limit as a number, negative
+// when it is the default rather than a by-law entry, 0 when unknown.
+async function loadLimits(segments) {
+  console.log('Speed limits');
+  const { url } = await resourceUrl(PKG.bylaws, (r) => r.format === 'JSON');
+  const file = await download(url, 'bylaw-schedules.json');
+  const rules = await readSpeedRules(file);
+  const { limits, laid, missed, missedStreets } = layLimits(rules, segments, normStreet);
+  console.log(`  ${rules.length} by-law entries, ${laid} placed, ${missed} not; ${limits.size} street segments`);
+
+  const code = (seg) => {
+    const l = limits.get(seg.id);
+    if (l) return l.limit;
+    return DEFAULT_TYPES.has(seg.type) && !missedStreets.has(seg.name) ? -DEFAULT_LIMIT : 0;
+  };
+  const byId = new Map(segments.map((x) => [x.id, x]));
+  // Grid of segments by the cells their points fall in, about 200 m a side.
+  const CELL = 0.002;
+  const grid = new Map();
+  const cellKey = (lon, lat) => `${Math.floor(lon / CELL)},${Math.floor(lat / CELL)}`;
+  for (const seg of segments) {
+    const keys = new Set(seg.cs.map(([lon, lat]) => cellKey(lon, lat)));
+    for (const k of keys) (grid.get(k) || grid.set(k, []).get(k)).push(seg);
+  }
+  // Metres from a point to a segment's line.
+  const toLine = (lon, lat, cs) => {
+    const kx = 111320 * Math.cos((lat * Math.PI) / 180);
+    const ky = 110540;
+    let best = Infinity;
+    for (let i = 1; i < cs.length; i += 1) {
+      const ax = (cs[i - 1][0] - lon) * kx; const ay = (cs[i - 1][1] - lat) * ky;
+      const bx = (cs[i][0] - lon) * kx; const by = (cs[i][1] - lat) * ky;
+      const dx = bx - ax; const dy = by - ay;
+      const t = dx || dy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) : 0;
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+    return best;
+  };
+  const firstWord = (s) => normStreet(String(s || '').split(/\s+(?:near|north of|south of|east of|west of|between|at)\s+/i)[0]).split(' ')[0];
+
+  return function limitFor({ id, lon, lat, street }) {
+    if (id && byId.has(String(id))) return code(byId.get(String(id)));
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return 0;
+    const word = firstWord(street);
+    const cx = Math.floor(lon / CELL); const cy = Math.floor(lat / CELL);
+    const near = [];
+    for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) {
+      for (const seg of grid.get(`${cx + dx},${cy + dy}`) || []) near.push(seg);
+    }
+    let best = null;
+    for (const seg of new Set(near)) {
+      if (!DEFAULT_TYPES.has(seg.type) && !limits.has(seg.id)) continue;
+      const d = toLine(lon, lat, seg.cs);
+      const named = word && seg.name.split(' ')[0] === word;
+      // The named street within 80 m, else any street within 25 m.
+      if (named ? d > 80 : d > 25) continue;
+      const score = d - (named ? 1000 : 0);
+      if (!best || score < best[0]) best = [score, seg];
+    }
+    return best ? code(best[1]) : 0;
   };
 }
 
 // ---------- midblock speed counts ----------
 
-async function buildStreets() {
+async function buildStreets(limitFor) {
   console.log('Street speed counts');
   const summary = await resourceUrl(PKG.midblock, (r) => r.name === 'svc_summary_data.csv');
   const rows = readCsv(await download(summary.url, 'svc_summary_data.csv'));
@@ -339,6 +420,7 @@ async function buildStreets() {
           total ? c.bins : null,
         ];
       }),
+      limitFor({ id: last.r.centreline_id, lon: last.lon, lat: last.lat, street: last.r.location_name }),
     ]);
   }
   return { rows: out, refreshed: summary.refreshed };
@@ -422,7 +504,7 @@ async function buildSchool() {
 
 // ---------- mobile signs ----------
 
-async function buildMobile(locate) {
+async function buildMobile(locate, limitFor) {
   console.log('Mobile signs');
   const res = await resourceUrl(PKG.mobile, (r) => r.name === 'Mobile Watch Your Speed Program - Speed Summary.csv');
   const rows = readCsv(await download(res.url, 'wys-mobile.csv'));
@@ -469,6 +551,7 @@ async function buildMobile(locate) {
       num(p.r.ward_no) ?? wardAt(p.pt[0], p.pt[1]),
       p.precision,
       p.deployments,
+      limitFor({ lon: p.pt[0], lat: p.pt[1], street: p.r.location }),
     ]);
   }
   console.log(`  ${out.length} places (${found[2]} between cross streets, ${found[1]} at one, ${found[0]} not placed)`);
@@ -503,7 +586,7 @@ const excelDay = (v) => {
   return new Date(Date.UTC(1899, 11, 30) + n * 86400000).toISOString().slice(0, 10);
 };
 
-async function buildCameras(locate) {
+async function buildCameras(locate, limitFor) {
   console.log('Speed cameras');
   const chargesRes = await resourceUrl(PKG.aseCharges, (r) => r.format === 'XLSX');
   const rows = readXlsx(await download(chargesRes.url, 'ase-charges.xlsx'));
@@ -567,7 +650,8 @@ async function buildCameras(locate) {
     const first = ms.length ? ms[0] : 0;
     const series = ms.length ? Array.from({ length: ms[ms.length - 1] - first + 1 }, (_, i) => s.tickets.get(first + i) ?? 0) : [];
     for (const [m, v] of s.tickets) monthly[m] += v;
-    out.push([s.name, s.ward || wardAt(s.pt[0], s.pt[1]), lat5(s.pt[1]), lon5(s.pt[0]), s.placements, first, series]);
+    out.push([s.name, s.ward || wardAt(s.pt[0], s.pt[1]), lat5(s.pt[1]), lon5(s.pt[0]), s.placements, first, series,
+      limitFor({ lon: s.pt[0], lat: s.pt[1], street: s.name })]);
   }
   // Charges for sites the workbook lists but that couldn't be placed still
   // count toward the city total.
@@ -670,11 +754,22 @@ function summarise({ streets, school, mobile, cameras }) {
 // ---------- main ----------
 
 async function main() {
-  const locate = await loadCentreline();
-  const streets = await buildStreets();
+  const { locate, segments } = await loadCentreline();
+  const limitFor = await loadLimits(segments);
+  const streets = await buildStreets(limitFor);
   const school = await buildSchool();
-  const mobile = await buildMobile(locate);
-  const cameras = await buildCameras(locate);
+  const mobile = await buildMobile(locate, limitFor);
+  const cameras = await buildCameras(locate, limitFor);
+  // Check: the limits laid from the by-law against the limit each school
+  // zone sign lists for itself.
+  {
+    let same = 0; let differ = 0; let none = 0;
+    for (const r of school.rows) {
+      const l = Math.abs(limitFor({ lon: r[6] / 1e5 - 80, lat: 43 + r[5] / 1e5, street: r[1] }));
+      if (!l) none += 1; else if (l === r[4]) same += 1; else differ += 1;
+    }
+    console.log(`  school signs: limit matches the by-law at ${same}, differs at ${differ}, none found at ${none}`);
+  }
 
   const builtAt = new Date().toISOString().slice(0, 10);
   const common = {
@@ -692,6 +787,7 @@ async function main() {
       school: { url: PORTAL + PKG.schoolMonthly, refreshed: school.refreshed },
       mobile: { url: PORTAL + PKG.mobile, refreshed: mobile.refreshed },
       cameras: { url: PORTAL + PKG.aseCharges, refreshed: cameras.refreshed },
+      limits: { url: PORTAL + PKG.bylaws },
     },
     ...summarise({ streets, school, mobile, cameras }),
   };

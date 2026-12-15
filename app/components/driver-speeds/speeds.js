@@ -59,14 +59,23 @@ export const kmh = (v) => (v == null || v < 0 ? '—' : `${Math.round(v)} km/h`)
 
 // Street counts: bins by lower bound, from the build's midblockBins list.
 export const STREET_BIN_LABELS = ['1–19', '20–25', '26–30', '31–35', '36–40', '41–45', '46–50', '51–55', '56–60', '61–65', '66–70', '71–75', '76–80', '81+'];
-// First bin above each threshold: "over 40" is 41 km/h and up.
-const STREET_OVER = { 30: 3, 40: 5, 50: 7, 60: 9 };
+// Lower bound of each bin. "Over 40" is the bins from 41 km/h up.
+const STREET_LOWER = [1, 20, 26, 31, 36, 41, 46, 51, 56, 61, 66, 71, 76, 81];
 export function streetShareOver(bins, speed) {
   if (!bins) return null;
   const total = bins.reduce((s, v) => s + v, 0);
   if (!total) return null;
-  return bins.slice(STREET_OVER[speed]).reduce((s, v) => s + v, 0) / total;
+  const from = STREET_LOWER.findIndex((lo) => lo > speed);
+  // The top bin is 81+, so nothing past 80 can be told apart.
+  return from < 0 ? null : bins.slice(from).reduce((s, v) => s + v, 0) / total;
 }
+
+// The build's limit code: the limit, negative when it is Ontario's default
+// for a street the by-law doesn't list, 0 when unknown.
+const limitOf = (code) => (code ? { limit: Math.abs(code), limitDefault: code < 0 } : { limit: null, limitDefault: false });
+export const limitText = (item) => (item.limit
+  ? `Limit ${item.limit} km/h${item.limitDefault ? ' (Ontario default; not in the City by-law)' : ''}`
+  : null);
 
 // Speed display signs: 5 km/h bins by lower bound, so these count drivers at
 // or above a speed.
@@ -84,10 +93,10 @@ export function signShareAtOrAbove(bins, speed) {
 const ll = (la, lo) => [43 + la / 1e5, lo / 1e5 - 80];
 
 export function decodeMap(raw) {
-  const streets = raw.streets.map(([name, la, lo, ward, counts], i) => {
+  const streets = raw.streets.map(([name, la, lo, ward, counts, limit], i) => {
     const [lat, lon] = ll(la, lo);
     return {
-      kind: 'street', key: `s${i}`, name, lat, lon, ward,
+      kind: 'street', key: `s${i}`, name, lat, lon, ward, ...limitOf(limit),
       counts: counts.map(([day, hours, avg, p85, p95, vol, bins]) => ({
         day, hours, avg: avg / 10, p85: p85 / 10, p95: p95 / 10, vol, bins,
       })),
@@ -100,19 +109,19 @@ export function decodeMap(raw) {
       months: months.map(([m, vol, p85, o10, o20]) => ({ m, vol, p85, o10, o20 })),
     };
   });
-  const mobile = raw.mobile.map(([name, from, to, la, lo, ward, precision, deps], i) => {
+  const mobile = raw.mobile.map(([name, from, to, la, lo, ward, precision, deps, limit], i) => {
     const [lat, lon] = ll(la, lo);
     return {
-      kind: 'mobile', key: `m${i}`, name, from, to, lat, lon, ward, precision,
+      kind: 'mobile', key: `m${i}`, name, from, to, lat, lon, ward, precision, ...limitOf(limit),
       deployments: deps.map(([dir, install, removal, days, vol, p50, p85, p95, bins]) => ({
         dir, install, removal, days, vol, p50, p85, p95, bins,
       })),
     };
   });
-  const cameras = raw.cameras.map(([name, ward, la, lo, placements, first, tickets], i) => {
+  const cameras = raw.cameras.map(([name, ward, la, lo, placements, first, tickets, limit], i) => {
     const [lat, lon] = ll(la, lo);
     return {
-      kind: 'camera', key: `c${i}`, name, ward, lat, lon, placements, first, tickets,
+      kind: 'camera', key: `c${i}`, name, ward, lat, lon, placements, first, tickets, ...limitOf(limit),
       total: tickets.reduce((s, v) => s + v, 0),
     };
   });

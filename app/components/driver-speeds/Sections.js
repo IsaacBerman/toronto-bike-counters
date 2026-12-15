@@ -5,9 +5,10 @@ import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from 'recharts';
 import {
-  INK, INK2, INK3, GRID, BLUE, RAMP, pct, pctTick, kmh, fmtDay, monthLabel, schoolRecent, todayDay,
+  INK, INK2, INK3, GRID, BLUE, RAMP, pct, pctTick, kmh, fmtDay, monthLabel, schoolRecent, todayDay, streetShareOver,
 } from './speeds';
 import { tooltipBox } from './charts';
+import { useSort, SortHeader } from './SortTable';
 
 export function Panel({ title, controls, children, className = '' }) {
   return (
@@ -92,6 +93,27 @@ export function SchoolTrend({ summary }) {
 
 const SHOW = 20;
 
+const LEFT = 'py-1.5 pr-2';
+const RIGHT = 'py-1.5 px-2 text-right';
+
+const SCHOOL_COLS = [
+  { key: 'name', label: 'Sign', text: true, left: true, value: (x) => x.s.name },
+  { key: 'ward', label: 'Ward', value: (x) => x.s.ward || null },
+  { key: 'limit', label: 'Limit', value: (x) => x.s.limit },
+  { key: 'o10', label: '10+ over', value: (x) => x.r.o10 },
+  { key: 'o20', label: '20+ over', value: (x) => x.r.o20 },
+  { key: 'p85', label: '85th pct.', value: (x) => x.r.p85 },
+];
+const STREET_COLS = [
+  { key: 'name', label: 'Street', text: true, left: true, value: (x) => x.s.name },
+  { key: 'ward', label: 'Ward', value: (x) => x.s.ward || null },
+  { key: 'limit', label: 'Limit', value: (x) => x.s.limit },
+  { key: 'o10', label: '10+ over', value: (x) => x.o10 },
+  { key: 'day', label: 'Counted', value: (x) => x.c.day },
+  { key: 'avg', label: 'Average', value: (x) => x.c.avg },
+  { key: 'p85', label: '85th pct.', value: (x) => x.c.p85 },
+];
+
 export function Rankings({ data, ward, wardNames, lastMonth, onSelect }) {
   const [tab, setTab] = useState('school');
   const [all, setAll] = useState(false);
@@ -99,19 +121,21 @@ export function Rankings({ data, ward, wardNames, lastMonth, onSelect }) {
   const schoolRows = useMemo(() => data.school
     .filter((s) => !ward || s.ward === ward)
     .map((s) => ({ s, r: schoolRecent(s, lastMonth) }))
-    .filter((x) => x.r && x.r.vol >= 5000)
-    .sort((a, b) => b.r.o10 - a.r.o10), [data, ward, lastMonth]);
+    .filter((x) => x.r && x.r.vol >= 5000), [data, ward, lastMonth]);
 
   const since = todayDay() - 3 * 365;
   const streetRows = useMemo(() => data.streets
     .filter((s) => !ward || s.ward === ward)
-    .map((s) => ({ s, c: s.counts[s.counts.length - 1] }))
-    .filter((x) => x.c.day >= since)
-    .sort((a, b) => b.c.p85 - a.c.p85), [data, ward, since]);
+    .map((s) => {
+      const c = s.counts[s.counts.length - 1];
+      return { s, c, o10: s.limit && c.bins ? streetShareOver(c.bins, s.limit + 10) : null };
+    })
+    .filter((x) => x.c.day >= since), [data, ward, since]);
 
-  const rows = tab === 'school' ? schoolRows : streetRows;
+  const school = useSort(schoolRows, SCHOOL_COLS, 'o10');
+  const street = useSort(streetRows, STREET_COLS, 'p85');
+  const { sorted: rows, sort, onSort } = tab === 'school' ? school : street;
   const shown = all ? rows : rows.slice(0, SHOW);
-  const th = 'py-1.5 px-2 font-bold text-right';
   return (
     <Panel
       title={`${tab === 'school' ? 'School zone signs' : 'Street speed counts'}${ward ? `, Ward ${ward} ${wardNames[ward]}` : ''}`}
@@ -120,29 +144,12 @@ export function Rankings({ data, ward, wardNames, lastMonth, onSelect }) {
       <p className="text-xs mb-2" style={{ color: INK3 }}>
         {tab === 'school'
           ? 'Last 12 months, signs that measured at least 5,000 vehicles.'
-          : 'Latest count at each spot from the last 3 years, highest 85th percentile speed first.'}
+          : 'Latest count at each spot from the last 3 years.'}
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-xs tabular-nums">
           <thead>
-            <tr style={{ color: INK3 }}>
-              <th className="py-1.5 pr-2 font-bold text-left">{tab === 'school' ? 'Sign' : 'Street'}</th>
-              <th className={th}>Ward</th>
-              {tab === 'school' ? (
-                <>
-                  <th className={th}>Limit</th>
-                  <th className={th}>10+ over</th>
-                  <th className={th}>20+ over</th>
-                  <th className={th}>85th pct.</th>
-                </>
-              ) : (
-                <>
-                  <th className={th}>Counted</th>
-                  <th className={th}>Average</th>
-                  <th className={th}>85th pct.</th>
-                </>
-              )}
-            </tr>
+            <SortHeader columns={tab === 'school' ? SCHOOL_COLS : STREET_COLS} sort={sort} onSort={onSort} color={INK3} />
           </thead>
           <tbody>
             {shown.map((x) => (
@@ -152,20 +159,24 @@ export function Rankings({ data, ward, wardNames, lastMonth, onSelect }) {
                 className="cursor-pointer hover:bg-[var(--paper)]"
                 style={{ borderTop: `1px solid ${GRID}`, color: INK }}
               >
-                <td className="py-1.5 pr-2">{x.s.name}</td>
-                <td className="py-1.5 px-2 text-right" style={{ color: INK2 }}>{x.s.ward || ''}</td>
+                <td className={LEFT}>{x.s.name}</td>
+                <td className={RIGHT} style={{ color: INK2 }}>{x.s.ward || ''}</td>
                 {tab === 'school' ? (
                   <>
-                    <td className="py-1.5 px-2 text-right" style={{ color: INK2 }}>{x.s.limit}</td>
-                    <td className="py-1.5 px-2 text-right font-bold">{pct(x.r.o10)}</td>
-                    <td className="py-1.5 px-2 text-right">{pct(x.r.o20)}</td>
-                    <td className="py-1.5 px-2 text-right">{kmh(x.r.p85)}</td>
+                    <td className={RIGHT} style={{ color: INK2 }}>{x.s.limit}</td>
+                    <td className={`${RIGHT} font-bold`}>{pct(x.r.o10)}</td>
+                    <td className={RIGHT}>{pct(x.r.o20)}</td>
+                    <td className={RIGHT}>{kmh(x.r.p85)}</td>
                   </>
                 ) : (
                   <>
-                    <td className="py-1.5 px-2 text-right whitespace-nowrap" style={{ color: INK2 }}>{fmtDay(x.c.day, { year: 'numeric', month: 'short' })}</td>
-                    <td className="py-1.5 px-2 text-right">{kmh(x.c.avg)}</td>
-                    <td className="py-1.5 px-2 text-right font-bold">{kmh(x.c.p85)}</td>
+                    <td className={RIGHT} style={{ color: x.s.limitDefault ? INK3 : INK2 }} title={x.s.limitDefault ? 'Ontario default; not in the City by-law' : undefined}>
+                      {x.s.limit ?? '—'}
+                    </td>
+                    <td className={RIGHT}>{x.o10 == null ? '—' : pct(x.o10)}</td>
+                    <td className={`${RIGHT} whitespace-nowrap`} style={{ color: INK2 }}>{fmtDay(x.c.day, { year: 'numeric', month: 'short' })}</td>
+                    <td className={RIGHT}>{kmh(x.c.avg)}</td>
+                    <td className={`${RIGHT} font-bold`}>{kmh(x.c.p85)}</td>
                   </>
                 )}
               </tr>
@@ -209,38 +220,40 @@ export function CameraTickets({ summary }) {
   );
 }
 
+const WARD_COLS = [
+  { key: 'n', label: 'Ward', left: true, value: (w) => w[0] },
+  { key: 'o10', label: 'School zones: 10+ over', value: (w) => w[2] },
+  { key: 'signs', label: 'Signs', value: (w) => w[1] },
+  { key: 'street85', label: 'Street counts: median 85th', value: (w) => w[4] },
+  { key: 'nStreet', label: 'Counts', value: (w) => w[3] },
+  { key: 'mobile85', label: 'Mobile signs: median 85th', value: (w) => w[6] },
+  { key: 'nMobile', label: 'Signs', value: (w) => w[5] },
+];
+
 export function WardTable({ summary, ward, onWard }) {
-  const th = 'py-1.5 px-2 font-bold text-right';
+  const { sorted, sort, onSort } = useSort(summary.wards, WARD_COLS, 'n', 'asc');
   return (
     <Panel title="By ward">
       <div className="overflow-x-auto">
         <table className="w-full text-xs tabular-nums">
           <thead>
-            <tr style={{ color: INK3 }}>
-              <th className="py-1.5 pr-2 font-bold text-left">Ward</th>
-              <th className={th}>School zones: 10+ over</th>
-              <th className={th}>Signs</th>
-              <th className={th}>Street counts: median 85th</th>
-              <th className={th}>Counts</th>
-              <th className={th}>Mobile signs: median 85th</th>
-              <th className={th}>Signs</th>
-            </tr>
+            <SortHeader columns={WARD_COLS} sort={sort} onSort={onSort} color={INK3} />
           </thead>
           <tbody>
-            {summary.wards.map(([n, signs, o10, nStreet, street85, nMobile, mobile85]) => (
+            {sorted.map(([n, signs, o10, nStreet, street85, nMobile, mobile85]) => (
               <tr
                 key={n}
                 onClick={() => onWard(ward === n ? 0 : n)}
                 className="cursor-pointer hover:bg-[var(--paper)]"
                 style={{ borderTop: `1px solid ${GRID}`, color: INK, fontWeight: ward === n ? 700 : 400 }}
               >
-                <td className="py-1.5 pr-2">{n}. {summary.wardNames[n]}</td>
-                <td className="py-1.5 px-2 text-right font-bold">{o10 == null ? '—' : pct(o10 / 1000)}</td>
-                <td className="py-1.5 px-2 text-right" style={{ color: INK2 }}>{signs}</td>
-                <td className="py-1.5 px-2 text-right">{kmh(street85)}</td>
-                <td className="py-1.5 px-2 text-right" style={{ color: INK2 }}>{nStreet}</td>
-                <td className="py-1.5 px-2 text-right">{kmh(mobile85)}</td>
-                <td className="py-1.5 px-2 text-right" style={{ color: INK2 }}>{nMobile}</td>
+                <td className={LEFT}>{n}. {summary.wardNames[n]}</td>
+                <td className={`${RIGHT} font-bold`}>{o10 == null ? '—' : pct(o10 / 1000)}</td>
+                <td className={RIGHT} style={{ color: INK2 }}>{signs}</td>
+                <td className={RIGHT}>{kmh(street85)}</td>
+                <td className={RIGHT} style={{ color: INK2 }}>{nStreet}</td>
+                <td className={RIGHT}>{kmh(mobile85)}</td>
+                <td className={RIGHT} style={{ color: INK2 }}>{nMobile}</td>
               </tr>
             ))}
           </tbody>

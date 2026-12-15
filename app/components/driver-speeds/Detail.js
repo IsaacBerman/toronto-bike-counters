@@ -2,7 +2,7 @@
 
 import {
   INK, INK2, INK3, GRID, fmtDay, kmh, pct, pctTick, monthLabel, metres,
-  STREET_BIN_LABELS, SIGN_BIN_LABELS, streetShareOver, signShareAtOrAbove, schoolRecent,
+  STREET_BIN_LABELS, SIGN_BIN_LABELS, streetShareOver, signShareAtOrAbove, schoolRecent, limitText,
 } from './speeds';
 import { Stat, ShareBars, Histogram, TrendLine } from './charts';
 import CameraDetail from './CameraDetail';
@@ -26,6 +26,7 @@ function StreetDetail({ item, wardNames }) {
       <Head title={item.name} kind="Street speed count" ward={item.ward} wardNames={wardNames} />
       <p className="text-xs mb-3" style={{ color: INK2 }}>
         Latest count {fmtDay(last.day)}, {days} {days === 1 ? 'day' : 'days'}, both directions
+        {item.limit && <><br />{limitText(item)}</>}
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Stat label="85% of drivers at or under" value={kmh(last.p85)} />
@@ -36,7 +37,11 @@ function StreetDetail({ item, wardNames }) {
       {last.bins && (
         <>
           <Sub>Drivers over</Sub>
-          <ShareBars rows={[30, 40, 50, 60].map((s) => [`${s} km/h`, streetShareOver(last.bins, s)])} />
+          <ShareBars rows={item.limit
+            ? [0, 10, 20].map((o) => [`${item.limit + o} km/h${o ? ` (${o}+ over)` : ' (the limit)'}`, streetShareOver(last.bins, item.limit + o)])
+              .filter(([, v]) => v != null)
+            : [30, 40, 50, 60].map((s) => [`${s} km/h`, streetShareOver(last.bins, s)])}
+          />
           <Sub>Speeds, km/h</Sub>
           <Histogram bins={last.bins} labels={STREET_BIN_LABELS} />
         </>
@@ -117,6 +122,7 @@ function MobileDetail({ item, wardNames }) {
         Latest: {fmtDay(last.install)}{last.removal >= 0 ? ` to ${fmtDay(last.removal)}` : ', still up'}
         {last.dir ? `, ${last.dir}` : ''}. {last.days} days of data.
         {item.precision === 1 && ' Shown at one cross street; the exact spot is approximate.'}
+        {item.limit && <><br />{limitText(item)}</>}
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Stat label="85% of drivers at or under" value={kmh(last.p85)} />
@@ -125,7 +131,10 @@ function MobileDetail({ item, wardNames }) {
         <Stat label="Vehicles measured" value={last.vol.toLocaleString()} />
       </div>
       <Sub>Drivers at or above</Sub>
-      <ShareBars rows={[40, 50, 60].map((s) => [`${s} km/h`, signShareAtOrAbove(last.bins, s)])} />
+      <ShareBars rows={item.limit
+        ? [10, 20].map((o) => [`${item.limit + o} km/h (${o}+ over)`, signShareAtOrAbove(last.bins, item.limit + o)])
+        : [40, 50, 60].map((s) => [`${s} km/h`, signShareAtOrAbove(last.bins, s)])}
+      />
       <Sub>Speeds, km/h</Sub>
       <Histogram bins={last.bins} labels={SIGN_BIN_LABELS} />
       {deps.length > 1 && (

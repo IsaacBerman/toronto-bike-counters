@@ -3,9 +3,20 @@
 import { useMemo, useState } from 'react';
 import { INK, INK2, INK3, GRID, pct, fmtDay } from './speeds';
 import { Panel, Segmented } from './Sections';
+import { useSort, SortHeader } from './SortTable';
 import { cameraSignSummary, cameraTimes, atBan } from './cameraData';
 
 const SHOW = 20;
+
+const COLS = [
+  { key: 'name', label: 'Camera', text: true, left: true, value: (r) => r.c.name },
+  { key: 'ward', label: 'Ward', value: (r) => r.c.ward || null },
+  { key: 'removed', label: 'Removed', value: (r) => r.removed },
+  { key: 'radius', label: 'Signs within', value: (r) => r.s.radius },
+  { key: 'before', label: 'With camera', value: (r) => r.s.before.share },
+  { key: 'after', label: 'After', value: (r) => r.s.after.share },
+  { key: 'change', label: 'Change', value: (r) => r.change },
+];
 
 // Every camera with school zone sign data on its street from both while it
 // was up and after, at the smallest distance that has both.
@@ -15,12 +26,11 @@ export default function CameraTable({ data, ward, wardNames, onSelect }) {
   const rows = useMemo(() => data.cameras
     .map((c) => ({ c, s: cameraSignSummary(c, data.school) }))
     .filter((x) => x.s)
-    .map((x) => ({ ...x, change: x.s.after.share - x.s.before.share, removed: cameraTimes(x.c).removed, ban: atBan(x.c) }))
-    .sort((a, b) => b.change - a.change), [data]);
-  const shown = rows.filter((r) => (!ward || r.c.ward === ward) && (which === 'all' || r.ban));
+    .map((x) => ({ ...x, change: x.s.after.share - x.s.before.share, removed: cameraTimes(x.c).removed, ban: atBan(x.c) })), [data]);
+  const filtered = useMemo(() => rows.filter((r) => (!ward || r.c.ward === ward) && (which === 'all' || r.ban)), [rows, ward, which]);
+  const { sorted: shown, sort, onSort } = useSort(filtered, COLS, 'change');
   const up = shown.filter((r) => r.change > 0).length;
   const list = all ? shown : shown.slice(0, SHOW);
-  const th = 'py-1.5 px-2 font-bold text-right';
 
   return (
     <Panel
@@ -39,15 +49,7 @@ export default function CameraTable({ data, ward, wardNames, onSelect }) {
       <div className="overflow-x-auto">
         <table className="w-full text-xs tabular-nums">
           <thead>
-            <tr style={{ color: INK3 }}>
-              <th className="py-1.5 pr-2 font-bold text-left">Camera</th>
-              <th className={th}>Ward</th>
-              <th className={th}>Removed</th>
-              <th className={th}>Signs within</th>
-              <th className={th}>With camera</th>
-              <th className={th}>After</th>
-              <th className={th}>Change</th>
-            </tr>
+            <SortHeader columns={COLS} sort={sort} onSort={onSort} color={INK3} />
           </thead>
           <tbody>
             {list.map(({ c, s, change, removed }) => (

@@ -88,7 +88,8 @@ export default function SpeedMap({ points, selected, onSelect, focus, fitTo }) {
             fillColor: speedColor(p.p85),
             fillOpacity: 0.92,
           });
-        const speed = kind === 'camera' ? '' : `<br>85% of drivers at or under ${kmh(p.p85)}`;
+        const speed = (p.limit ? `<br>Limit ${p.limit} km/h` : '')
+          + (kind === 'camera' ? '' : `<br>85% of drivers at or under ${kmh(p.p85)}`);
         marker.bindTooltip(
           `<b>${p.name}</b><br><span style="color:#57554b">${KIND_LABEL[kind]}</span>${speed}`,
           { direction: 'top', offset: [0, -4] },

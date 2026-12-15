@@ -122,7 +122,9 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
       .filter((x) => x.d < 600)
       .sort((a, b) => a.d - b.d)[0];
   }, [school, item, key]);
-  const limit = limitSign?.z.limit ?? null;
+  // The nearby school zone sign's limit, since the camera sat in its zone;
+  // otherwise the by-law's.
+  const limit = limitSign?.z.limit ?? item.limit ?? null;
   const threshold = limit ? limit + OVER : 60;
 
   const byRadius = useMemo(() => Object.fromEntries(RADII.map((radius) => {

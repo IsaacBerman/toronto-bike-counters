@@ -75,7 +75,7 @@ export default function DriverSpeedsContent({ summary }) {
       for (const s of data.streets) {
         if (!inWard(s)) continue;
         const c = s.counts[s.counts.length - 1];
-        if (c.day >= since) out.push({ key: s.key, kind: 'street', lat: s.lat, lon: s.lon, name: s.name, p85: c.p85 });
+        if (c.day >= since) out.push({ key: s.key, kind: 'street', lat: s.lat, lon: s.lon, name: s.name, p85: c.p85, limit: s.limit });
       }
     }
     if (layers.has('school')) {
@@ -84,19 +84,19 @@ export default function DriverSpeedsContent({ summary }) {
         const end = z.months[z.months.length - 1].m;
         if (period === '3y' && end < lastMonth - 36) continue;
         const r = schoolRecent(z, end);
-        if (r?.p85) out.push({ key: z.key, kind: 'school', lat: z.lat, lon: z.lon, name: z.name, p85: r.p85 });
+        if (r?.p85) out.push({ key: z.key, kind: 'school', lat: z.lat, lon: z.lon, name: z.name, p85: r.p85, limit: z.limit });
       }
     }
     if (layers.has('mobile')) {
       for (const p of data.mobile) {
         if (!inWard(p)) continue;
         const d = p.deployments[p.deployments.length - 1];
-        if (d.install >= since && d.p85 > 0) out.push({ key: p.key, kind: 'mobile', lat: p.lat, lon: p.lon, name: `${p.name}, ${p.from} to ${p.to}`, p85: d.p85 });
+        if (d.install >= since && d.p85 > 0) out.push({ key: p.key, kind: 'mobile', lat: p.lat, lon: p.lon, name: `${p.name}, ${p.from} to ${p.to}`, p85: d.p85, limit: p.limit });
       }
     }
     if (layers.has('camera')) {
       for (const c of data.cameras) {
-        if (inWard(c)) out.push({ key: c.key, kind: 'camera', lat: c.lat, lon: c.lon, name: c.name });
+        if (inWard(c)) out.push({ key: c.key, kind: 'camera', lat: c.lat, lon: c.lon, name: c.name, limit: c.limit });
       }
     }
     return out;
@@ -252,7 +252,8 @@ export default function DriverSpeedsContent({ summary }) {
           <a className="dd-link-accent" href={summary.sources.streets.url} target="_blank" rel="noopener noreferrer">speed counts</a>,{' '}
           <a className="dd-link-accent" href={summary.sources.school.url} target="_blank" rel="noopener noreferrer">school zone signs</a>,{' '}
           <a className="dd-link-accent" href={summary.sources.mobile.url} target="_blank" rel="noopener noreferrer">mobile signs</a>,{' '}
-          <a className="dd-link-accent" href={summary.sources.cameras.url} target="_blank" rel="noopener noreferrer">speed camera charges</a>.
+          <a className="dd-link-accent" href={summary.sources.cameras.url} target="_blank" rel="noopener noreferrer">speed camera charges</a>,{' '}
+          <a className="dd-link-accent" href={summary.sources.limits.url} target="_blank" rel="noopener noreferrer">speed limit by-law schedules</a>.
           {' '}Updated {summary.builtAt}.
         </p>
       </div>
