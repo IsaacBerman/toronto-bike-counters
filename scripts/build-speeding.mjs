@@ -282,10 +282,13 @@ async function loadCentreline() {
 // ---------- posted speed limits ----------
 
 // Streets the by-law doesn't list take Ontario's default inside a city,
-// 50 km/h. Only for ordinary streets: expressways, ramps, laneways and the
-// like are left blank rather than guessed.
+// 50 km/h. Only arterials get it here: most local streets and many
+// collectors are in the 30 km/h areas, where an entry that failed to lay
+// would otherwise show as 50. Those are left blank rather than guessed.
 const DEFAULT_LIMIT = 50;
-const DEFAULT_TYPES = new Set(['Local', 'Collector', 'Minor Arterial', 'Major Arterial']);
+const DEFAULT_TYPES = new Set(['Minor Arterial', 'Major Arterial']);
+// Street types a point can be matched to.
+const ROAD_TYPES = new Set(['Local', 'Collector', 'Minor Arterial', 'Major Arterial']);
 
 // Returns limitFor({ id, lon, lat, street }): the limit as a number, negative
 // when it is the default rather than a by-law entry, 0 when unknown.
@@ -327,10 +330,14 @@ async function loadLimits(segments) {
   };
   const firstWord = (s) => normStreet(String(s || '').split(/\s+(?:near|north of|south of|east of|west of|between|at)\s+/i)[0]).split(' ')[0];
 
-  return function limitFor({ id, lon, lat, street }) {
+  // `text` (optional): free text naming the street, such as a sign's
+  // address ("Opposite 101 Parkside Dr"); a segment counts as named when its
+  // street's first word appears in it.
+  return function limitFor({ id, lon, lat, street, text }) {
     if (id && byId.has(String(id))) return code(byId.get(String(id)));
     if (!Number.isFinite(lon) || !Number.isFinite(lat)) return 0;
     const word = firstWord(street);
+    const textWords = normStreet(text || '').split(' ');
     const cx = Math.floor(lon / CELL); const cy = Math.floor(lat / CELL);
     const near = [];
     for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) {
@@ -338,12 +345,16 @@ async function loadLimits(segments) {
     }
     let best = null;
     for (const seg of new Set(near)) {
-      if (!DEFAULT_TYPES.has(seg.type) && !limits.has(seg.id)) continue;
+      if (!ROAD_TYPES.has(seg.type) && !limits.has(seg.id)) continue;
       const d = toLine(lon, lat, seg.cs);
-      const named = word && seg.name.split(' ')[0] === word;
+      const first = seg.name.split(' ')[0];
+      // In free text, the street named first is the one the point is on
+      // ("Birchmount Rd 18m s of Pinegrove Ave").
+      const at = text ? textWords.indexOf(seg.name.split(' ').find((w) => w !== 'the') || first) : -1;
+      const named = text ? at >= 0 : word && first === word;
       // The named street within 80 m, else any street within 25 m.
       if (named ? d > 80 : d > 25) continue;
-      const score = d - (named ? 1000 : 0);
+      const score = d - (named ? 1000 : 0) + (at > 0 ? at * 100 : 0);
       if (!best || score < best[0]) best = [score, seg];
     }
     return best ? code(best[1]) : 0;
@@ -438,8 +449,8 @@ function atOrAbove(bins, speed) {
   return s;
 }
 
-async function buildSchool() {
-  console.log('School zone signs');
+async function buildSchool(limitFor) {
+  console.log('Speed display signs');
   const locRes = await resourceUrl(PKG.schoolSigns, (r) => /Locations - 4326\.csv$/.test(r.name));
   const monRes = await resourceUrl(PKG.schoolMonthly, (r) => /Monthly Summary\.csv$/.test(r.name) && !/Stationary/.test(r.name));
   const locs = readCsv(await download(locRes.url, 'wys-school-locations.csv'));
@@ -452,9 +463,16 @@ async function buildSchool() {
     let g;
     try { g = JSON.parse(r.geometry); } catch { continue; }
     const [lon, lat] = g.type === 'MultiPoint' ? g.coordinates[0] : g.coordinates;
+    // The limit is the by-law's at the sign (an entry, or Ontario's default
+    // where the by-law lists none). The sign's own listed limit is used only
+    // where the by-law gives nothing: some list 30 on a 50 km/h arterial.
+    const listed = num(r.speed_limit);
+    const code = limitFor({ lon, lat, text: `${r.sign_name || ''} ${r.address || ''}` });
     signs.set(r.sign_id, {
       r, lon, lat,
-      limit: num(r.speed_limit),
+      listed,
+      limit: Math.abs(code) || listed,
+      source: code > 0 ? 1 : code < 0 ? 2 : 0,
       months: [],
     });
   }
@@ -496,9 +514,12 @@ async function buildSchool() {
         atOrAbove(x.bins, s.limit + 20),
       ]),
       bins,
+      s.listed ?? 0,
+      s.source,
     ]);
   }
-  console.log(`  ${out.length} signs with data, last month ${lastMonth}`);
+  const moved = out.filter((r) => r[12] && r[12] !== r[4]).length;
+  console.log(`  ${out.length} signs with data, last month ${lastMonth}; ${moved} use a by-law limit that differs from the sign's listed one`);
   return { rows: out, lastMonth, refreshed: monRes.refreshed };
 }
 
@@ -757,20 +778,9 @@ async function main() {
   const { locate, segments } = await loadCentreline();
   const limitFor = await loadLimits(segments);
   const streets = await buildStreets(limitFor);
-  const school = await buildSchool();
+  const school = await buildSchool(limitFor);
   const mobile = await buildMobile(locate, limitFor);
   const cameras = await buildCameras(locate, limitFor);
-  // Check: the limits laid from the by-law against the limit each school
-  // zone sign lists for itself.
-  {
-    let same = 0; let differ = 0; let none = 0;
-    for (const r of school.rows) {
-      const l = Math.abs(limitFor({ lon: r[6] / 1e5 - 80, lat: 43 + r[5] / 1e5, street: r[1] }));
-      if (!l) none += 1; else if (l === r[4]) same += 1; else differ += 1;
-    }
-    console.log(`  school signs: limit matches the by-law at ${same}, differs at ${differ}, none found at ${none}`);
-  }
-
   const builtAt = new Date().toISOString().slice(0, 10);
   const common = {
     builtAt,

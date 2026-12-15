@@ -9,8 +9,9 @@
 import fs from 'node:fs';
 
 const SCHEDULES = new Set(['950-35', '950-45B']);
-// How far along the street an entry that couldn't be laid leaves unknown.
-const NEAR_STEPS = 12;
+// How far from its one found cross street an entry that couldn't be laid
+// leaves the street unknown, in km.
+const NEAR_KM = 3;
 const LOCAL_TYPES = new Set(['Local', 'Laneway', 'Pending', 'Access Road']);
 
 // The by-law file is one JSON object of about 1 GB, too big to parse whole.
@@ -104,7 +105,8 @@ export function crossStreets(between) {
   return pair;
 }
 
-// segments: [{ id, nameId, name, type, from, to }], names already normalised.
+// segments: [{ id, nameId, name, type, from, to, cs }], names already
+// normalised; cs (the line's points) is optional.
 // Returns limits: Map centreline id -> { limit, schedule, since }, and the
 // names of streets with an entry that couldn't be laid.
 export function layLimits(rules, segments, normStreet) {
@@ -117,11 +119,28 @@ export function layLimits(rules, segments, normStreet) {
     for (const n of [s.from, s.to]) (atNode.get(n) || atNode.set(n, []).get(n)).push(s);
   }
   const allNames = [...byName.keys()];
+  // "lakeshore blvd w" -> "lake shore blvd w": the same name with spaces out.
+  const compact = new Map();
+  for (const n of allNames) {
+    const k = n.replace(/\s+/g, '');
+    if (!compact.has(k)) compact.set(k, []);
+    compact.get(k).push(n);
+  }
+  // Where each intersection is, for leaving a failed entry's stretch blank.
+  const nodeAt = new Map();
+  for (const x of segments) {
+    if (!x.cs?.length) continue;
+    nodeAt.set(x.from, x.cs[0]);
+    nodeAt.set(x.to, x.cs[x.cs.length - 1]);
+  }
+  const km = (p, q) => Math.hypot((p[0] - q[0]) * 80.4, (p[1] - q[1]) * 111.1);
   // A name as written -> centreline names it could mean, as in the build's
   // locate(): exact, then with a direction, then any type on the same base.
   const variants = (raw) => {
     const a = normStreet(raw);
     if (byName.has(a)) return [a];
+    const squeezed = compact.get(a.replace(/\s+/g, ''));
+    if (squeezed) return squeezed;
     const dirs = ['e', 'w', 'n', 's'].map((d) => `${a} ${d}`).filter((n) => byName.has(n));
     if (dirs.length) return dirs;
     const base = a.includes(' ') ? a.slice(0, a.lastIndexOf(' ')) : a;
@@ -148,8 +167,8 @@ export function layLimits(rules, segments, normStreet) {
     if (rule.schedule === '950-45B') street = street.filter((x) => LOCAL_TYPES.has(x.type));
     const onStreet = new Set(street.map((s) => s.id));
     // An entry that can't be laid leaves its stretch unknown. When one of its
-    // cross streets was found, that's the street within NEAR_STEPS segments
-    // of it; when neither was, the whole street.
+    // cross streets was found, that's the street within NEAR_KM of it; when
+    // neither was, the whole street.
     const miss = (found = []) => {
       missed += 1;
       if (!found.length) {
@@ -157,19 +176,10 @@ export function layLimits(rules, segments, normStreet) {
         missedStreets.add(normStreet(rule.street));
         return;
       }
-      const seen = new Set(found);
-      let frontier = [...found];
-      for (let step = 0; step < NEAR_STEPS && frontier.length; step += 1) {
-        const next = [];
-        for (const n of frontier) {
-          for (const x of atNode.get(n) || []) {
-            if (!onStreet.has(x.id)) continue;
-            missedSegments.add(x.id);
-            const m = x.from === n ? x.to : x.from;
-            if (!seen.has(m)) { seen.add(m); next.push(m); }
-          }
-        }
-        frontier = next;
+      const at = found.map((n) => nodeAt.get(n)).filter(Boolean);
+      for (const x of street) {
+        const ends = [nodeAt.get(x.from), nodeAt.get(x.to)].filter(Boolean);
+        if (!at.length || ends.some((e) => at.some((p) => km(e, p) < NEAR_KM))) missedSegments.add(x.id);
       }
     };
     if (!pair || !street.length) { miss(); continue; }

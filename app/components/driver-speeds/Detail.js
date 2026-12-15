@@ -78,8 +78,9 @@ function SchoolDetail({ item, wardNames, lastMonth, schoolEpoch, cameras }) {
     <>
       <Head title={item.name} kind="Speed display sign" ward={item.ward} wardNames={wardNames} />
       <p className="text-xs mb-3" style={{ color: INK2 }}>
-        {item.address}{item.dir ? `, ${item.dir}` : ''} · Limit listed for this sign: <b>{item.limit} km/h</b>
-        {item.end >= 0 ? ` · Removed ${fmtDay(item.end)}` : ''}
+        {item.address}{item.dir ? `, ${item.dir}` : ''}{item.end >= 0 ? ` · Removed ${fmtDay(item.end)}` : ''}
+        <br />{limitText(item)}
+        {item.listedLimit && item.listedLimit !== item.limit ? ` · The sign's record lists ${item.listedLimit} km/h` : ''}
       </p>
       {recent ? (
         <>

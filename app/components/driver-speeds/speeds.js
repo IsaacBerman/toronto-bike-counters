@@ -102,10 +102,14 @@ export function decodeMap(raw) {
       })),
     };
   });
-  const school = raw.school.map(([id, name, address, dir, limit, la, lo, ward, start, end, months, bins]) => {
+  // A sign's limit is the by-law's at the sign (source 1: an entry, 2:
+  // Ontario's default), or the sign's own listed limit when the by-law gives
+  // none (source 0). Its "10+ over" shares are measured against that limit.
+  const school = raw.school.map(([id, name, address, dir, limit, la, lo, ward, start, end, months, bins, listed, source]) => {
     const [lat, lon] = ll(la, lo);
     return {
       kind: 'school', key: `z${id}`, id, name, address, dir, limit, lat, lon, ward, start, end, bins,
+      listedLimit: listed || null, limitSource: source, limitDefault: source === 2,
       months: months.map(([m, vol, p85, o10, o20]) => ({ m, vol, p85, o10, o20 })),
     };
   });

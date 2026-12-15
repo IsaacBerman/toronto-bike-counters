@@ -903,8 +903,24 @@ input[type='range']:not(.ff-root *):focus-visible {
   text-overflow: ellipsis;
 }
 
-/* Footer ad: hide the whole block, label included, when AdSense has nothing
-   to show. */
+/* Ad slots take no space and show no label until AdSense fills them, so an
+   ad blocker or an unfilled slot leaves no gap. Unfilled slots are hidden
+   outright. */
+.dd-ad-label {
+  display: none;
+}
+.dd-ad:has(ins.adsbygoogle[data-ad-status='filled']) .dd-ad-label,
+.dd-ad-placeholder .dd-ad-label {
+  display: block;
+}
+.dd-ad-inline:has(ins.adsbygoogle[data-ad-status='filled']),
+.dd-ad-inline.dd-ad-placeholder {
+  margin-block: 2rem;
+}
+.dd-ad-band:has(ins.adsbygoogle[data-ad-status='filled']),
+.dd-ad-band.dd-ad-placeholder {
+  padding-block: 1.5rem;
+}
 .dd-ad:has(ins.adsbygoogle[data-ad-status='unfilled']) {
   display: none;
 }

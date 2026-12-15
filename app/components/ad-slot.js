@@ -23,9 +23,10 @@ export default function AdSlot({ slot, format = 'auto', inline = false, skip = [
 }
 
 function AdUnit({ slot, format, inline, label }) {
-  // Horizontal units are about 90px tall; reserve that so the page doesn't jump.
-  const minHeight = format === 'horizontal' ? 90 : 100;
   const live = process.env.NODE_ENV === 'production';
+  // In development, NEXT_PUBLIC_AD_PLACEHOLDERS=1 shows where each slot sits.
+  // Otherwise local pages look like an ad-blocked visitor's: nothing there.
+  const placeholder = !live && process.env.NEXT_PUBLIC_AD_PLACEHOLDERS === '1';
 
   useEffect(() => {
     if (!live) return;
@@ -36,23 +37,25 @@ function AdUnit({ slot, format, inline, label }) {
     }
   }, [live]);
 
+  if (!live && !placeholder) return null;
+  // The block takes no space and shows no label until AdSense fills it (see
+  // .dd-ad in globals.css), so a blocked or empty slot leaves no gap.
   return (
-    <div className={inline ? 'dd-ad my-8' : 'dd-ad container mx-auto px-4 max-w-6xl py-6'}>
-      <p className="text-xs mb-1.5" style={{ color: 'var(--ink-3)' }}>{label}</p>
+    <div className={`dd-ad ${inline ? 'dd-ad-inline' : 'dd-ad-band container mx-auto px-4 max-w-6xl'} ${placeholder ? 'dd-ad-placeholder' : ''}`}>
+      <p className="dd-ad-label text-xs mb-1.5" style={{ color: 'var(--ink-3)' }}>{label}</p>
       {live ? (
         <ins
           className="adsbygoogle"
-          style={{ display: 'block', minHeight }}
+          style={{ display: 'block' }}
           data-ad-client={CLIENT}
           data-ad-slot={slot}
           data-ad-format={format}
           data-full-width-responsive="true"
         />
       ) : (
-        // Stand-in during development, so the space it takes is visible.
         <div
           className="flex items-center justify-center text-xs"
-          style={{ minHeight, border: '1px dashed var(--line)', color: 'var(--ink-3)' }}
+          style={{ minHeight: format === 'horizontal' ? 90 : 100, border: '1px dashed var(--line)', color: 'var(--ink-3)' }}
         >
           Ad slot {slot}
         </div>
