@@ -15,7 +15,7 @@ import SignTrend from './SignTrend';
 const BEFORE = '#9a978a';
 const AFTER = '#e8590c';
 const OVER = 10;
-// Sources in the order they're offered. School zone signs come first: the
+// Sources in the order they're offered. Speed display signs come first: the
 // same sign every month, either side of the camera coming out.
 const KINDS = ['school', 'street', 'sign'];
 
@@ -122,7 +122,7 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
       .filter((x) => x.d < 600)
       .sort((a, b) => a.d - b.d)[0];
   }, [school, item, key]);
-  // The nearby school zone sign's limit, since the camera sat in its zone;
+  // The nearby speed display sign's limit, since the camera sat in its zone;
   // otherwise the by-law's.
   const limit = limitSign?.z.limit ?? item.limit ?? null;
   const threshold = limit ? limit + OVER : 60;
@@ -155,7 +155,7 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
     const signs = signsNear(item, school, radius);
     const cmp = signComparison(item, signs);
     return [radius, {
-      school: { before: cmp.before, after: cmp.after, points: cmp.series, cmp, signs, label: 'School zone signs' },
+      school: { before: cmp.before, after: cmp.after, points: cmp.series, cmp, signs, label: 'Speed display signs' },
       street: { before: sb, after: sa, points: streetPoints, edges: STREET_EDGES, label: 'Street counts' },
       sign: { before: mb, after: ma, points: signPoints, edges: SIGN_EDGES, label: 'Mobile signs' },
     }];
@@ -174,6 +174,7 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
   const usable = sources ? KINDS.filter((k) => sources[k].points.length) : [];
   const defaultSource = usable.find((k) => hasBoth(radius, k)) ?? usable[0];
   const [pick, setPick] = useState(null);
+  const [cumulative, setCumulative] = useState(false);
   const which = usable.includes(pick) ? pick : defaultSource;
   const src = which ? sources[which] : null;
 
@@ -207,7 +208,11 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
     return { ticks: halves, opts: { year: 'numeric', month: 'short' } };
   })();
 
-  const tickets = item.tickets.map((v, i) => ({ label: monthLabel(item.first + i, cameraEpoch), value: v }));
+  let running = 0;
+  const tickets = item.tickets.map((v, i) => {
+    running += v;
+    return { label: monthLabel(item.first + i, cameraEpoch), value: cumulative ? running : v };
+  });
   const nb = counted.filter((p) => p.period === 'before').length;
   const na = counted.filter((p) => p.period === 'after').length;
   const overLabel = limit ? `more than ${OVER} km/h over the ${limit} km/h limit` : `over ${threshold} km/h`;
@@ -307,16 +312,24 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
         <p className="text-sm" style={{ color: INK2 }}>No speed counts or speed signs on this street within {RADII[RADII.length - 1]} m of the camera, from while it was up or since.</p>
       )}
 
-      <Sub>Tickets by month · {item.total.toLocaleString()} in all</Sub>
-      <ResponsiveContainer width="100%" height={130}>
-        <BarChart data={tickets} margin={{ top: 4, right: 4, bottom: 0, left: -18 }} barCategoryGap={1}>
+      <div className="mt-5 mb-1.5">
+        <Segmented value={cumulative ? 'total' : 'month'} onChange={(v) => setCumulative(v === 'total')} options={[['month', 'By month'], ['total', 'Cumulative']]} />
+      </div>
+      <ResponsiveContainer width="100%" height={140}>
+        <BarChart data={tickets} margin={{ top: 4, right: 4, bottom: 0, left: 12 }} barCategoryGap={1}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="label" tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={24} />
-          <YAxis tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} />
+          <YAxis
+            tick={{ fontSize: 10, fill: INK3 }} tickLine={false} axisLine={false} width={48}
+            tickFormatter={(v) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v.toLocaleString())}
+            label={{ value: 'Tickets', angle: -90, position: 'left', offset: 0, style: { fontSize: 10, fill: INK3, textAnchor: 'middle' } }}
+          />
           <Tooltip
             cursor={{ fill: 'rgba(0,0,0,0.04)' }}
             content={({ active, payload }) => (active && payload?.length ? (
-              <div style={tooltipBox}><b>{payload[0].payload.label}</b>: {payload[0].value.toLocaleString()} tickets</div>
+              <div style={tooltipBox}>
+                <b>{payload[0].payload.label}</b>: {payload[0].value.toLocaleString()} tickets{cumulative ? ' so far' : ''}
+              </div>
             ) : null)}
           />
           <Bar dataKey="value" fill={BLUE} isAnimationActive={false} />

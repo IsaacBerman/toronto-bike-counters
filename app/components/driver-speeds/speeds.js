@@ -128,7 +128,7 @@ export function decodeMap(raw) {
   return { streets, school, mobile, cameras };
 }
 
-// A school sign's last 12 months of data, summed.
+// A speed display sign's last 12 months of data, summed.
 export function schoolRecent(sign, lastMonth) {
   let vol = 0; let o10 = 0; let o20 = 0; let p85w = 0; let p85vol = 0;
   for (const x of sign.months) {

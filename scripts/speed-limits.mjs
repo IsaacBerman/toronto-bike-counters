@@ -9,6 +9,8 @@
 import fs from 'node:fs';
 
 const SCHEDULES = new Set(['950-35', '950-45B']);
+// How far along the street an entry that couldn't be laid leaves unknown.
+const NEAR_STEPS = 12;
 const LOCAL_TYPES = new Set(['Local', 'Laneway', 'Pending', 'Access Road']);
 
 // The by-law file is one JSON object of about 1 GB, too big to parse whole.
@@ -136,6 +138,7 @@ export function layLimits(rules, segments, normStreet) {
   // Streets with an entry that couldn't be laid: elsewhere on them, a blank
   // may be that entry rather than the default.
   const missedStreets = new Set();
+  const missedSegments = new Set();
   for (const rule of rules) {
     const pair = crossStreets(rule.between);
     let street = (rule.linearId && byNameId.get(rule.linearId))
@@ -143,13 +146,33 @@ export function layLimits(rules, segments, normStreet) {
     // The neighbourhood areas are local streets only. Some list a local piece
     // that shares its name with an arterial ("Scarlett Rd, entire length").
     if (rule.schedule === '950-45B') street = street.filter((x) => LOCAL_TYPES.has(x.type));
-    const miss = () => {
+    const onStreet = new Set(street.map((s) => s.id));
+    // An entry that can't be laid leaves its stretch unknown. When one of its
+    // cross streets was found, that's the street within NEAR_STEPS segments
+    // of it; when neither was, the whole street.
+    const miss = (found = []) => {
       missed += 1;
-      for (const x of street) missedStreets.add(x.name);
-      missedStreets.add(normStreet(rule.street));
+      if (!found.length) {
+        for (const x of street) missedStreets.add(x.name);
+        missedStreets.add(normStreet(rule.street));
+        return;
+      }
+      const seen = new Set(found);
+      let frontier = [...found];
+      for (let step = 0; step < NEAR_STEPS && frontier.length; step += 1) {
+        const next = [];
+        for (const n of frontier) {
+          for (const x of atNode.get(n) || []) {
+            if (!onStreet.has(x.id)) continue;
+            missedSegments.add(x.id);
+            const m = x.from === n ? x.to : x.from;
+            if (!seen.has(m)) { seen.add(m); next.push(m); }
+          }
+        }
+        frontier = next;
+      }
     };
     if (!pair || !street.length) { miss(); continue; }
-    const onStreet = new Set(street.map((s) => s.id));
     const nodesOf = (cross) => {
       const names = new Set(variants(cross));
       const hits = new Set();
@@ -183,7 +206,7 @@ export function layLimits(rules, segments, normStreet) {
       A = new Set([first]);
       B = new Set(rest);
     }
-    if (!A.size || !B.size) { miss(); continue; }
+    if (!A.size || !B.size) { miss([...A, ...B]); continue; }
     // Walk the street from every A node until a B node turns up.
     const prev = new Map([...A].map((n) => [n, null]));
     let queue = [...A];
@@ -204,9 +227,9 @@ export function layLimits(rules, segments, normStreet) {
       }
       queue = next;
     }
-    if (!found) { miss(); continue; }
+    if (!found) { miss([...A, ...B]); continue; }
     laid += 1;
     for (let n = found; prev.get(n); n = prev.get(n)[0]) setLimit(prev.get(n)[1], rule);
   }
-  return { limits: out, laid, missed, missedStreets };
+  return { limits: out, laid, missed, missedStreets, missedSegments };
 }

@@ -294,13 +294,13 @@ async function loadLimits(segments) {
   const { url } = await resourceUrl(PKG.bylaws, (r) => r.format === 'JSON');
   const file = await download(url, 'bylaw-schedules.json');
   const rules = await readSpeedRules(file);
-  const { limits, laid, missed, missedStreets } = layLimits(rules, segments, normStreet);
+  const { limits, laid, missed, missedStreets, missedSegments } = layLimits(rules, segments, normStreet);
   console.log(`  ${rules.length} by-law entries, ${laid} placed, ${missed} not; ${limits.size} street segments`);
 
   const code = (seg) => {
     const l = limits.get(seg.id);
     if (l) return l.limit;
-    return DEFAULT_TYPES.has(seg.type) && !missedStreets.has(seg.name) ? -DEFAULT_LIMIT : 0;
+    return DEFAULT_TYPES.has(seg.type) && !missedStreets.has(seg.name) && !missedSegments.has(seg.id) ? -DEFAULT_LIMIT : 0;
   };
   const byId = new Map(segments.map((x) => [x.id, x]));
   // Grid of segments by the cells their points fall in, about 200 m a side.

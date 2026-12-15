@@ -14,7 +14,7 @@ import {
 
 const LAYERS = [
   ['street', 'Street speed counts'],
-  ['school', 'School zone signs'],
+  ['school', 'Speed display signs'],
   ['mobile', 'Mobile speed signs'],
   ['camera', 'Speed cameras'],
 ];
@@ -55,7 +55,7 @@ export default function DriverSpeedsContent({ summary }) {
   }, []);
 
   const lastMonth = summary.schoolLastMonth;
-  // Citywide school zone share 10+ over, for the camera panel's background line.
+  // Citywide speed display sign share 10+ over, for the camera panel's background line.
   const citywide = useMemo(() => summary.schoolMonthly
     .filter(([, signs]) => signs >= 50)
     .map(([m, , vol, o10]) => ({ m, share: o10 / vol })), [summary]);
@@ -140,7 +140,7 @@ export default function DriverSpeedsContent({ summary }) {
   });
 
   const item = selected ? byKey.get(selected) : null;
-  const kindLabel = { street: 'Street count', school: 'School zone sign', mobile: 'Mobile sign', camera: 'Former camera' };
+  const kindLabel = { street: 'Street count', school: 'Speed display sign', mobile: 'Mobile sign', camera: 'Former camera' };
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
@@ -250,7 +250,7 @@ export default function DriverSpeedsContent({ summary }) {
         <p className="text-xs mt-6" style={{ color: INK3 }}>
           Sources: City of Toronto Open Data,{' '}
           <a className="dd-link-accent" href={summary.sources.streets.url} target="_blank" rel="noopener noreferrer">speed counts</a>,{' '}
-          <a className="dd-link-accent" href={summary.sources.school.url} target="_blank" rel="noopener noreferrer">school zone signs</a>,{' '}
+          <a className="dd-link-accent" href={summary.sources.school.url} target="_blank" rel="noopener noreferrer">speed display signs</a>,{' '}
           <a className="dd-link-accent" href={summary.sources.mobile.url} target="_blank" rel="noopener noreferrer">mobile signs</a>,{' '}
           <a className="dd-link-accent" href={summary.sources.cameras.url} target="_blank" rel="noopener noreferrer">speed camera charges</a>,{' '}
           <a className="dd-link-accent" href={summary.sources.limits.url} target="_blank" rel="noopener noreferrer">speed limit by-law schedules</a>.

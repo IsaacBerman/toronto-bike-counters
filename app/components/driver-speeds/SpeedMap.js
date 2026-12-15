@@ -16,7 +16,7 @@ const STYLE = {
 const KIND_LABEL = {
   mobile: 'Mobile speed sign',
   street: 'Street speed count',
-  school: 'School zone sign',
+  school: 'Speed display sign',
   camera: 'Speed camera (removed)',
 };
 

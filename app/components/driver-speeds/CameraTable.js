@@ -18,7 +18,7 @@ const COLS = [
   { key: 'change', label: 'Change', value: (r) => r.change },
 ];
 
-// Every camera with school zone sign data on its street from both while it
+// Every camera with speed display sign data on its street from both while it
 // was up and after, at the smallest distance that has both.
 export default function CameraTable({ data, ward, wardNames, onSelect }) {
   const [all, setAll] = useState(false);
@@ -34,7 +34,7 @@ export default function CameraTable({ data, ward, wardNames, onSelect }) {
 
   return (
     <Panel
-      title={`Speed cameras: drivers 10+ km/h over the limit at the nearest school zone signs${ward ? `, Ward ${ward} ${wardNames[ward]}` : ''}`}
+      title={`Speed cameras: drivers 10+ km/h over the limit at the nearest speed display signs${ward ? `, Ward ${ward} ${wardNames[ward]}` : ''}`}
       controls={(
         <Segmented
           value={which}

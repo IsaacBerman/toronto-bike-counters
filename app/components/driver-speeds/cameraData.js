@@ -20,7 +20,7 @@ export function mentions(key, text) {
   return new RegExp(`\\b${k}\\b`, 'i').test(text);
 }
 
-// School sign months count from January 2017.
+// Speed display sign months count from January 2017.
 export function signMonth(day) {
   const d = dayDate(day);
   return (d.getUTCFullYear() - 2017) * 12 + d.getUTCMonth();
@@ -41,7 +41,7 @@ export function cameraTimes(item) {
   };
 }
 
-// Permanent school zone signs on the camera's street, within `radius`.
+// Permanent speed display signs on the camera's street, within `radius`.
 export function signsNear(item, school, radius) {
   const key = streetKey(item.name);
   return school.filter((z) => z.months.length
@@ -97,7 +97,7 @@ export function cameraSignSummary(item, school) {
 // these is the day before.
 export const atBan = (item) => cameraTimes(item).removed >= BAN_DAY - 1;
 
-// School zone signs on the same street as a camera removed at the ban
+// Speed display signs on the same street as a camera removed at the ban
 // (within 400 m) against signs more than 1 km from any camera, over the same
 // calendar months a year apart. Only signs with data in both years, so the
 // two groups hold the same signs throughout.

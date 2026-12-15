@@ -54,7 +54,7 @@ export function SchoolTrend({ summary }) {
     })), [summary]);
   const hasCameraLine = data.some((d) => d.label === CAMERAS_OFF);
   return (
-    <Panel title="School zone signs, citywide: drivers over the limit by month">
+    <Panel title="Speed display signs, citywide: drivers over the limit by month">
       <ResponsiveContainer width="100%" height={280}>
         <LineChart data={data} margin={{ top: 22, right: 12, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
@@ -138,8 +138,8 @@ export function Rankings({ data, ward, wardNames, lastMonth, onSelect }) {
   const shown = all ? rows : rows.slice(0, SHOW);
   return (
     <Panel
-      title={`${tab === 'school' ? 'School zone signs' : 'Street speed counts'}${ward ? `, Ward ${ward} ${wardNames[ward]}` : ''}`}
-      controls={<Segmented value={tab} onChange={(v) => { setTab(v); setAll(false); }} options={[['school', 'School zone signs'], ['streets', 'Street counts']]} />}
+      title={`${tab === 'school' ? 'Speed display signs' : 'Street speed counts'}${ward ? `, Ward ${ward} ${wardNames[ward]}` : ''}`}
+      controls={<Segmented value={tab} onChange={(v) => { setTab(v); setAll(false); }} options={[['school', 'Speed display signs'], ['streets', 'Street counts']]} />}
     >
       <p className="text-xs mb-2" style={{ color: INK3 }}>
         {tab === 'school'
@@ -222,7 +222,7 @@ export function CameraTickets({ summary }) {
 
 const WARD_COLS = [
   { key: 'n', label: 'Ward', left: true, value: (w) => w[0] },
-  { key: 'o10', label: 'School zones: 10+ over', value: (w) => w[2] },
+  { key: 'o10', label: 'Speed display signs: 10+ over', value: (w) => w[2] },
   { key: 'signs', label: 'Signs', value: (w) => w[1] },
   { key: 'street85', label: 'Street counts: median 85th', value: (w) => w[4] },
   { key: 'nStreet', label: 'Counts', value: (w) => w[3] },
@@ -260,7 +260,7 @@ export function WardTable({ summary, ward, onWard }) {
         </table>
       </div>
       <p className="text-xs mt-2" style={{ color: INK3 }}>
-        School zones: last 12 months. Street counts and mobile signs: last 3 years. Click a ward to filter the page.
+        Speed display signs: last 12 months. Street counts and mobile signs: last 3 years. Click a ward to filter the page.
       </p>
     </Panel>
   );

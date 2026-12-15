@@ -76,7 +76,7 @@ function SchoolDetail({ item, wardNames, lastMonth, schoolEpoch, cameras }) {
   const over10 = item.limit + 10;
   return (
     <>
-      <Head title={item.name} kind="School zone speed sign" ward={item.ward} wardNames={wardNames} />
+      <Head title={item.name} kind="Speed display sign" ward={item.ward} wardNames={wardNames} />
       <p className="text-xs mb-3" style={{ color: INK2 }}>
         {item.address}{item.dir ? `, ${item.dir}` : ''} · Limit listed for this sign: <b>{item.limit} km/h</b>
         {item.end >= 0 ? ` · Removed ${fmtDay(item.end)}` : ''}

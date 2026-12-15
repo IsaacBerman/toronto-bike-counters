@@ -5,7 +5,7 @@ import DriverSpeedsContent from '../components/driver-speeds/DriverSpeedsContent
 import summary from '../../public/speeding/summary.json';
 
 const DESCRIPTION =
-  'How fast drivers go on Toronto streets: City speed counts, school zone and mobile speed signs, '
+  'How fast drivers go on Toronto streets: City speed counts, permanent and mobile speed display signs, '
   + 'and speed camera tickets, on one map.';
 
 export const metadata = {

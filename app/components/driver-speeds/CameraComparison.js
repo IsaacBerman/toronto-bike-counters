@@ -24,7 +24,7 @@ export default function CameraComparison({ data, epoch }) {
   const th = 'py-1.5 px-2 font-bold text-right';
 
   return (
-    <Panel title="School zone signs near speed cameras and far from them: drivers 10+ km/h over the limit">
+    <Panel title="Speed display signs near speed cameras and far from them: drivers 10+ km/h over the limit">
       <div className="overflow-x-auto mb-3">
         <table className="w-full text-xs tabular-nums">
           <thead>
