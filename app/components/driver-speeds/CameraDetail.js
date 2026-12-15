@@ -175,6 +175,14 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
   const which = usable.includes(pick) ? pick : defaultSource;
   const src = which ? sources[which] : null;
 
+  // The distance choice only shows when it changes what's on screen: the
+  // shown source has different data at some other distance that has data.
+  const footprint = (r) => {
+    const x = byRadius[r][which];
+    return which === 'school' ? x.signs.map((z) => z.key).join() : x.points.map((q) => `${q.key}@${q.day}`).join();
+  };
+  const radiusMatters = !!which && new Set(radii.map(footprint)).size > 1;
+
   const counted = src && which !== 'school' ? src.points : [];
   const yAxis = shareAxis(counted.map((p) => p.share));
 
@@ -215,9 +223,11 @@ export default function CameraDetail({ item, cameraEpoch, schoolEpoch, citywide,
       {src ? (
         <>
           <div className="flex flex-col items-start gap-1.5 mb-2">
-            <p className="text-xs font-bold" style={{ color: INK3 }}>Speeds on this street within</p>
+            <p className="text-xs font-bold" style={{ color: INK3 }}>Speeds on this street within{radiusMatters ? '' : ` ${radius} m`}</p>
             <div className="flex flex-wrap gap-1.5">
-              <Segmented value={radius} onChange={setPickRadius} options={RADII.map((r) => [r, `${r} m`, !radii.includes(r)])} />
+              {radiusMatters && (
+                <Segmented value={radius} onChange={setPickRadius} options={RADII.map((r) => [r, `${r} m`, !radii.includes(r)])} />
+              )}
               {usable.length > 1 && (
                 <Segmented value={which} onChange={setPick} options={usable.map((k) => [k, sources[k].label])} />
               )}

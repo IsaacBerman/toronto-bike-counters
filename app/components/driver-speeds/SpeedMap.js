@@ -47,6 +47,21 @@ export default function SpeedMap({ points, selected, onSelect, focus, fitTo }) {
       map.fitBounds(TORONTO);
       addBasemap(L, map);
       layerRef.current = L.layerGroup().addTo(map);
+      // Hover labels: one at a time, none while the map moves, and none left
+      // behind when the cursor leaves the map. Points don't always hear that
+      // the mouse left while the map slides under it, so without this the
+      // labels pile up.
+      // "Moving" runs from the start of a drag or zoom to the end of the
+      // glide after letting go, while points slide under a still cursor.
+      const closeAll = () => layerRef.current?.eachLayer((l) => l.closeTooltip());
+      let moving = false;
+      map.on('movestart zoomstart', () => { moving = true; closeAll(); });
+      map.on('moveend zoomend', () => { moving = false; });
+      map.on('tooltipopen', (e) => {
+        if (moving) { map.closeTooltip(e.tooltip); return; }
+        layerRef.current?.eachLayer((l) => { if (l.getTooltip() !== e.tooltip) l.closeTooltip(); });
+      });
+      map.getContainer().addEventListener('mouseleave', closeAll);
       mapRef.current = map;
       setReady(true);
     });
@@ -78,7 +93,9 @@ export default function SpeedMap({ points, selected, onSelect, focus, fitTo }) {
           `<b>${p.name}</b><br><span style="color:#57554b">${KIND_LABEL[kind]}</span>${speed}`,
           { direction: 'top', offset: [0, -4] },
         );
-        marker.on('click', () => onSelect(p.key));
+        // A click selects; it doesn't pin the label open.
+        marker.off('click', marker._openTooltip, marker);
+        marker.on('click', () => { marker.closeTooltip(); onSelect(p.key); });
         marker.addTo(layer);
       }
     }
