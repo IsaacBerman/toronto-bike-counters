@@ -146,7 +146,6 @@ export default function DriverSpeedsContent({ summary }) {
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
       <div className="container mx-auto px-4 max-w-6xl pt-4 pb-12">
         <h1 className="dd-title text-4xl sm:text-5xl mb-6" style={{ color: INK }}>Toronto Driver Speeds</h1>
-        <h2 className="dd-title text-3xl sm:text-4xl mb-3" style={{ color: INK }}>Speeds on your street</h2>
 
         <div
           ref={mapSection}
