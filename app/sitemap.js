@@ -1,6 +1,7 @@
 import { getLatestDay } from './lib/slow-zones/db';
 import visionZero from '../public/vision-zero-ksi.json';
 import tmc from '../public/tmc-counts.json';
+import speeding from '../public/speeding/summary.json';
 import modeShare from '../public/tts/mode-share.json';
 import mayor2026 from '../public/elections/mayor-2026.json';
 
@@ -38,6 +39,7 @@ export default async function sitemap() {
     { path: '', priority: 1, changeFrequency: 'weekly' },
     { path: '/slow-zones', priority: 0.9, changeFrequency: 'daily', lastModified: await slowZonesDay() },
     { path: '/vision-zero', priority: 0.9, changeFrequency: 'weekly', lastModified: visionZero.builtAt },
+    { path: '/driver-speeds', priority: 0.9, changeFrequency: 'monthly', lastModified: speeding.builtAt },
     { path: '/bike-counters', priority: 0.9, changeFrequency: 'daily', lastModified: yesterdayInToronto() },
     { path: '/intersection-counts', priority: 0.8, changeFrequency: 'monthly', lastModified: tmc.generated },
     { path: '/elections', priority: 0.9, changeFrequency: 'daily', lastModified: mayor2026.generated },

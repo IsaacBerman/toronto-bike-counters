@@ -278,6 +278,27 @@ const ICONS = {
     rect(21, 24, 1, 1, 'y');
   },
 
+  // A speedometer with the needle near the red.
+  driverSpeeds: ({ disc, shape, line }) => {
+    disc(16, 16, 14, 'd');
+    disc(16, 16, 11.5, 'w');
+    // Screen angles, y down: the dial sweeps clockwise from bottom left
+    // (135°) over the top to bottom right (405°, i.e. 45°).
+    const deg = (x, y) => (Math.atan2(y - 16, x - 16) * 180) / Math.PI;
+    shape((x, y) => {
+      const d = Math.hypot(x - 16, y - 16);
+      const a = deg(x, y);
+      return d <= 11.5 && d > 8.5 && a > -15 && a < 45;
+    }, 'r');
+    for (let a = 135; a <= 405; a += 45) {
+      const r = (a * Math.PI) / 180;
+      line(Math.round(16 + Math.cos(r) * 8), Math.round(16 + Math.sin(r) * 8), Math.round(16 + Math.cos(r) * 10), Math.round(16 + Math.sin(r) * 10), 'k');
+    }
+    line(16, 16, 24, 10, 'o', 2);
+    disc(16.5, 16.5, 2.2, 'k');
+    shape((x, y) => y > 25 && Math.hypot(x - 16, y - 16) <= 11.5, 'l');
+  },
+
   // A film-reel camcorder.
   videoCounter: ({ rect, disc, ring, shape }) => {
     disc(9, 7, 5, 'd'); disc(20, 7, 5, 'd');

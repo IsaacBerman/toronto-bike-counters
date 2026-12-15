@@ -13,6 +13,7 @@ const PAGES = [
   { key: 'intersection-counts', href: '/intersection-counts', label: 'Intersection Counts' },
   { key: 'slow-zones', href: '/slow-zones', label: 'TTC Slow Zones' },
   { key: 'vision-zero', href: '/vision-zero', label: 'Vision Zero' },
+  { key: 'driver-speeds', href: '/driver-speeds', label: 'Driver Speeds' },
   { key: 'elections', href: '/elections', label: 'Election Results' },
   { key: 'building-age', href: '/building-age', label: 'Building Age' },
   { key: 'transform-toronto', href: '/transform-toronto', label: 'Transform Toronto' },

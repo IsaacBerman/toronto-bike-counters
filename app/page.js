@@ -25,6 +25,7 @@ const PROJECTS = [
   { href: '/transform-toronto', title: 'TransformTO Tracking', preview: 'transformToronto' },
   { href: '/slow-zones', title: 'TTC Slow Zones', preview: 'slowZones' },
   { href: '/vision-zero', title: 'Toronto Vision Zero Dashboard', preview: 'visionZero' },
+  { href: '/driver-speeds', title: 'Toronto Driver Speeds', preview: 'driverSpeeds' },
   { href: '/building-age', title: 'Toronto Building Age', preview: 'buildingAge' },
   { href: '/council-boards', title: 'Toronto Council Appointments', preview: 'councilBoards' },
   { href: '/downtown-definer', title: 'Where is Downtown?', preview: 'downtownDefiner' },
