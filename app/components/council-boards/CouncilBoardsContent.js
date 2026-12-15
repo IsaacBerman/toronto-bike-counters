@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import data from './data.json';
+import AdSlot from '../ad-slot';
+import { BETWEEN_AD_SLOT } from '../ad-slots';
 
 // data.json is exported from the 2027.ST1.1 appointments adopted on
 // November 19, 2026 and the members' preference table (Attachment 1). Survey
@@ -461,13 +463,17 @@ export default function CouncilBoardsContent() {
           </div>
         )}
 
-        {view === 'boards' && !chosenBoard && grouped.map(([category, boards]) => (
-          <div key={category} className="mb-10">
-            <h2 className="dd-kicker mb-3" style={{ color: 'var(--ink-3)' }}>{category}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {boards.map((b) => <BoardCard key={b.slug} board={b} onPick={pick} highlight={member} />)}
+        {view === 'boards' && !chosenBoard && grouped.map(([category, boards], i) => (
+          <Fragment key={category}>
+            <div className="mb-10">
+              <h2 className="dd-kicker mb-3" style={{ color: 'var(--ink-3)' }}>{category}</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {boards.map((b) => <BoardCard key={b.slug} board={b} onPick={pick} highlight={member} />)}
+              </div>
             </div>
-          </div>
+            {/* One ad, between the first category and the next. */}
+            {i === 0 && grouped.length > 1 && <AdSlot slot={BETWEEN_AD_SLOT} format="horizontal" inline />}
+          </Fragment>
         ))}
 
         {view === 'members' && (
