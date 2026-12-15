@@ -11,9 +11,11 @@ const NO_ADS = ['/admin', '/plow', '/family-feud/admin'];
 // One AdSense unit. The loader script is in app/layout.js.
 // `inline` puts it inside a page's own container, between sections, instead
 // of in a full-width band of its own like the footer ad.
-export default function AdSlot({ slot, format = 'auto', inline = false, label = 'Advertisement' }) {
+// `skip` lists more pages where this particular slot stays out.
+export default function AdSlot({ slot, format = 'auto', inline = false, skip = [], label = 'Advertisement' }) {
   const pathname = usePathname() || '/';
   if (NO_ADS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  if (skip.includes(pathname)) return null;
   // Keyed by path: client-side navigation keeps the layout mounted, and an
   // <ins> AdSense has already filled can't be filled again, so each page gets
   // a fresh one.

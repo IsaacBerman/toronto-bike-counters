@@ -10,6 +10,8 @@ import HourlyBarChart from './hourlyBarChart';
 import StationMap, { STATION_BANDS, STATION_OUTLINE } from './stationMap';
 import StationDetail from './stationDetail';
 import TripTypeBreakdownChart from './tripTypeBreakdownChart';
+import AdSlot from './ad-slot';
+import { FOOTER_AD_SLOT } from './ad-slots';
 
 // Leaflet and the counter coordinates are only needed once a permanent counter
 // is selected, which is never the case on the default Bike Share view.
@@ -595,6 +597,8 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
             />
           </div>
         )}
+
+        <AdSlot slot={FOOTER_AD_SLOT} inline />
 
         {/* Attribution Card */}
         <div className="mt-8">

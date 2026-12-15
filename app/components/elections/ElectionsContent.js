@@ -10,6 +10,8 @@ import { useLiveResults, liveDatasets } from './live';
 import { computeNeedle, Needle, NEEDLE } from './needle';
 import { applyIncumbents } from './incumbents';
 import { uncoverLink } from '../link-cover';
+import AdSlot from '../ad-slot';
+import { FOOTER_AD_SLOT } from '../ad-slots';
 
 const ElectionMap = dynamic(() => import('./ElectionMap'), {
   ssr: false,
@@ -831,6 +833,8 @@ export default function ElectionsContent({ preview = {} }) {
             )}
           </div>
         </div>
+
+        <AdSlot slot={FOOTER_AD_SLOT} inline />
 
         <div className="mt-8 dd-panel p-6 text-sm" style={{ color: 'var(--ink-2)' }}>
           <p>

@@ -5,6 +5,8 @@ import dynamic from 'next/dynamic';
 import IntersectionModeChart from './IntersectionModeChart';
 import { uncoverLink } from '../link-cover';
 import { MODES, peakTotals, fullTotals, sum, fmt, fmtDate, isModeOn, describeModes } from './modes';
+import AdSlot from '../ad-slot';
+import { FOOTER_AD_SLOT } from '../ad-slots';
 
 // If the full data fails to load, only the map says so: the rest of the page
 // (the server-rendered default intersection) stays, so a failed download
@@ -250,6 +252,8 @@ export default function IntersectionCountsContent({ preview }) {
             </div>
           )}
         </div>
+
+        <AdSlot slot={FOOTER_AD_SLOT} inline />
 
         <div className="mt-8 dd-panel p-6">
           <p className="text-sm" style={{ color: 'var(--ink-2)' }}>

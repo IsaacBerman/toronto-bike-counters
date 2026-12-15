@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import data from './data.json';
 import AdSlot from '../ad-slot';
-import { BETWEEN_AD_SLOT } from '../ad-slots';
+import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
 
 // data.json is exported from the 2027.ST1.1 appointments adopted on
 // November 19, 2026 and the members' preference table (Attachment 1). Survey
@@ -504,6 +504,8 @@ export default function CouncilBoardsContent() {
               : <p style={{ color: 'var(--ink-2)' }}>Pick a member of council to see their seats.</p>}
           </>
         )}
+
+        <AdSlot slot={FOOTER_AD_SLOT} inline />
 
         <p className="text-xs mt-10" style={{ color: 'var(--ink-3)' }}>
           Sources: <a className="dd-link-accent" href={data.source} target="_blank" rel="noreferrer">2027.ST1.1</a>,

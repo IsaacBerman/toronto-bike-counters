@@ -9,7 +9,7 @@ import { LINES, segmentsBetween, spanBetween, segmentLabel } from '../../lib/slo
 import { VALUE_OF_TIME, zoneDailyRiders } from '../../lib/slow-zones/ridership';
 import { addBasemap } from '../../lib/basemap';
 import AdSlot from '../ad-slot';
-import { BETWEEN_AD_SLOT } from '../ad-slots';
+import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
 
 const ACCENT = '#e8590c';
 const INK = '#16150f';
@@ -830,7 +830,7 @@ export default function SlowZonesContent({ initialHistory = null }) {
 
             <AdSlot slot={BETWEEN_AD_SLOT} format="horizontal" inline />
 
-            <div className="dd-panel-ruled p-4 overflow-x-auto">
+            <div className="dd-panel-ruled p-4 mt-6 overflow-x-auto">
               <h3 className="font-bold text-sm mb-3" style={{ color: INK }}>
                 All zones — {selectedDay ? formatDay(selectedDay) : ''}
               </h3>
@@ -903,6 +903,8 @@ export default function SlowZonesContent({ initialHistory = null }) {
                 </tbody>
               </table>
             </div>
+
+            <AdSlot slot={FOOTER_AD_SLOT} inline />
 
             <div className="dd-panel-ruled p-4 mt-6 text-xs leading-relaxed" style={{ color: INK2 }}>
               <h3 className="font-bold text-sm mb-2" style={{ color: INK }}>

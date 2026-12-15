@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AdSlot from '../ad-slot';
-import { BETWEEN_AD_SLOT } from '../ad-slots';
+import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
 import SpeedMap from './SpeedMap';
 import Detail from './Detail';
 import { Panel, Segmented, SchoolTrend, Rankings, CameraTickets, WardTable } from './Sections';
@@ -264,6 +264,8 @@ export default function DriverSpeedsContent({ summary }) {
           <WardTable summary={summary} ward={ward} onWard={setWard} />
           <CameraTickets summary={summary} />
         </div>
+
+        <AdSlot slot={FOOTER_AD_SLOT} inline />
 
         <Panel title="About the data" className="mt-6">
           <div className="text-xs flex flex-col gap-2" style={{ color: INK2 }}>

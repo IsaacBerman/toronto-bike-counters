@@ -9,7 +9,7 @@ import { X } from 'lucide-react';
 import { addBasemap } from '../../lib/basemap';
 import HatchPattern from '../hatch';
 import AdSlot from '../ad-slot';
-import { BETWEEN_AD_SLOT } from '../ad-slots';
+import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
 
 const INK = '#16150f';
 const INK2 = '#57554b';
@@ -941,6 +941,8 @@ export default function VisionZeroContent({ data: raw }) {
                   : ''}
               </p>
             </Panel>
+
+            <AdSlot slot={FOOTER_AD_SLOT} inline />
 
             <p className="text-xs" style={{ color: INK3 }}>
               Counts people, not collisions. Source: Toronto Police Service KSI data via{' '}

@@ -12,6 +12,8 @@ import {
   LabelList,
   ReferenceLine,
 } from 'recharts';
+import AdSlot from '../ad-slot';
+import { FOOTER_AD_SLOT } from '../ad-slots';
 import {
   MODE_GROUPS,
   GROUP_BY_ID,
@@ -425,6 +427,8 @@ export default function TravelExplorer({ initialData = null }) {
             )}
           </div>
         </div>
+
+        <AdSlot slot={FOOTER_AD_SLOT} inline />
 
         {/* Source */}
         <p className="text-xs mt-6 leading-relaxed" style={{ color: INK3 }}>
