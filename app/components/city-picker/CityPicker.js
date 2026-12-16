@@ -98,7 +98,25 @@ export default function CityPicker({ onCity, label = 'Choose a city' }) {
     return list;
   })();
   const q = normalizeText(query.trim());
-  const filteredCities = q ? cityList.filter((c) => normalizeText(c.label).includes(q)) : cityList;
+  // Best matches first: the city's own name equal to what's typed, then names
+  // starting with it, then anything else containing it. Otherwise "new york"
+  // lists dozens of places in New York State before New York City.
+  const matchRank = (c) => {
+    const label = normalizeText(c.label);
+    const name = label.split(',')[0].trim();
+    if (name === q) return 0;
+    if (name.startsWith(q)) return 1;
+    if (label.startsWith(q)) return 2;
+    if (name.includes(q)) return 3;
+    return 4;
+  };
+  const filteredCities = q
+    ? cityList
+        .filter((c) => normalizeText(c.label).includes(q))
+        .map((c) => [matchRank(c), c])
+        .sort((a, b) => a[0] - b[0])
+        .map(([, c]) => c)
+    : cityList;
   // Hide a geocoder suggestion only if that exact city is already added (matched
   // by the slug its full query would produce) — so "Portland, Maine" still shows
   // even when "Portland, Oregon" exists.
