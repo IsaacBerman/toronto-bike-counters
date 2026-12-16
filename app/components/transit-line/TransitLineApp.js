@@ -406,12 +406,9 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
       <div className="container mx-auto px-4 max-w-4xl lg:max-w-6xl pt-4 pb-10">
         <div className="mb-6">
-          <h1 className="dd-title text-4xl sm:text-5xl mb-2" style={{ color: 'var(--ink)' }}>
+          <h1 className="dd-title text-4xl sm:text-5xl" style={{ color: 'var(--ink)' }}>
             {lineTitle(term?.word || GENERIC_TITLE_WORD)}
           </h1>
-          <p className="text-base max-w-2xl leading-relaxed" style={{ color: 'var(--ink-2)' }}>
-            Draw where you think the city&apos;s next {sentenceWord} line should go.
-          </p>
         </div>
 
         {process.env.NODE_ENV !== 'production' && (
@@ -453,8 +450,8 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                 </div>
               </div>
               <p className="text-sm" style={{ color: 'var(--ink-2)' }}>
-                Tap the map to place stations, from one end of the line to the other. Drag a station to move
-                it. Existing rail lines are shown faintly.
+                Tap the map to place stations along where you think the next {sentenceWord} line should be.
+                Drag a station to move it.
               </p>
               <LineMap
                 mode="drawing"
