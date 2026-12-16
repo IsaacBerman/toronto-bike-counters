@@ -99,16 +99,32 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
   }, []);
 
   // The rail overlay keeps its colours while drawing, where telling existing
-  // subway lines from mainline rail matters. On the results map it turns dark
-  // grey: OpenRailwayMap draws mainline rail in orange, which reads as one
-  // more submitted line under the heatmap. Dark grey still stands apart from
-  // the basemap's white and pale grey roads.
+  // subway lines from mainline rail matters. On the results map it's tinted
+  // one blue-slate instead: OpenRailwayMap draws mainline rail in orange,
+  // which reads as one more submitted line under the heatmap, and blue is
+  // both the opposite of the heat colours and clearly not the basemap's grey
+  // roads. Zoomed in, where the overlay is mostly streetcar tracks down the
+  // middle of streets, the tint gets stronger so the tracks still stand out.
   useEffect(() => {
+    const map = leafletMapRef.current;
     const rail = railLayerRef.current;
-    if (!rail) return;
-    const heat = mode === 'heat';
-    rail.setOpacity(heat ? 0.22 : 0.3);
-    rail.getContainer().style.filter = heat ? 'grayscale(1) brightness(0.75)' : '';
+    if (!map || !rail) return undefined;
+    const tint = 'grayscale(1) sepia(1) hue-rotate(175deg)';
+    function style() {
+      if (mode !== 'heat') {
+        rail.setOpacity(0.3);
+        rail.getContainer().style.filter = '';
+        return;
+      }
+      const close = map.getZoom() >= 13.5;
+      rail.setOpacity(close ? 0.45 : 0.35);
+      rail.getContainer().style.filter = close
+        ? `${tint} saturate(3) brightness(0.65)`
+        : `${tint} saturate(2.2) brightness(0.8)`;
+    }
+    style();
+    map.on('zoomend', style);
+    return () => map.off('zoomend', style);
   }, [mode, mapReady]);
 
   // Boundary + fit.
