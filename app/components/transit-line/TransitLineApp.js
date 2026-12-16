@@ -640,7 +640,6 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
               </div>
 
               <p className="text-xs -mt-1" style={{ color: 'var(--ink-3)' }}>
-                The more people drew a line along the same route, the darker it gets.{' '}
                 <span className="dd-hover-only">Hover over</span>
                 <span className="dd-touch-only">Tap</span> a line to see the share of lines that pass there.
                 {sampled && ` Drawn from an even sample of ${results.entries.length.toLocaleString()} of ${total.toLocaleString()} lines.`}
