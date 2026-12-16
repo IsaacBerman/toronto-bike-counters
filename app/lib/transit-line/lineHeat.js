@@ -157,7 +157,8 @@ function smooth(counts, width, height) {
 //   overlap. The blur is measured in "lines near here" (1 at a lone stroke's
 //   centre), and fades in between one and two, so a lone stroke never widens
 //   and any overlap spreads into a wider band, on a map of 8 lines or 5,000.
-// - Colour follows (share of the busiest spot) ^ 0.4. A straight share left
+// - Colour follows (share of the busiest spot, counted as at least MIN_SCALE
+//   lines) ^ 0.4. A straight share left
 //   every corridor but the top one the same pale colour; a log scale made
 //   every corridor look like the favourite. The busiest 15% is oxblood.
 // - Busier spots are drawn more solidly, so colours don't wash out.
@@ -167,6 +168,12 @@ function smooth(counts, width, height) {
 //   fade further: with thousands of lines, scribbles otherwise haze the city.
 const CURVE = 0.4;
 const NOISE_FLOOR = 1 / 400;
+// The scale never treats fewer than this many overlapping lines as the
+// busiest spot. Without it, a map of a dozen different ideas paints every lone
+// line strong red and the places where two lines merely cross turn darkest. With
+// it, a lone line stays orange and the deepest red needs about six lines on the
+// same route. Maps with real corridors are unchanged.
+const MIN_SCALE = 8;
 // Centre value of one stroke after a blur as wide as the stroke:
 // erf(1 / (2 * sqrt(2))).
 const SINGLE_PEAK = 0.3829;
@@ -184,6 +191,7 @@ export function paintCounts(counts, width, height, total, strokePx) {
     if (v[p] > max) max = v[p];
   }
   if (!max) return image;
+  max = Math.max(max, MIN_SCALE);
   const floor = total * NOISE_FLOOR;
   const lone = Math.min(1, Math.max(0, (total - 10) / 90));
   const out = image.data;
