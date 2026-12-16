@@ -115,6 +115,16 @@ function IngestPanel({ ingest, cell }) {
   );
 }
 
+// Table columns that can be sorted, in display order.
+const SORT_COLUMNS = [
+  { key: 'name', label: 'Name (stored)', value: (c) => c.name || '' },
+  { key: 'display', label: 'Display name (shown to users)', value: (c) => c.label || deriveDisplay(c.name) },
+  { key: 'slug', label: 'Slug', value: (c) => c.slug },
+  { key: 'submissions', label: 'Subs', numeric: true, value: (c) => Number(c.submissions) || 0 },
+  { key: 'live', label: 'Live subs', numeric: true, value: (c) => Number(c.live_submissions) || 0 },
+  { key: 'subway', label: 'Subway subs', numeric: true, value: (c) => Number(c.subway_submissions) || 0 },
+];
+
 export default function AdminPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -124,6 +134,7 @@ export default function AdminPage() {
   const [mergeTo, setMergeTo] = useState('');
   const [notice, setNotice] = useState(null);
   const [drafts, setDrafts] = useState({});
+  const [sort, setSort] = useState({ key: 'submissions', dir: 'desc' });
 
   async function load() {
     setError(null);
@@ -163,9 +174,24 @@ export default function AdminPage() {
 
   const cities = data?.cities || [];
   const f = filter.trim().toLowerCase();
-  const shown = f
+  const filtered = f
     ? cities.filter((c) => c.slug.includes(f) || (c.name || '').toLowerCase().includes(f))
     : cities;
+  const column = SORT_COLUMNS.find((col) => col.key === sort.key) || SORT_COLUMNS[3];
+  const shown = [...filtered].sort((a, b) => {
+    const x = column.value(a);
+    const y = column.value(b);
+    const cmp = column.numeric ? x - y : String(x).localeCompare(String(y));
+    return sort.dir === 'asc' ? cmp : -cmp;
+  });
+  // Text columns start A to Z, counts start biggest first; clicking again flips.
+  function sortBy(col) {
+    setSort((s) =>
+      s.key === col.key
+        ? { key: col.key, dir: s.dir === 'asc' ? 'desc' : 'asc' }
+        : { key: col.key, dir: col.numeric ? 'desc' : 'asc' }
+    );
+  }
 
   const cell = { padding: '6px 10px', borderBottom: '1px solid var(--line)', textAlign: 'left', fontSize: '13px' };
 
@@ -226,12 +252,19 @@ export default function AdminPage() {
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={{ ...cell, fontWeight: 700 }}>Name (stored)</th>
-                    <th style={{ ...cell, fontWeight: 700 }}>Display name (shown to users)</th>
-                    <th style={{ ...cell, fontWeight: 700 }}>Slug</th>
-                    <th style={{ ...cell, fontWeight: 700 }}>Subs</th>
-                    <th style={{ ...cell, fontWeight: 700 }}>Live subs</th>
-                    <th style={{ ...cell, fontWeight: 700 }}>Subway subs</th>
+                    {SORT_COLUMNS.map((col) => (
+                      <th
+                        key={col.key}
+                        style={{ ...cell, fontWeight: 700, cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                        onClick={() => sortBy(col)}
+                        aria-sort={sort.key === col.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      >
+                        {col.label}
+                        <span style={{ color: sort.key === col.key ? 'var(--ink)' : 'var(--ink-3)', marginLeft: '4px' }}>
+                          {sort.key === col.key ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}
+                        </span>
+                      </th>
+                    ))}
                     <th style={{ ...cell, fontWeight: 700 }}>Actions</th>
                   </tr>
                 </thead>
