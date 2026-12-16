@@ -117,7 +117,7 @@ export async function renderShareCard({ cityName, titleWord = 'Subway', boundary
     });
   }
 
-  drawFrame(ctx, W, H, `Based on ${lineCount} line${lineCount === 1 ? '' : 's'}`);
+  drawFrame(ctx, W, H, `Based on ${lineCount} submission${lineCount === 1 ? '' : 's'}`);
   await drawLineHeader(ctx, titleWord, cityName);
   return canvas;
 }

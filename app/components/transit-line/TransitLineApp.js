@@ -563,7 +563,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                 <h2 className="dd-title text-lg" style={{ color: 'var(--ink)' }}>
                   {selectedCity.name}
                   <span className="font-mono font-normal text-sm ml-2" style={{ color: 'var(--ink-3)' }}>
-                    {total} line{total === 1 ? '' : 's'}
+                    {total} submission{total === 1 ? '' : 's'}
                   </span>
                 </h2>
                 <div className="flex items-center gap-3">
