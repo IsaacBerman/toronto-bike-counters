@@ -38,6 +38,14 @@ export function strokeWidthPx(metersPerPixel) {
   return Math.max(4, Math.min(14, 150 / metersPerPixel));
 }
 
+// Station view: how far from a spot a station counts as "here". About two
+// blocks: wide enough that stops a few doors apart agree, narrow enough that
+// neighbouring downtown stations stay separate.
+export const STATION_RADIUS_M = 250;
+export function stationRadiusPx(metersPerPixel) {
+  return Math.max(2, STATION_RADIUS_M / metersPerPixel);
+}
+
 export function metersPerPixelAt(lat, zoom) {
   return (40075016.686 * Math.cos((lat * Math.PI) / 180)) / 2 ** (zoom + 8);
 }
@@ -45,6 +53,38 @@ export function metersPerPixelAt(lat, zoom) {
 // lines: [[lng, lat], ...][]; project(lng, lat) -> [x, y] in canvas pixels.
 // Returns { counts: Uint16Array(width * height), max }.
 export function accumulateLines(lines, width, height, project, lineWidth) {
+  return accumulate(lines, width, height, (ctx, line) => {
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    line.forEach(([lng, lat], k) => {
+      const [x, y] = project(lng, lat);
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  });
+}
+
+// The station view. Every point of a line is a station someone tapped, so each
+// line's stations are drawn as discs of `radius` px and filled as ONE path:
+// overlapping discs from the same line fill once, so a pixel's count is the
+// number of lines with a station within that radius, and one person's
+// closely spaced stops can't make a hot spot alone.
+export function accumulateStations(lines, width, height, project, radius) {
+  return accumulate(lines, width, height, (ctx, line) => {
+    ctx.beginPath();
+    for (const [lng, lat] of line) {
+      const [x, y] = project(lng, lat);
+      ctx.moveTo(x + radius, y);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  });
+}
+
+function accumulate(lines, width, height, draw) {
   const counts = new Uint16Array(width * height);
   if (!lines.length || width <= 0 || height <= 0) return { counts, max: 0 };
 
@@ -57,22 +97,15 @@ export function accumulateLines(lines, width, height, project, lineWidth) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, width, height);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.lineWidth = lineWidth;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
 
     const end = Math.min(lines.length, start + BATCH);
     for (let i = start; i < end; i++) {
       const line = lines[i];
       if (!line || line.length < 2) continue;
-      ctx.strokeStyle = CHANNEL_STYLES[Math.floor((i - start) / PER_CHANNEL)];
-      ctx.beginPath();
-      line.forEach(([lng, lat], k) => {
-        const [x, y] = project(lng, lat);
-        if (k === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
+      const style = CHANNEL_STYLES[Math.floor((i - start) / PER_CHANNEL)];
+      ctx.strokeStyle = style;
+      ctx.fillStyle = style;
+      draw(ctx, line);
     }
 
     const data = ctx.getImageData(0, 0, width, height).data;
@@ -181,7 +214,6 @@ const SINGLE_PEAK = 0.3829;
 const LONE_T = 0.1;
 
 export function paintCounts(counts, width, height, total, strokePx) {
-  const image = new ImageData(width, height);
   const sharp = smooth(counts, width, height);
   const near = blur(counts, width, height, strokePx);
   const v = new Float32Array(counts.length);
@@ -193,6 +225,21 @@ export function paintCounts(counts, width, height, total, strokePx) {
     v[p] = Math.max(sharp[p], wide);
     if (v[p] > max) max = v[p];
   }
+  return colour(v, near, width, height, total, max);
+}
+
+// Station counts are already "lines with a station within the radius", so
+// they only need a slight blur to soften the disc edges.
+export function paintStations(counts, width, height, total, radiusPx) {
+  const v = blur(counts, width, height, Math.max(1, radiusPx * 0.24));
+  let max = 0;
+  for (let p = 0; p < v.length; p++) if (v[p] > max) max = v[p];
+  return colour(v, v, width, height, total, max);
+}
+
+// v: the value to colour; near: how many lines are near (for the lone fade).
+function colour(v, near, width, height, total, max) {
+  const image = new ImageData(width, height);
   if (!max) return image;
   max = Math.max(max, MIN_SCALE);
   const floor = total * NOISE_FLOOR;
@@ -226,17 +273,22 @@ export function paintCounts(counts, width, height, total, strokePx) {
 }
 
 // Draw the whole heatmap into `rect` of an existing canvas (the share card).
-// `project` maps [lng, lat] to that canvas's coordinates.
-export function drawLineHeat(ctx, rect, lines, project, lineWidth) {
+// `project` maps [lng, lat] to that canvas's coordinates. `stationPx`, when
+// given, draws the station view with that radius instead of the lines.
+export function drawLineHeat(ctx, rect, lines, project, lineWidth, stationPx) {
   const w = Math.round(rect.w);
   const h = Math.round(rect.h);
   const local = (lng, lat) => {
     const [x, y] = project(lng, lat);
     return [x - rect.x, y - rect.y];
   };
-  const { counts, max } = accumulateLines(lines, w, h, local, lineWidth);
+  const { counts, max } = stationPx
+    ? accumulateStations(lines, w, h, local, stationPx)
+    : accumulateLines(lines, w, h, local, lineWidth);
   if (!max) return;
-  const heat = paintCounts(counts, w, h, lines.length, lineWidth);
+  const heat = stationPx
+    ? paintStations(counts, w, h, lines.length, stationPx)
+    : paintCounts(counts, w, h, lines.length, lineWidth);
   const off = document.createElement('canvas');
   off.width = w;
   off.height = h;

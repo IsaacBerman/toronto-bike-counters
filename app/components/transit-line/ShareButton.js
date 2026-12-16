@@ -6,7 +6,7 @@ import { XIcon, BlueskyIcon, FacebookIcon } from '../downtown-definer/ShareButto
 
 const BASE_URL = 'https://www.observingthecity.ca/next-subway-line';
 
-export default function ShareButton({ cityName, lineWord = 'subway', titleWord = 'Subway', citySlug, boundary, bbox, yourLine, lines, heatLabel, lineCount }) {
+export default function ShareButton({ cityName, lineWord = 'subway', titleWord = 'Subway', citySlug, boundary, bbox, yourLine, lines, heatLabel, heatView, lineCount }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const filesRef = useRef(null);
@@ -14,7 +14,7 @@ export default function ShareButton({ cityName, lineWord = 'subway', titleWord =
   // The image follows the filter on screen, so a new filter means a new image.
   useEffect(() => {
     filesRef.current = null;
-  }, [lines, heatLabel, yourLine, lineWord, titleWord]);
+  }, [lines, heatLabel, heatView, yourLine, lineWord, titleWord]);
 
   const shareUrl = citySlug ? `${BASE_URL}/${citySlug}` : BASE_URL;
   const text = `Where should ${cityName}'s next ${lineWord} line go? I drew mine. See everyone's:`;
@@ -26,7 +26,7 @@ export default function ShareButton({ cityName, lineWord = 'subway', titleWord =
 
   async function buildFiles() {
     if (filesRef.current) return filesRef.current;
-    const canvas = await renderShareCard({ cityName, titleWord, boundary, bbox, yourLine, lines, heatLabel, lineCount });
+    const canvas = await renderShareCard({ cityName, titleWord, boundary, bbox, yourLine, lines, heatLabel, heatView, lineCount });
     const file = await canvasToFile(canvas, `${cityName}-next-${lineWord.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-line.png`);
     filesRef.current = [file];
     return filesRef.current;

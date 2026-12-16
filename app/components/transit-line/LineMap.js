@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
 import {
   accumulateLines,
+  accumulateStations,
   paintCounts,
+  paintStations,
+  stationRadiusPx,
+  STATION_RADIUS_M,
   strokeWidthPx,
   metersPerPixelAt,
 } from '../../lib/transit-line/lineHeat';
@@ -21,8 +25,9 @@ const LINE_COLOR = '#2563eb';
 //   - 'drawing': the line being drawn. Tap to add a station at the end; drag a
 //     station to move it (`stations`, `onMapClick`, `onStationMove`).
 //   - 'heat': everyone's lines counted into a heatmap (`lines`), with the
-//     visitor's own line on top when given (`yourLine`).
-export default function LineMap({ boundary, bbox, mode, stations, onMapClick, onStationMove, lines, yourLine, heatLabel, className }) {
+//     visitor's own line on top when given (`yourLine`). `heatView` picks
+//     what's counted: 'lines' (where lines run) or 'stations' (where they stop).
+export default function LineMap({ boundary, bbox, mode, stations, onMapClick, onStationMove, lines, yourLine, heatLabel, heatView = 'lines', className }) {
   const mapRef = useRef(null);
   const leafletMapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -219,6 +224,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     canvas.style.position = 'absolute';
     const tooltip = L.tooltip({ sticky: true, direction: 'top', offset: [0, -4], opacity: 1 });
     const list = lines || [];
+    const byStation = heatView === 'stations';
     let frame = null;
 
     function redraw() {
@@ -240,13 +246,19 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       };
       const mpp = metersPerPixelAt(map.getCenter().lat, map.getZoom());
       const strokePx = strokeWidthPx(mpp) * dpr;
-      const { counts } = accumulateLines(list, w, h, project, strokePx);
+      const radiusPx = stationRadiusPx(mpp) * dpr;
+      const { counts } = byStation
+        ? accumulateStations(list, w, h, project, radiusPx)
+        : accumulateLines(list, w, h, project, strokePx);
 
       canvas.width = w;
       canvas.height = h;
       canvas.style.width = `${cssW}px`;
       canvas.style.height = `${cssH}px`;
-      canvas.getContext('2d').putImageData(paintCounts(counts, w, h, list.length, strokePx), 0, 0);
+      const image = byStation
+        ? paintStations(counts, w, h, list.length, radiusPx)
+        : paintCounts(counts, w, h, list.length, strokePx);
+      canvas.getContext('2d').putImageData(image, 0, 0);
       L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint(origin));
       canvas.style.visibility = 'visible';
       heatRef.current = { counts, width: w, height: h, origin, dpr };
@@ -275,7 +287,9 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       if (!n) return null;
       const pct = Math.max(1, Math.round((100 * n) / list.length));
       const label = heatLabelRef.current;
-      return `${pct}% of ${label || 'lines'} pass here (${n} of ${list.length})`;
+      return byStation
+        ? `${pct}% of ${label || 'lines'} have a station within ${STATION_RADIUS_M} m (${n} of ${list.length})`
+        : `${pct}% of ${label || 'lines'} pass here (${n} of ${list.length})`;
     }
     function onMove(e) {
       const text = describeAt(e);
@@ -306,7 +320,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       canvas.remove();
       heatRef.current = null;
     };
-  }, [mode, lines, mapReady]);
+  }, [mode, lines, heatView, mapReady]);
 
   return (
     <div

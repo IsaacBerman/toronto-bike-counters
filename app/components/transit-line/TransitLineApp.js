@@ -7,6 +7,7 @@ import CityMap from '../downtown-definer/CityMap';
 import CityPicker from '../city-picker/CityPicker';
 import { displayCityName, resolveCitySlug } from '../../lib/cities-client';
 import { decodeLine, MAX_STATIONS } from '../../lib/transit-line/lines';
+import { STATION_RADIUS_M } from '../../lib/transit-line/lineHeat';
 import { lineWordFor, lineTitle, lineWordInSentence, GENERIC_TITLE_WORD } from '../../lib/transit-line/term';
 import { colorForIntensity, opacityForIntensity, NO_DATA_COLOR } from '../../lib/downtown-definer/heatmapGrid';
 import { expandZoneLayout, zoneIdAt } from '../../lib/where-would-you-live/zoneGrid';
@@ -85,6 +86,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
   const [selectedZones, setSelectedZones] = useState([]);
   const [zonePaintMode, setZonePaintMode] = useState(false);
   const [showMine, setShowMine] = useState(true);
+  const [heatView, setHeatView] = useState('lines'); // 'lines' | 'stations'
   const [devIdentity, setDevIdentity] = useState(null);
 
   useEffect(() => {
@@ -331,13 +333,14 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
   );
   const sentenceWord = term ? lineWordInSentence(term) : 'subway or metro';
   const zoneFilterOn = selectedZones.length > 0;
+  const Noun = heatView === 'stations' ? 'Stations' : 'Lines';
   const heading = zoneFilterOn
-    ? `Lines by people who live in the highlighted area${selectedZones.length === 1 ? '' : 's'}`
+    ? `${Noun} by people who live in the highlighted area${selectedZones.length === 1 ? '' : 's'}`
     : filter === 'resident'
-      ? `Lines by people who live in ${cityName}`
+      ? `${Noun} by people who live in ${cityName}`
       : filter === 'outside'
-        ? `Lines by people who live outside ${cityName}`
-        : "Everyone's lines";
+        ? `${Noun} by people who live outside ${cityName}`
+        : `Everyone's ${Noun.toLowerCase()}`;
   const tooltipLabel = zoneFilterOn
     ? 'lines from the highlighted area'
     : filter === 'resident'
@@ -346,11 +349,11 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
         ? `lines by people outside ${cityName}`
         : 'lines';
   const shareLabel = zoneFilterOn
-    ? 'Lines from the marked area'
+    ? `${Noun} from the marked area`
     : filter === 'resident'
-      ? `Lines by people in ${cityName}`
+      ? `${Noun} by people in ${cityName}`
       : filter === 'outside'
-        ? `Lines by people outside ${cityName}`
+        ? `${Noun} by people outside ${cityName}`
         : null;
 
   const pickerZones = useMemo(() => {
@@ -610,12 +613,29 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
               </div>
 
               <div>
-                <p className="dd-kicker mb-1.5" style={{ color: 'var(--ink-2)' }}>
-                  {heading}
-                  {results.yourLine && showMine && (
-                    <span style={{ color: '#2563eb' }}> · your line in blue</span>
-                  )}
-                </p>
+                <div className="flex items-end justify-between flex-wrap gap-2 mb-1.5">
+                  <p className="dd-kicker" style={{ color: 'var(--ink-2)' }}>
+                    {heading}
+                    {results.yourLine && showMine && (
+                      <span style={{ color: '#2563eb' }}> · your line in blue</span>
+                    )}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    {[
+                      ['lines', 'Lines'],
+                      ['stations', 'Stations'],
+                    ].map(([key, label]) => (
+                      <button
+                        key={key}
+                        onClick={() => setHeatView(key)}
+                        className={heatView === key ? 'dd-btn dd-btn-primary' : 'dd-btn dd-btn-ghost'}
+                        aria-pressed={heatView === key}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 {shownLines.length ? (
                   <LineMap
                     mode="heat"
@@ -624,6 +644,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                     lines={shownLines}
                     yourLine={showMine ? results.yourLine : null}
                     heatLabel={tooltipLabel}
+                    heatView={heatView}
                     className="h-96 lg:h-[36rem] w-full rounded-sm"
                   />
                 ) : (
@@ -638,7 +659,10 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
 
               <p className="text-xs -mt-1" style={{ color: 'var(--ink-3)' }}>
                 <span className="dd-hover-only">Hover over</span>
-                <span className="dd-touch-only">Tap</span> a line to see the share of lines that pass there.
+                <span className="dd-touch-only">Tap</span>{' '}
+                {heatView === 'stations'
+                  ? `a spot to see the share of lines with a station within ${STATION_RADIUS_M} m.`
+                  : 'a line to see the share of lines that pass there.'}
                 {sampled && ` Drawn from an even sample of ${results.entries.length.toLocaleString()} of ${total.toLocaleString()} lines.`}
               </p>
 
@@ -700,6 +724,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                   yourLine={results.yourLine}
                   lines={shownLines}
                   heatLabel={shareLabel}
+                  heatView={heatView}
                   lineCount={zoneFilterOn || filter !== 'all' ? shownLines.length : total}
                 />
               )}

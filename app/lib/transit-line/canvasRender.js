@@ -21,7 +21,7 @@ import {
   drawMark,
   cardFont,
 } from '../downtown-definer/canvasRender';
-import { drawLineHeat, strokeWidthPx, metersPerPixelAt } from './lineHeat';
+import { drawLineHeat, strokeWidthPx, stationRadiusPx, metersPerPixelAt } from './lineHeat';
 
 export { canvasToFile } from '../downtown-definer/canvasRender';
 
@@ -60,7 +60,7 @@ function drawYourLine(ctx, m, rect, line) {
   ctx.restore();
 }
 
-async function drawPanel(ctx, rect, { bbox, boundary, line, lines, label, labelColor }) {
+async function drawPanel(ctx, rect, { bbox, boundary, line, lines, label, labelColor, heatView }) {
   const m = setupMercator(bbox, rect);
   await drawBasemap(ctx, m, rect, BASEMAP);
   drawBoundaryMask(ctx, m, rect, boundary);
@@ -68,7 +68,7 @@ async function drawPanel(ctx, rect, { bbox, boundary, line, lines, label, labelC
     const centerLat = (bbox[1] + bbox[3]) / 2;
     const mpp = metersPerPixelAt(centerLat, m.z) / m.scale;
     // A touch heavier than on screen: the card is usually seen shrunk.
-    drawLineHeat(ctx, rect, lines, m.project, strokeWidthPx(mpp) * 1.4);
+    drawLineHeat(ctx, rect, lines, m.project, strokeWidthPx(mpp) * 1.4, heatView === 'stations' ? stationRadiusPx(mpp) : null);
   }
   if (line) drawYourLine(ctx, m, rect, line);
   ctx.strokeStyle = INK;
@@ -93,7 +93,7 @@ async function drawLineHeader(ctx, titleWord, cityName) {
   ctx.fillText(cityName, x, 124);
 }
 
-export async function renderShareCard({ cityName, titleWord = 'Subway', boundary, bbox, yourLine, lines, heatLabel, lineCount }) {
+export async function renderShareCard({ cityName, titleWord = 'Subway', boundary, bbox, yourLine, lines, heatLabel, heatView, lineCount }) {
   const hasYours = yourLine && yourLine.length >= 2;
   const W = hasYours ? 1680 : 1080;
   const H = hasYours ? 1000 : 1080;
@@ -101,7 +101,7 @@ export async function renderShareCard({ cityName, titleWord = 'Subway', boundary
 
   const panelTop = HEADER_H + 16;
   const panelH = H - FOOTER_H - 16 - panelTop;
-  const crowdLabel = heatLabel || "Everyone's lines";
+  const crowdLabel = heatLabel || (heatView === 'stations' ? "Everyone's stations" : "Everyone's lines");
 
   if (hasYours) {
     const panelW = (W - MARGIN * 2 - GAP) / 2;
@@ -109,11 +109,11 @@ export async function renderShareCard({ cityName, titleWord = 'Subway', boundary
       bbox, boundary, line: yourLine, label: 'My line', labelColor: ACCENT,
     });
     await drawPanel(ctx, { x: MARGIN + panelW + GAP, y: panelTop, w: panelW, h: panelH }, {
-      bbox, boundary, lines, label: crowdLabel, labelColor: INK,
+      bbox, boundary, lines, label: crowdLabel, labelColor: INK, heatView,
     });
   } else {
     await drawPanel(ctx, { x: MARGIN, y: panelTop, w: W - MARGIN * 2, h: panelH }, {
-      bbox, boundary, lines, label: crowdLabel, labelColor: INK,
+      bbox, boundary, lines, label: crowdLabel, labelColor: INK, heatView,
     });
   }
 
