@@ -334,13 +334,14 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
   const sentenceWord = term ? lineWordInSentence(term) : 'subway or metro';
   const zoneFilterOn = selectedZones.length > 0;
   const Noun = heatView === 'stations' ? 'Stations' : 'Lines';
-  const heading = zoneFilterOn
-    ? `${Noun} by people who live in the highlighted area${selectedZones.length === 1 ? '' : 's'}`
+  // Whose lines, as a possessive in front of the Lines / Stations toggle.
+  const headingOwner = zoneFilterOn
+    ? `The highlighted area${selectedZones.length === 1 ? "'s" : "s'"}`
     : filter === 'resident'
-      ? `${Noun} by people who live in ${cityName}`
+      ? `${cityName} residents'`
       : filter === 'outside'
-        ? `${Noun} by people who live outside ${cityName}`
-        : `Everyone's ${Noun.toLowerCase()}`;
+        ? 'Non-residents\''
+        : "Everyone's";
   const tooltipLabel = zoneFilterOn
     ? 'lines from the highlighted area'
     : filter === 'resident'
@@ -585,25 +586,29 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {FILTERS.map((f) => {
-                  const on = !zoneFilterOn && filter === f.key;
-                  return (
-                    <button
-                      key={f.key}
-                      onClick={() => {
-                        setFilter(f.key);
-                        setSelectedZones([]);
-                      }}
-                      className={on ? 'dd-btn dd-btn-primary' : 'dd-btn dd-btn-ghost'}
-                      aria-pressed={on}
-                    >
-                      {f.label}
-                      <span className="font-mono font-normal ml-1.5 opacity-70">
-                        {f.key === 'all' ? total : counts[f.key]}
-                      </span>
-                    </button>
-                  );
-                })}
+                <div className="dd-seg" role="group" aria-label="Whose lines">
+                  {FILTERS.map((f) => {
+                    const on = !zoneFilterOn && filter === f.key;
+                    return (
+                      <button
+                        key={f.key}
+                        type="button"
+                        onClick={() => {
+                          setFilter(f.key);
+                          setSelectedZones([]);
+                        }}
+                        className="dd-seg-btn"
+                        style={{ height: 22 }}
+                        aria-pressed={on}
+                      >
+                        {f.label}
+                        <span className="font-mono font-normal ml-1.5 opacity-70">
+                          {f.key === 'all' ? total : counts[f.key]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
                 {results.yourLine && (
                   <label className="flex items-center gap-2 text-sm ml-auto cursor-pointer" style={{ color: 'var(--ink-2)' }}>
                     <input type="checkbox" checked={showMine} onChange={(e) => setShowMine(e.target.checked)} />
@@ -613,29 +618,28 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
               </div>
 
               <div>
-                <div className="flex items-end justify-between flex-wrap gap-2 mb-1.5">
-                  <p className="dd-kicker" style={{ color: 'var(--ink-2)' }}>
-                    {heading}
-                    {results.yourLine && showMine && (
-                      <span style={{ color: '#2563eb' }}> · your line in blue</span>
-                    )}
-                  </p>
-                  <div className="flex items-center gap-1.5">
+                <p className="dd-kicker mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1" style={{ color: 'var(--ink-2)' }}>
+                  <span>{headingOwner}</span>
+                  {/* The shared Mac OS 8 segmented toggle stands in for the noun. */}
+                  <span className="dd-seg" role="group" aria-label="Show lines or stations">
                     {[
                       ['lines', 'Lines'],
                       ['stations', 'Stations'],
                     ].map(([key, label]) => (
                       <button
                         key={key}
-                        onClick={() => setHeatView(key)}
-                        className={heatView === key ? 'dd-btn dd-btn-primary' : 'dd-btn dd-btn-ghost'}
+                        type="button"
+                        className="dd-seg-btn"
+                        // Sits inside the heading, so it's sized to the text, not the 30px control height.
+                        style={{ height: 22 }}
                         aria-pressed={heatView === key}
+                        onClick={() => setHeatView(key)}
                       >
                         {label}
                       </button>
                     ))}
-                  </div>
-                </div>
+                  </span>
+                </p>
                 {shownLines.length ? (
                   <LineMap
                     mode="heat"
