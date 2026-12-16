@@ -40,8 +40,19 @@ export async function GET() {
     } catch {
       // table not created yet — every city just reports 0
     }
+    // "Draw the Next Subway Line" counts, same reasoning.
+    const subwayByCity = new Map();
+    try {
+      const subway = await pool.query(
+        'SELECT city_id, COUNT(*)::int AS n FROM transit_line_submissions GROUP BY city_id'
+      );
+      for (const row of subway.rows) subwayByCity.set(row.city_id, row.n);
+    } catch {
+      // table not created yet — every city just reports 0
+    }
     for (const city of cities.rows) {
       city.live_submissions = liveByCity.get(city.id) || 0;
+      city.subway_submissions = subwayByCity.get(city.id) || 0;
     }
 
     const stats = await pool.query(`
@@ -65,6 +76,7 @@ export async function GET() {
         submissions_mb: mb(s.submissions_bytes),
         submission_count: Number(s.submission_count),
         live_submission_count: [...liveByCity.values()].reduce((total, n) => total + n, 0),
+        subway_submission_count: [...subwayByCity.values()].reduce((total, n) => total + n, 0),
         city_count: Number(s.city_count),
       },
       ingest,
@@ -169,6 +181,42 @@ export async function POST(request) {
         console.error('Merging live submissions failed:', error);
       }
 
+      // Subway lines move too, or the delete below would cascade them away.
+      // Same zone handling as the live answers: re-derive each home square
+      // from its stored center in the target city's layout.
+      const subway = { moved: 0, rehomed: 0, droppedZones: 0 };
+      try {
+        const subwayMoved = await pool.query(
+          `UPDATE transit_line_submissions s SET city_id = $1
+           WHERE s.city_id = $2
+             AND NOT EXISTS (
+               SELECT 1 FROM transit_line_submissions t WHERE t.city_id = $1 AND t.submitter_hash = s.submitter_hash
+             )
+           RETURNING s.id, s.zone_id, s.zone_lng, s.zone_lat`,
+          [toCity.id, fromCity.id]
+        );
+        subway.moved = subwayMoved.rowCount;
+        const layout = buildZoneLayout(toCity.boundary, toCity.bbox);
+        const inside = new Set(layout.ids);
+        const byNewZone = new Map();
+        for (const row of subwayMoved.rows) {
+          if (row.zone_lng == null || row.zone_lat == null) continue;
+          const derived = zoneIdAt(layout, row.zone_lng, row.zone_lat);
+          const next = derived != null && inside.has(derived) ? derived : null;
+          if (next == null) subway.droppedZones++;
+          else subway.rehomed++;
+          if (next === row.zone_id) continue;
+          if (!byNewZone.has(next)) byNewZone.set(next, []);
+          byNewZone.get(next).push(row.id);
+        }
+        for (const [zoneId, rowIds] of byNewZone) {
+          await pool.query('UPDATE transit_line_submissions SET zone_id = $1 WHERE id = ANY($2)', [zoneId, rowIds]);
+        }
+        await pool.query('DELETE FROM transit_line_submissions WHERE city_id = $1', [fromCity.id]);
+      } catch (error) {
+        console.error('Merging subway lines failed:', error);
+      }
+
       await pool.query('DELETE FROM cities WHERE id = $1', [fromCity.id]);
       return NextResponse.json({
         ok: true,
@@ -176,6 +224,9 @@ export async function POST(request) {
         movedLive: live.moved,
         zonesRehomed: live.rehomed,
         zonesDropped: live.droppedZones,
+        movedSubway: subway.moved,
+        subwayZonesRehomed: subway.rehomed,
+        subwayZonesDropped: subway.droppedZones,
         deleted: from,
       });
     }
