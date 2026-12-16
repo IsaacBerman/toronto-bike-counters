@@ -102,7 +102,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
   useEffect(() => {
     if ((phase !== 'drawing' && phase !== 'home') || zoneLayout || !selectedCity) return undefined;
     let cancelled = false;
-    fetch(`/api/where-would-you-live/zones?city=${selectedCity.slug}`)
+    fetch(`/api/where-would-you-live/zones?city=${selectedCity.slug}&v=2`)
       .then((r) => r.json())
       .then((d) => {
         if (!cancelled) setZoneLayout(d.zoneLayout || null);
@@ -135,7 +135,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
   // boundary for a city stored as its small core (Melbourne), use it here too.
   async function resolveWideCity(city) {
     try {
-      const data = await fetch(`/api/where-would-you-live/boundary?city=${city.slug}`).then((r) => r.json());
+      const data = await fetch(`/api/where-would-you-live/boundary?city=${city.slug}&v=2`).then((r) => r.json());
       if (data?.override && data.boundary && data.bbox) {
         return { ...city, boundary: data.boundary, bbox: data.bbox };
       }

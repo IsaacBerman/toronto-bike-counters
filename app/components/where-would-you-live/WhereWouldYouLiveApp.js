@@ -179,7 +179,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
     const wanted = phase === 'zone' || (phase === 'drawing' && resident === true);
     if (!wanted || zoneLayout || !selectedCity) return;
     let cancelled = false;
-    fetch(`/api/where-would-you-live/zones?city=${selectedCity.slug}`)
+    fetch(`/api/where-would-you-live/zones?city=${selectedCity.slug}&v=2`)
       .then((r) => r.json())
       .then((d) => {
         if (!cancelled) setZoneLayout(d.zoneLayout || null);
@@ -216,7 +216,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
   // The answer is a few bytes for almost every city and cached for a week.
   async function resolveLiveCity(city) {
     try {
-      const data = await fetch(`/api/where-would-you-live/boundary?city=${city.slug}`).then((r) =>
+      const data = await fetch(`/api/where-would-you-live/boundary?city=${city.slug}&v=2`).then((r) =>
         r.json()
       );
       if (data?.override && data.boundary && data.bbox) {
