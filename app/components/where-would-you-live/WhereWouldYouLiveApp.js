@@ -13,6 +13,7 @@ import {
   NO_DATA_COLOR,
 } from '../../lib/downtown-definer/heatmapGrid';
 import { expandZoneLayout, zoneIdAt } from '../../lib/where-would-you-live/zoneGrid';
+import CompactToggle from '../CompactToggle';
 
 // Mirrors identity.js's IDENTITY_COOKIE — duplicated as a literal here so this
 // client component never imports the server-only identity module.
@@ -126,9 +127,9 @@ function computeResultsFrame(grid, yourAreas) {
 }
 
 const FILTERS = [
-  { key: 'all', label: 'Everyone' },
-  { key: 'resident', label: 'Live in the city' },
-  { key: 'outside', label: 'Live outside it' },
+  { key: 'all', label: 'Everyone', short: 'All' },
+  { key: 'resident', label: 'Live in the city', short: 'In city' },
+  { key: 'outside', label: 'Live outside it', short: 'Outside' },
 ];
 
 export default function WhereWouldYouLiveApp({ initialCitySlug }) {
@@ -869,22 +870,15 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {FILTERS.map((f) => (
-                  <button
-                    key={f.key}
-                    onClick={() => {
-                      setFilter(f.key);
-                      setSelectedZones([]);
-                    }}
-                    className={
-                      !selectedZones.length && filter === f.key ? 'dd-btn dd-btn-primary' : 'dd-btn dd-btn-ghost'
-                    }
-                    aria-pressed={!selectedZones.length && filter === f.key}
-                  >
-                    {f.label}
-                    <span className="font-mono font-normal ml-1.5 opacity-70">{filterCount(f.key)}</span>
-                  </button>
-                ))}
+                <CompactToggle
+                  ariaLabel="Whose areas"
+                  options={FILTERS.map((f) => ({ ...f, count: filterCount(f.key) }))}
+                  value={selectedZones.length ? null : filter}
+                  onChange={(key) => {
+                    setFilter(key);
+                    setSelectedZones([]);
+                  }}
+                />
               </div>
 
               <div className={results.yourAreas ? 'grid sm:grid-cols-2 gap-4' : 'grid gap-4'}>
@@ -961,20 +955,15 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
                     several and combine them.
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={() => setZonePaintMode(false)}
-                      className={!zonePaintMode ? 'dd-btn dd-btn-primary' : 'dd-btn dd-btn-ghost'}
-                      aria-pressed={!zonePaintMode}
-                    >
-                      Drag to pan
-                    </button>
-                    <button
-                      onClick={() => setZonePaintMode(true)}
-                      className={zonePaintMode ? 'dd-btn dd-btn-primary' : 'dd-btn dd-btn-ghost'}
-                      aria-pressed={zonePaintMode}
-                    >
-                      Drag to select
-                    </button>
+                    <CompactToggle
+                      ariaLabel="What dragging the map does"
+                      options={[
+                        { key: false, label: 'Drag to pan' },
+                        { key: true, label: 'Drag to select' },
+                      ]}
+                      value={zonePaintMode}
+                      onChange={setZonePaintMode}
+                    />
                     <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
                       {zonePaintMode
                         ? 'Sweep across areas to combine them. You can still pinch or scroll to zoom.'

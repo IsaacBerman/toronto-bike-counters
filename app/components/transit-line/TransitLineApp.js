@@ -5,6 +5,7 @@ import LineMap from './LineMap';
 import ShareButton from './ShareButton';
 import CityMap from '../downtown-definer/CityMap';
 import CityPicker from '../city-picker/CityPicker';
+import CompactToggle from '../CompactToggle';
 import { displayCityName, resolveCitySlug } from '../../lib/cities-client';
 import { decodeLine, MAX_STATIONS } from '../../lib/transit-line/lines';
 import { STATION_RADIUS_M } from '../../lib/transit-line/lineHeat';
@@ -62,9 +63,9 @@ function clearAllStored() {
 const stationsToLngLat = (stations) => stations.map(([lat, lng]) => [lng, lat]);
 
 const FILTERS = [
-  { key: 'all', label: 'Everyone' },
-  { key: 'resident', label: 'Live in the city' },
-  { key: 'outside', label: 'Live outside it' },
+  { key: 'all', label: 'Everyone', short: 'All' },
+  { key: 'resident', label: 'Live in the city', short: 'In city' },
+  { key: 'outside', label: 'Live outside it', short: 'Outside' },
 ];
 
 export default function TransitLineApp({ initialCitySlug, initialTerm }) {
@@ -586,31 +587,17 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="dd-seg" role="group" aria-label="Whose lines">
-                  {FILTERS.map((f) => {
-                    const on = !zoneFilterOn && filter === f.key;
-                    return (
-                      <button
-                        key={f.key}
-                        type="button"
-                        onClick={() => {
-                          setFilter(f.key);
-                          setSelectedZones([]);
-                        }}
-                        className="dd-seg-btn"
-                        style={{ height: 22 }}
-                        aria-pressed={on}
-                      >
-                        {f.label}
-                        <span className="font-mono font-normal ml-1.5 opacity-70">
-                          {f.key === 'all' ? total : counts[f.key]}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <CompactToggle
+                  ariaLabel="Whose lines"
+                  options={FILTERS.map((f) => ({ ...f, count: f.key === 'all' ? total : counts[f.key] }))}
+                  value={zoneFilterOn ? null : filter}
+                  onChange={(key) => {
+                    setFilter(key);
+                    setSelectedZones([]);
+                  }}
+                />
                 {results.yourLine && (
-                  <label className="flex items-center gap-2 text-sm ml-auto cursor-pointer" style={{ color: 'var(--ink-2)' }}>
+                  <label className="flex items-center gap-2 text-sm sm:ml-auto cursor-pointer" style={{ color: 'var(--ink-2)' }}>
                     <input type="checkbox" checked={showMine} onChange={(e) => setShowMine(e.target.checked)} />
                     Show my line
                   </label>
@@ -620,25 +607,15 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
               <div>
                 <p className="dd-kicker mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1" style={{ color: 'var(--ink-2)' }}>
                   <span>{headingOwner}</span>
-                  {/* The shared Mac OS 8 segmented toggle stands in for the noun. */}
-                  <span className="dd-seg" role="group" aria-label="Show lines or stations">
-                    {[
-                      ['lines', 'Lines'],
-                      ['stations', 'Stations'],
-                    ].map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        className="dd-seg-btn"
-                        // Sits inside the heading, so it's sized to the text, not the 30px control height.
-                        style={{ height: 22 }}
-                        aria-pressed={heatView === key}
-                        onClick={() => setHeatView(key)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </span>
+                  <CompactToggle
+                    ariaLabel="Show lines or stations"
+                    options={[
+                      { key: 'lines', label: 'Lines' },
+                      { key: 'stations', label: 'Stations' },
+                    ]}
+                    value={heatView}
+                    onChange={setHeatView}
+                  />
                 </p>
                 {shownLines.length ? (
                   <LineMap
@@ -686,23 +663,16 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                     Click an area to show only lines drawn by people who live there. Switch to &ldquo;Drag to
                     select&rdquo; to sweep across several and combine them.
                   </p>
-                  <div className="dd-seg self-start" role="group" aria-label="What dragging the map does">
-                    {[
-                      [false, 'Drag to pan'],
-                      [true, 'Drag to select'],
-                    ].map(([paint, label]) => (
-                      <button
-                        key={label}
-                        type="button"
-                        className="dd-seg-btn"
-                        style={{ height: 22 }}
-                        aria-pressed={zonePaintMode === paint}
-                        onClick={() => setZonePaintMode(paint)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  <CompactToggle
+                    className="self-start"
+                    ariaLabel="What dragging the map does"
+                    options={[
+                      { key: false, label: 'Drag to pan' },
+                      { key: true, label: 'Drag to select' },
+                    ]}
+                    value={zonePaintMode}
+                    onChange={setZonePaintMode}
+                  />
                   <CityMap
                     mode="zones"
                     boundary={selectedCity.boundary}
