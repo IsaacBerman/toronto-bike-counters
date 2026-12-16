@@ -162,8 +162,8 @@ function smooth(counts, width, height) {
 //   every corridor but the top one the same pale colour; a log scale made
 //   every corridor look like the favourite. The busiest 15% is oxblood.
 // - Busier spots are drawn more solidly, so colours don't wash out.
-// - Lone strokes are drawn fainter, easing in between 10 and 100 lines so a
-//   tiny map isn't left faint.
+// - A spot only one line passes is always drawn pale and faint, on any map
+//   size, so one person's outlier never reads as a corridor.
 // - With more than 400 lines, spots crossed by fewer than 1 in 400 of them
 //   fade further: with thousands of lines, scribbles otherwise haze the city.
 const CURVE = 0.4;
@@ -177,6 +177,8 @@ const MIN_SCALE = 8;
 // Centre value of one stroke after a blur as wide as the stroke:
 // erf(1 / (2 * sqrt(2))).
 const SINGLE_PEAK = 0.3829;
+// Colour position for a spot only one line passes: the pale end of the ramp.
+const LONE_T = 0.1;
 
 export function paintCounts(counts, width, height, total, strokePx) {
   const image = new ImageData(width, height);
@@ -186,6 +188,7 @@ export function paintCounts(counts, width, height, total, strokePx) {
   let max = 0;
   for (let p = 0; p < v.length; p++) {
     const n = near[p] / SINGLE_PEAK;
+    near[p] = n;
     const wide = n * Math.min(1, Math.max(0, n - 1));
     v[p] = Math.max(sharp[p], wide);
     if (v[p] > max) max = v[p];
@@ -193,15 +196,25 @@ export function paintCounts(counts, width, height, total, strokePx) {
   if (!max) return image;
   max = Math.max(max, MIN_SCALE);
   const floor = total * NOISE_FLOOR;
-  const lone = Math.min(1, Math.max(0, (total - 10) / 90));
+  // Lone strokes keep at most this share of their opacity: 55% on a tiny map,
+  // down to 35% from 100 lines on.
+  const loneKeep = 0.55 - 0.2 * Math.min(1, Math.max(0, (total - 10) / 90));
   const out = image.data;
   const last = RAMP_RGB.length - 1;
   for (let p = 0, q = 0; p < v.length; p++, q += 4) {
     const n = v[p];
     if (n < 0.08) continue;
-    const t = Math.min(1, n / max) ** CURVE;
+    let t = Math.min(1, n / max) ** CURVE;
     let alpha = Math.min(1, 0.12 + t);
-    if (lone > 0 && n < 2) alpha *= 1 - lone * (1 - Math.max(0.35, n / 2));
+    // A spot only one person drew near is an outlier: always the palest
+    // colour and faint, blending back to normal as a second line runs
+    // alongside. Measured over the stroke-wide neighbourhood, not the pixel,
+    // so two lone lines merely crossing don't make a red dot.
+    if (near[p] < 2) {
+      const single = Math.min(1, 2 - near[p]);
+      t = t * (1 - single) + LONE_T * single;
+      alpha *= 1 - single * (1 - loneKeep);
+    }
     if (floor > 1 && n < floor) alpha *= n / floor;
     const [r, g, b] = t >= TOP_BAND ? TOP_RGB : RAMP_RGB[Math.round((t / TOP_BAND) * last)];
     out[q] = r;
