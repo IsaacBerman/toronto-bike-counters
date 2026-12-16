@@ -1,14 +1,16 @@
 import SiteHeader from '../components/site-header';
 import TransitLineApp from '../components/transit-line/TransitLineApp';
 import TilePreconnect from '../components/downtown-definer/TilePreconnect';
+import { lineTitle, GENERIC_TITLE_WORD } from '../lib/transit-line/term';
 
+const TITLE = lineTitle(GENERIC_TITLE_WORD);
 const DESCRIPTION = 'Map tool for drawing where the next subway or metro line should go, aggregated into a heatmap of everyone’s lines.';
 
 export const metadata = {
-  title: 'Draw the Next Subway Line',
+  title: TITLE,
   description: DESCRIPTION,
   openGraph: {
-    title: 'Draw the Next Subway Line — Observing the City',
+    title: `${TITLE} — Observing the City`,
     description: DESCRIPTION,
     url: 'https://www.observingthecity.ca/next-subway-line',
     siteName: 'Observing the City',
@@ -16,7 +18,7 @@ export const metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Draw the Next Subway Line — Observing the City',
+    title: `${TITLE} — Observing the City`,
     description: DESCRIPTION,
   },
 };

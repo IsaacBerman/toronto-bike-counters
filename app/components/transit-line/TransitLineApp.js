@@ -7,6 +7,7 @@ import CityMap from '../downtown-definer/CityMap';
 import CityPicker from '../city-picker/CityPicker';
 import { displayCityName, resolveCitySlug } from '../../lib/cities-client';
 import { decodeLine, MAX_STATIONS } from '../../lib/transit-line/lines';
+import { lineWordFor, lineTitle, lineWordInSentence, GENERIC_TITLE_WORD } from '../../lib/transit-line/term';
 import { colorForIntensity, opacityForIntensity, NO_DATA_COLOR } from '../../lib/downtown-definer/heatmapGrid';
 import { expandZoneLayout, zoneIdAt } from '../../lib/where-would-you-live/zoneGrid';
 
@@ -65,7 +66,7 @@ const FILTERS = [
   { key: 'outside', label: 'Live outside it' },
 ];
 
-export default function TransitLineApp({ initialCitySlug }) {
+export default function TransitLineApp({ initialCitySlug, initialTerm }) {
   const [phase, setPhase] = useState('picking-city');
   const [cityLoading, setCityLoading] = useState(false);
   const [cityError, setCityError] = useState(null);
@@ -321,6 +322,14 @@ export default function TransitLineApp({ initialCitySlug }) {
   }, [entries, filter, selectedZones]);
 
   const cityName = selectedCity?.name || 'the city';
+  // The city's own word for its trains, from where it is ("Tube" in London,
+  // "MRT" in Taipei). A deep link gets it from the server so the heading is
+  // right on first paint; with no city yet the heading says "Subway or Metro".
+  const term = useMemo(
+    () => (selectedCity?.bbox ? lineWordFor(selectedCity.bbox) : initialTerm || null),
+    [selectedCity?.bbox, initialTerm]
+  );
+  const sentenceWord = term ? lineWordInSentence(term) : 'subway or metro';
   const zoneFilterOn = selectedZones.length > 0;
   const heading = zoneFilterOn
     ? `Lines by people who live in the highlighted area${selectedZones.length === 1 ? '' : 's'}`
@@ -398,10 +407,10 @@ export default function TransitLineApp({ initialCitySlug }) {
       <div className="container mx-auto px-4 max-w-4xl lg:max-w-6xl pt-4 pb-10">
         <div className="mb-6">
           <h1 className="dd-title text-4xl sm:text-5xl mb-2" style={{ color: 'var(--ink)' }}>
-            Draw the Next Subway Line
+            {lineTitle(term?.word || GENERIC_TITLE_WORD)}
           </h1>
           <p className="text-base max-w-2xl leading-relaxed" style={{ color: 'var(--ink-2)' }}>
-            Draw where you think the city&apos;s next subway or metro line should go.
+            Draw where you think the city&apos;s next {sentenceWord} line should go.
           </p>
         </div>
 
@@ -432,7 +441,7 @@ export default function TransitLineApp({ initialCitySlug }) {
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h2 className="dd-title text-lg" style={{ color: 'var(--ink)' }}>
-                  The next subway line for {selectedCity.name}
+                  The next {sentenceWord} line for {selectedCity.name}
                 </h2>
                 <div className="flex items-center gap-3">
                   <button onClick={showResults} disabled={viewingResults} className="dd-btn dd-btn-ghost">
@@ -687,6 +696,7 @@ export default function TransitLineApp({ initialCitySlug }) {
               {!results.viewOnly && shownLines.length > 0 && (
                 <ShareButton
                   cityName={selectedCity.name}
+                  lineWord={sentenceWord}
                   citySlug={selectedCity.slug}
                   boundary={selectedCity.boundary}
                   bbox={selectedCity.bbox}

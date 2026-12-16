@@ -1,4 +1,4 @@
-// Client-only share card for "Draw the Next Subway Line", built from the same
+// Client-only share card for "Draw the Next Subway Line" (each city's own word), built from the same
 // primitives as the downtown card so the tools look like one family: muted
 // street basemap, the area outside the city dimmed, bold header.
 //
@@ -75,7 +75,7 @@ async function drawPanel(ctx, rect, { bbox, boundary, line, lines, label, labelC
 }
 
 // yourLine and every entry of `lines` are [[lng, lat], ...].
-export async function renderShareCard({ cityName, boundary, bbox, yourLine, lines, heatLabel, lineCount }) {
+export async function renderShareCard({ cityName, lineWord = 'subway', boundary, bbox, yourLine, lines, heatLabel, lineCount }) {
   const hasYours = yourLine && yourLine.length >= 2;
   const W = hasYours ? 1680 : 1080;
   const H = hasYours ? 1000 : 1080;
@@ -103,7 +103,7 @@ export async function renderShareCard({ cityName, boundary, bbox, yourLine, line
     ctx,
     W,
     H,
-    'The next subway line',
+    `The next ${lineWord} line`,
     cityName,
     `Based on ${lineCount} line${lineCount === 1 ? '' : 's'}`
   );

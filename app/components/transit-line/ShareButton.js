@@ -6,7 +6,7 @@ import { XIcon, BlueskyIcon, FacebookIcon } from '../downtown-definer/ShareButto
 
 const BASE_URL = 'https://www.observingthecity.ca/next-subway-line';
 
-export default function ShareButton({ cityName, citySlug, boundary, bbox, yourLine, lines, heatLabel, lineCount }) {
+export default function ShareButton({ cityName, lineWord = 'subway', citySlug, boundary, bbox, yourLine, lines, heatLabel, lineCount }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const filesRef = useRef(null);
@@ -14,10 +14,10 @@ export default function ShareButton({ cityName, citySlug, boundary, bbox, yourLi
   // The image follows the filter on screen, so a new filter means a new image.
   useEffect(() => {
     filesRef.current = null;
-  }, [lines, heatLabel, yourLine]);
+  }, [lines, heatLabel, yourLine, lineWord]);
 
   const shareUrl = citySlug ? `${BASE_URL}/${citySlug}` : BASE_URL;
-  const text = `Where should ${cityName}'s next subway line go? I drew mine. See everyone's:`;
+  const text = `Where should ${cityName}'s next ${lineWord} line go? I drew mine. See everyone's:`;
   const links = {
     x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`,
     bluesky: `https://bsky.app/intent/compose?text=${encodeURIComponent(`${text} ${shareUrl}`)}`,
@@ -26,8 +26,8 @@ export default function ShareButton({ cityName, citySlug, boundary, bbox, yourLi
 
   async function buildFiles() {
     if (filesRef.current) return filesRef.current;
-    const canvas = await renderShareCard({ cityName, boundary, bbox, yourLine, lines, heatLabel, lineCount });
-    const file = await canvasToFile(canvas, `${cityName}-next-subway-line.png`);
+    const canvas = await renderShareCard({ cityName, lineWord, boundary, bbox, yourLine, lines, heatLabel, lineCount });
+    const file = await canvasToFile(canvas, `${cityName}-next-${lineWord.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-line.png`);
     filesRef.current = [file];
     return filesRef.current;
   }
@@ -64,7 +64,7 @@ export default function ShareButton({ cityName, citySlug, boundary, bbox, yourLi
     return withImages(async (files) => {
       if (navigator.canShare?.({ files })) {
         try {
-          await navigator.share({ files, title: `The next subway line for ${cityName}`, text });
+          await navigator.share({ files, title: `The next ${lineWord} line for ${cityName}`, text });
         } catch (err) {
           if (err?.name !== 'AbortError') throw err;
         }
