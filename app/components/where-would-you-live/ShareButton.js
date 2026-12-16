@@ -173,11 +173,11 @@ export default function ShareButton({
         )}
       </div>
 
-      <p className="text-xs mt-3 leading-relaxed" style={{ color: 'var(--ink-3)' }}>
-        {filteredGrid
-          ? 'The image shows everyone’s map next to the filtered one.'
-          : 'Posting opens a pre-filled message linking back here. To include the picture, attach the downloaded image (or use “Share image” on mobile).'}
-      </p>
+      {filteredGrid && (
+        <p className="text-xs mt-3 leading-relaxed" style={{ color: 'var(--ink-3)' }}>
+          The image shows everyone’s map next to the filtered one.
+        </p>
+      )}
       {error && <p className="text-sm mt-2" style={{ color: 'var(--accent)' }}>{error}</p>}
     </div>
   );

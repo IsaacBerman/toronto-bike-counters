@@ -111,10 +111,6 @@ export default function ShareButton({ cityName, lineWord = 'subway', titleWord =
           </button>
         )}
       </div>
-      <p className="text-xs mt-3 leading-relaxed" style={{ color: 'var(--ink-3)' }}>
-        Posting opens a pre-filled message linking back here. To include the picture, attach the downloaded image
-        (or use &ldquo;Share image&rdquo; on mobile).
-      </p>
       {error && <p className="text-sm mt-2" style={{ color: 'var(--accent)' }}>{error}</p>}
     </div>
   );
