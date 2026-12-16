@@ -197,7 +197,7 @@ export default function AdminPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--paper)', padding: '32px 16px' }}>
-      <div style={{ maxWidth: '960px', margin: '0 auto' }}>
+      <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
         <h1 className="dd-title" style={{ fontSize: '28px', color: 'var(--ink)', marginBottom: '4px' }}>
           Admin
         </h1>
@@ -255,7 +255,7 @@ export default function AdminPage() {
                     {SORT_COLUMNS.map((col) => (
                       <th
                         key={col.key}
-                        style={{ ...cell, fontWeight: 700, cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                        style={{ ...cell, fontWeight: 700, cursor: 'pointer', userSelect: 'none', verticalAlign: 'bottom' }}
                         onClick={() => sortBy(col)}
                         aria-sort={sort.key === col.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
                       >
