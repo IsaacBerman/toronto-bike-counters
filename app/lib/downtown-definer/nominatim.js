@@ -123,19 +123,31 @@ function normalizeMatch(s) {
 }
 
 // True when a result plausibly belongs to the qualifiers the user supplied
-// (the state/region and country after the city name): each must appear in the
-// result's display name or one of its address fields. Guards every query
+// (the state/region and country after the city name). Guards every query
 // against Nominatim fuzzy-matching a same-named city somewhere else — e.g.
 // "Dunedin, New Zealand" must never resolve to Dunedin, Florida, nor
 // "Paris, Ontario, Canada" to Paris, Yukon.
+//
+// The LAST qualifier (the country, or the state in "Portland, Oregon") must
+// match a region-level field: country, state, province and the like. Middle
+// qualifiers may match anywhere in the address. Matching the last one anywhere
+// let "Copenhagen, Denmark" resolve to the Village of Copenhagen in the Town of
+// Denmark, New York.
+const REGION_FIELDS = ['country', 'state', 'province', 'region', 'state_district', 'county', 'territory'];
+
 function matchesQualifier(result, qualifiers) {
   const list = [qualifiers].flat().filter(Boolean);
-  const haystacks = [
+  if (!list.length) return true;
+  const address = result.address || {};
+  const anywhere = [
     result.display_name,
-    ...Object.values(result.address || {}).filter((value) => typeof value === 'string'),
+    ...Object.values(address).filter((value) => typeof value === 'string'),
   ].map(normalizeMatch);
+  const regions = REGION_FIELDS.map((key) => address[key]).filter(Boolean).map(normalizeMatch);
+  const last = list[list.length - 1];
   return list.every((qualifier) => {
     const needle = normalizeMatch(qualifier);
+    const haystacks = qualifier === last ? regions : anywhere;
     return haystacks.some((h) => h.includes(needle));
   });
 }
