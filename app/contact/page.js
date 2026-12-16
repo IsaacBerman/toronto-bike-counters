@@ -1,4 +1,5 @@
 import SiteHeader from '../components/site-header';
+import { SOCIAL_LINKS, SocialIcon } from '../components/social-links';
 
 export const metadata = {
   title: 'Contact | Observing the City',
@@ -31,6 +32,31 @@ export default function ContactPage() {
               >
                 observingthecity@gmail.com
               </a>
+            </div>
+
+            <div className="pt-2">
+              <p className="dd-kicker mb-2" style={{ color: 'var(--ink-3)' }}>
+                Elsewhere
+              </p>
+              <ul className="space-y-2">
+                {SOCIAL_LINKS.map((link) => (
+                  <li key={link.key}>
+                    <a
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2.5 font-semibold hover:opacity-70"
+                      style={{ color: 'var(--ink)' }}
+                    >
+                      <SocialIcon link={link} />
+                      {link.label}
+                      <span className="font-normal" style={{ color: 'var(--ink-3)' }}>
+                        {link.handle}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             <div className="pt-2">

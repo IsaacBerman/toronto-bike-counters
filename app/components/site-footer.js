@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import AdSlot from './ad-slot';
 import { FOOTER_AD_INLINE, FOOTER_AD_SLOT } from './ad-slots';
+import { SOCIAL_LINKS, SocialIcon } from './social-links';
 
 export default function SiteFooter() {
   return (
@@ -23,6 +24,22 @@ export default function SiteFooter() {
           <Link href="/contact" className="dd-link-accent text-sm">
             Contact
           </Link>
+          <span className="flex items-center gap-3.5">
+            {SOCIAL_LINKS.map((link) => (
+              <a
+                key={link.key}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Observing the City on ${link.label}`}
+                title={link.label}
+                className="hover:opacity-60"
+                style={{ color: 'var(--ink-2)' }}
+              >
+                <SocialIcon link={link} />
+              </a>
+            ))}
+          </span>
         </nav>
       </div>
     </footer>
