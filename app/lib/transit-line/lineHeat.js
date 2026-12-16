@@ -1,7 +1,7 @@
 // Client-only line heatmap. Every submitted line is stroked onto a canvas and
 // the strokes are COUNTED per pixel, so where many people drew the same
-// corridor the line glows hotter, and a corridor nobody shares stays a thin
-// pale stroke. Used by the live map and the share card.
+// corridor the band turns darker and wider, and a corridor nobody shares
+// stays a thin pale stroke. Used by the live map and the share card.
 //
 // How the counting works: each line is stroked in rgb(1,0,0) with the
 // 'lighter' (additive) blend, so after a batch the red channel of a pixel is
@@ -12,14 +12,18 @@
 // the slow part, so packing three channels per read keeps a few thousand lines
 // to a handful of reads.
 import { HEATMAP_RAMP } from '../downtown-definer/heatmapGrid';
-
 const PER_CHANNEL = 255;
 const BATCH = PER_CHANNEL * 3;
 const CHANNEL_STYLES = ['rgb(1,0,0)', 'rgb(0,1,0)', 'rgb(0,0,1)'];
 
-// The pale end of the shared ramp disappears on a light basemap, so a single
-// line starts a few steps in.
+// The same yellow-to-red ramp as Where is downtown, so the drawing tools read
+// as one family. Its first three steps vanish on a light basemap, so it starts
+// at the fourth. The busiest 15% (TOP_BAND) gets one step darker than the
+// downtown ramp goes, an oxblood red, so the favourite corridor is a different
+// shade from the strong runners-up rather than a slightly darker red.
 const RAMP = HEATMAP_RAMP.slice(3);
+const TOP_BAND = 0.85;
+const TOP_RGB = [0x5c, 0x00, 0x19];
 const RAMP_RGB = RAMP.map((hex) => [
   parseInt(hex.slice(1, 3), 16),
   parseInt(hex.slice(3, 5), 16),
@@ -87,22 +91,115 @@ export function accumulateLines(lines, width, height, project, lineWidth) {
   return { counts, max };
 }
 
-// Colour the counts into an ImageData-sized RGBA buffer. Colour and opacity
-// both rise with the share of the busiest corridor.
-export function paintCounts(counts, max, width, height) {
+// One running-mean pass of radius r, across (dx = 1) or down (dx = width).
+function boxPass(src, dst, width, height, r, across) {
+  const span = 2 * r + 1;
+  const lines = across ? height : width;
+  const len = across ? width : height;
+  const step = across ? 1 : width;
+  for (let l = 0; l < lines; l++) {
+    const base = across ? l * width : l;
+    let sum = 0;
+    // Edges clamp to the nearest pixel.
+    for (let k = -r; k <= r; k++) sum += src[base + Math.min(len - 1, Math.max(0, k)) * step];
+    for (let i = 0; i < len; i++) {
+      dst[base + i * step] = sum / span;
+      const add = Math.min(len - 1, i + r + 1);
+      const drop = Math.max(0, i - r);
+      sum += src[base + add * step] - src[base + drop * step];
+    }
+  }
+}
+
+// Gaussian-ish blur (three box passes each way) with the given sigma in px.
+function blur(counts, width, height, sigma) {
+  let a = Float32Array.from(counts);
+  let b = new Float32Array(counts.length);
+  const r = Math.max(1, Math.round(Math.sqrt(4 * sigma * sigma + 1) / 2 - 0.5));
+  for (let pass = 0; pass < 3; pass++) {
+    boxPass(a, b, width, height, r, true);
+    boxPass(b, a, width, height, r, false);
+  }
+  return a;
+}
+
+// A light [1, 2, 1] smoothing across and then down: each stroke at its own
+// width, with soft edges.
+function smooth(counts, width, height) {
+  const tmp = new Float32Array(counts.length);
+  const out = new Float32Array(counts.length);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const c = counts[row + x];
+      const l = x > 0 ? counts[row + x - 1] : c;
+      const r = x < width - 1 ? counts[row + x + 1] : c;
+      tmp[row + x] = (l + 2 * c + r) / 4;
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const c = tmp[i];
+      const u = y > 0 ? tmp[i - width] : c;
+      const d = y < height - 1 ? tmp[i + width] : c;
+      out[i] = (u + 2 * c + d) / 4;
+    }
+  }
+  return out;
+}
+
+// Colour the counts into an ImageData-sized RGBA buffer. Settled by testing
+// palettes, curves and widths on made-up maps from 8 to 5,000 lines:
+//
+// - Two layers, and each spot takes the stronger: every stroke at its own
+//   width, and a blur as wide as a stroke that only counts where lines
+//   overlap. The blur is measured in "lines near here" (1 at a lone stroke's
+//   centre), and fades in between one and two, so a lone stroke never widens
+//   and any overlap spreads into a wider band, on a map of 8 lines or 5,000.
+// - Colour follows (share of the busiest spot) ^ 0.4. A straight share left
+//   every corridor but the top one the same pale colour; a log scale made
+//   every corridor look like the favourite. The busiest 15% is oxblood.
+// - Busier spots are drawn more solidly, so colours don't wash out.
+// - Lone strokes are drawn fainter, easing in between 10 and 100 lines so a
+//   tiny map isn't left faint.
+// - With more than 400 lines, spots crossed by fewer than 1 in 400 of them
+//   fade further: with thousands of lines, scribbles otherwise haze the city.
+const CURVE = 0.4;
+const NOISE_FLOOR = 1 / 400;
+// Centre value of one stroke after a blur as wide as the stroke:
+// erf(1 / (2 * sqrt(2))).
+const SINGLE_PEAK = 0.3829;
+
+export function paintCounts(counts, width, height, total, strokePx) {
   const image = new ImageData(width, height);
+  const sharp = smooth(counts, width, height);
+  const near = blur(counts, width, height, strokePx);
+  const v = new Float32Array(counts.length);
+  let max = 0;
+  for (let p = 0; p < v.length; p++) {
+    const n = near[p] / SINGLE_PEAK;
+    const wide = n * Math.min(1, Math.max(0, n - 1));
+    v[p] = Math.max(sharp[p], wide);
+    if (v[p] > max) max = v[p];
+  }
   if (!max) return image;
+  const floor = total * NOISE_FLOOR;
+  const lone = Math.min(1, Math.max(0, (total - 10) / 90));
   const out = image.data;
   const last = RAMP_RGB.length - 1;
-  for (let p = 0, q = 0; p < counts.length; p++, q += 4) {
-    const n = counts[p];
-    if (!n) continue;
-    const t = n / max;
-    const [r, g, b] = RAMP_RGB[Math.round(t * last)];
+  for (let p = 0, q = 0; p < v.length; p++, q += 4) {
+    const n = v[p];
+    if (n < 0.08) continue;
+    const t = Math.min(1, n / max) ** CURVE;
+    let alpha = Math.min(1, 0.12 + t);
+    if (lone > 0 && n < 2) alpha *= 1 - lone * (1 - Math.max(0.35, n / 2));
+    if (floor > 1 && n < floor) alpha *= n / floor;
+    const [r, g, b] = t >= TOP_BAND ? TOP_RGB : RAMP_RGB[Math.round((t / TOP_BAND) * last)];
     out[q] = r;
     out[q + 1] = g;
     out[q + 2] = b;
-    out[q + 3] = Math.round(255 * (0.55 + 0.4 * t));
+    out[q + 3] = Math.round(255 * alpha);
   }
   return image;
 }
@@ -118,9 +215,10 @@ export function drawLineHeat(ctx, rect, lines, project, lineWidth) {
   };
   const { counts, max } = accumulateLines(lines, w, h, local, lineWidth);
   if (!max) return;
+  const heat = paintCounts(counts, w, h, lines.length, lineWidth);
   const off = document.createElement('canvas');
   off.width = w;
   off.height = h;
-  off.getContext('2d').putImageData(paintCounts(counts, max, w, h), 0, 0);
+  off.getContext('2d').putImageData(heat, 0, 0);
   ctx.drawImage(off, rect.x, rect.y);
 }

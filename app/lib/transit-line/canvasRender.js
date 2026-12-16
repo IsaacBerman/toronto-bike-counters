@@ -15,8 +15,11 @@ import {
   drawBasemap,
   drawBoundaryMask,
   drawPanelLabel,
+  INK_2,
   createCanvas,
-  drawChrome,
+  drawFrame,
+  drawMark,
+  cardFont,
 } from '../downtown-definer/canvasRender';
 import { drawLineHeat, strokeWidthPx, metersPerPixelAt } from './lineHeat';
 
@@ -75,7 +78,22 @@ async function drawPanel(ctx, rect, { bbox, boundary, line, lines, label, labelC
 }
 
 // yourLine and every entry of `lines` are [[lng, lat], ...].
-export async function renderShareCard({ cityName, lineWord = 'subway', boundary, bbox, yourLine, lines, heatLabel, lineCount }) {
+// Header: the logo, then "The Next Tube Line" big (the city's own word, as on
+// the page) with the city name small beneath it.
+async function drawLineHeader(ctx, titleWord, cityName) {
+  const markH = 52;
+  const markW = await drawMark(ctx, MARGIN, 30, markH);
+  const x = MARGIN + markW + 22;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = INK;
+  ctx.font = cardFont(800, 54);
+  ctx.fillText(`The Next ${titleWord} Line`, x, 84);
+  ctx.fillStyle = INK_2;
+  ctx.font = cardFont(600, 26);
+  ctx.fillText(cityName, x, 124);
+}
+
+export async function renderShareCard({ cityName, titleWord = 'Subway', boundary, bbox, yourLine, lines, heatLabel, lineCount }) {
   const hasYours = yourLine && yourLine.length >= 2;
   const W = hasYours ? 1680 : 1080;
   const H = hasYours ? 1000 : 1080;
@@ -99,13 +117,7 @@ export async function renderShareCard({ cityName, lineWord = 'subway', boundary,
     });
   }
 
-  drawChrome(
-    ctx,
-    W,
-    H,
-    `The next ${lineWord} line`,
-    cityName,
-    `Based on ${lineCount} line${lineCount === 1 ? '' : 's'}`
-  );
+  drawFrame(ctx, W, H, `Based on ${lineCount} line${lineCount === 1 ? '' : 's'}`);
+  await drawLineHeader(ctx, titleWord, cityName);
   return canvas;
 }

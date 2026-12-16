@@ -21,6 +21,7 @@ import {
   traceRings,
   createCanvas,
   drawChrome,
+  cardFont,
 } from '../downtown-definer/canvasRender';
 
 export { canvasToFile } from '../downtown-definer/canvasRender';
@@ -76,7 +77,7 @@ function drawFittedPanelLabel(ctx, rect, label, color) {
   const padX = 12;
   const maxTextW = rect.w - 24 - padX * 2;
   let size = 20;
-  const font = (px) => `700 ${px}px 'Libre Franklin', system-ui, sans-serif`;
+  const font = (px) => cardFont(700, px);
   ctx.font = font(size);
   while (ctx.measureText(text).width > maxTextW && size > 12) {
     size -= 1;
@@ -159,7 +160,7 @@ export async function renderShareCard({
   const subtitle = filteredGrid
     ? `${totalCount} answer${totalCount === 1 ? '' : 's'} · ${filteredCount} in this filter`
     : `Based on ${totalCount} answer${totalCount === 1 ? '' : 's'}`;
-  drawChrome(ctx, W, H, 'Where would you live?', cityName, subtitle);
+  await drawChrome(ctx, W, H, 'Where would you live?', cityName, subtitle);
 
   return canvas;
 }

@@ -697,6 +697,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                 <ShareButton
                   cityName={selectedCity.name}
                   lineWord={sentenceWord}
+                  titleWord={term?.word || GENERIC_TITLE_WORD}
                   citySlug={selectedCity.slug}
                   boundary={selectedCity.boundary}
                   bbox={selectedCity.bbox}

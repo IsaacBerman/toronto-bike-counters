@@ -5,6 +5,7 @@
 // and sends CORS headers, so the canvas stays untainted and toBlob() works.
 
 import { CARTO_HOST, CARTO_KEY_QUERY, CARTO_SUBDOMAINS } from '../basemapTiles';
+import { MARK_VIEWBOX, MARK_INNER } from '../../components/site-mark';
 
 // The primitives below are exported so the "Where would you live?" share card
 // can compose the same look without duplicating the mercator/tile/choropleth
@@ -214,7 +215,7 @@ export function drawChoropleth(ctx, m, rect, grid) {
 }
 
 export function drawPanelLabel(ctx, rect, label, color) {
-  ctx.font = "700 20px 'Libre Franklin', system-ui, sans-serif";
+  ctx.font = cardFont(700, 20);
   ctx.textBaseline = 'middle';
   const text = label.toUpperCase();
   const padX = 12;
@@ -244,23 +245,55 @@ async function drawPanel(ctx, rect, { bbox, boundary, points, grid, label, label
   drawPanelLabel(ctx, rect, label, labelColor);
 }
 
-export function drawChrome(ctx, W, H, kicker, title, subtitle) {
+// The site loads Libre Franklin through next/font, which registers it under a
+// generated family name, so canvas text has to ask for that name (it's in the
+// --font-libre-franklin variable) or it silently falls back to a system font.
+export function cardFont(weight, px) {
+  let family = 'system-ui, sans-serif';
+  if (typeof document !== 'undefined') {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--font-libre-franklin').trim();
+    if (v) family = `${v}, system-ui, sans-serif`;
+  }
+  return `${weight} ${px}px ${family}`;
+}
+
+// The bike-with-eyes logo, as an image the canvas can draw. A data: URI, so
+// it never taints the canvas.
+let markPromise = null;
+export function loadMark() {
+  if (!markPromise) {
+    markPromise = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK_VIEWBOX}" width="240" height="128">${MARK_INNER}</svg>`
+      )}`;
+    }).catch(() => {
+      markPromise = null;
+      return null;
+    });
+  }
+  return markPromise;
+}
+
+// Logo at (x, y), `h` tall (the mark is 120 x 64). Returns its width.
+export async function drawMark(ctx, x, y, h) {
+  const w = Math.round((h * 120) / 64);
+  const img = await loadMark();
+  if (img) ctx.drawImage(img, x, y, w, h);
+  return w;
+}
+
+// White header band with its rule, and the footer line: caption on the left,
+// site address on the right.
+export function drawFrame(ctx, W, H, subtitle) {
   ctx.fillStyle = PANEL;
   ctx.fillRect(0, 0, W, HEADER_H);
-  ctx.fillStyle = ACCENT;
-  ctx.fillRect(MARGIN, 44, 18, 18);
 
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = ACCENT;
-  ctx.font = "700 22px 'Libre Franklin', system-ui, sans-serif";
-  ctx.fillText(kicker.toUpperCase(), MARGIN + 30, 60);
-
-  ctx.fillStyle = INK;
-  ctx.font = "800 54px 'Libre Franklin', system-ui, sans-serif";
-  ctx.fillText(title, MARGIN, 118);
-
   ctx.fillStyle = INK_2;
-  ctx.font = "600 22px 'Libre Franklin', system-ui, sans-serif";
+  ctx.font = cardFont(600, 22);
   ctx.fillText(subtitle, MARGIN, H - 30);
   ctx.textAlign = 'right';
   ctx.fillStyle = ACCENT;
@@ -273,6 +306,22 @@ export function drawChrome(ctx, W, H, kicker, title, subtitle) {
   ctx.moveTo(0, HEADER_H);
   ctx.lineTo(W, HEADER_H);
   ctx.stroke();
+}
+
+// Header for the downtown and "where would you live" cards: logo and the
+// tool's name as a small kicker, the city big below.
+export async function drawChrome(ctx, W, H, kicker, title, subtitle) {
+  drawFrame(ctx, W, H, subtitle);
+  const markW = await drawMark(ctx, MARGIN, 34, 30);
+
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = ACCENT;
+  ctx.font = cardFont(700, 22);
+  ctx.fillText(kicker.toUpperCase(), MARGIN + markW + 12, 58);
+
+  ctx.fillStyle = INK;
+  ctx.font = cardFont(800, 54);
+  ctx.fillText(title, MARGIN, 118);
 }
 
 export async function createCanvas(W, H) {
@@ -330,7 +379,7 @@ export async function renderShareCard({ cityName, boundary, bbox, yourPoints, gr
     });
   }
 
-  drawChrome(
+  await drawChrome(
     ctx,
     W,
     H,

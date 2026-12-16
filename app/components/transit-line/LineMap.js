@@ -209,13 +209,14 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
         return [(p.x - origin.x) * dpr, (p.y - origin.y) * dpr];
       };
       const mpp = metersPerPixelAt(map.getCenter().lat, map.getZoom());
-      const { counts, max } = accumulateLines(list, w, h, project, strokeWidthPx(mpp) * dpr);
+      const strokePx = strokeWidthPx(mpp) * dpr;
+      const { counts } = accumulateLines(list, w, h, project, strokePx);
 
       canvas.width = w;
       canvas.height = h;
       canvas.style.width = `${cssW}px`;
       canvas.style.height = `${cssH}px`;
-      canvas.getContext('2d').putImageData(paintCounts(counts, max, w, h), 0, 0);
+      canvas.getContext('2d').putImageData(paintCounts(counts, w, h, list.length, strokePx), 0, 0);
       L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint(origin));
       canvas.style.visibility = 'visible';
       heatRef.current = { counts, width: w, height: h, origin, dpr };
