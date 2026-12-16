@@ -686,21 +686,22 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                     Click an area to show only lines drawn by people who live there. Switch to &ldquo;Drag to
                     select&rdquo; to sweep across several and combine them.
                   </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={() => setZonePaintMode(false)}
-                      className={!zonePaintMode ? 'dd-btn dd-btn-primary' : 'dd-btn dd-btn-ghost'}
-                      aria-pressed={!zonePaintMode}
-                    >
-                      Drag to pan
-                    </button>
-                    <button
-                      onClick={() => setZonePaintMode(true)}
-                      className={zonePaintMode ? 'dd-btn dd-btn-primary' : 'dd-btn dd-btn-ghost'}
-                      aria-pressed={zonePaintMode}
-                    >
-                      Drag to select
-                    </button>
+                  <div className="dd-seg self-start" role="group" aria-label="What dragging the map does">
+                    {[
+                      [false, 'Drag to pan'],
+                      [true, 'Drag to select'],
+                    ].map(([paint, label]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className="dd-seg-btn"
+                        style={{ height: 22 }}
+                        aria-pressed={zonePaintMode === paint}
+                        onClick={() => setZonePaintMode(paint)}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
                   <CityMap
                     mode="zones"
