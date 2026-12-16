@@ -30,6 +30,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
   const drawLayerRef = useRef(null);
   const yourLayerRef = useRef(null);
   const heatRef = useRef(null); // { canvas, counts, width, origin, dpr }
+  const railLayerRef = useRef(null);
   const onMapClickRef = useRef(onMapClick);
   const onStationMoveRef = useRef(onStationMove);
   const heatLabelRef = useRef(heatLabel);
@@ -62,7 +63,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
         subdomains: CARTO_SUBDOMAINS,
         maxZoom: 20,
       }).addTo(map);
-      L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
+      railLayerRef.current = L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
         attribution: 'Rail overlay © <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA)',
         subdomains: 'abc',
         maxZoom: 19,
@@ -96,6 +97,19 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       setMapReady(false);
     };
   }, []);
+
+  // The rail overlay keeps its colours while drawing, where telling existing
+  // subway lines from mainline rail matters. On the results map it turns dark
+  // grey: OpenRailwayMap draws mainline rail in orange, which reads as one
+  // more submitted line under the heatmap. Dark grey still stands apart from
+  // the basemap's white and pale grey roads.
+  useEffect(() => {
+    const rail = railLayerRef.current;
+    if (!rail) return;
+    const heat = mode === 'heat';
+    rail.setOpacity(heat ? 0.22 : 0.3);
+    rail.getContainer().style.filter = heat ? 'grayscale(1) brightness(0.75)' : '';
+  }, [mode, mapReady]);
 
   // Boundary + fit.
   useEffect(() => {
