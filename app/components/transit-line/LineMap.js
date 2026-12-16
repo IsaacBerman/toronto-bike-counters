@@ -35,6 +35,8 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
   const drawLayerRef = useRef(null);
   const yourLayerRef = useRef(null);
   const heatRef = useRef(null); // { canvas, counts, width, origin, dpr }
+  // The previous heatmap, left showing until its replacement is drawn.
+  const staleHeatRef = useRef(null);
   const railLayerRef = useRef(null);
   const onMapClickRef = useRef(onMapClick);
   const onStationMoveRef = useRef(onStationMove);
@@ -217,7 +219,11 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
   useEffect(() => {
     const L = leafletRef.current;
     const map = leafletMapRef.current;
-    if (!L || !map || mode !== 'heat') return undefined;
+    if (!L || !map || mode !== 'heat') {
+      staleHeatRef.current?.remove();
+      staleHeatRef.current = null;
+      return undefined;
+    }
 
     const pane = map.getPane('lineHeat');
     const canvas = L.DomUtil.create('canvas', '', pane);
@@ -262,6 +268,8 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint(origin));
       canvas.style.visibility = 'visible';
       heatRef.current = { counts, width: w, height: h, origin, dpr };
+      staleHeatRef.current?.remove();
+      staleHeatRef.current = null;
     }
 
     function schedule() {
@@ -305,22 +313,43 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
     }
 
-    redraw();
+    // A redraw takes a noticeable moment, and React runs this effect before
+    // the browser paints the click that changed `lines` or `heatView`. Waiting
+    // for the next frame and then one more task lets the toggle show its new
+    // state at once; the old heatmap stays up until this one replaces it.
+    let firstTimer = null;
+    let firstFrame = requestAnimationFrame(() => {
+      firstFrame = null;
+      firstTimer = setTimeout(() => {
+        firstTimer = null;
+        redraw();
+      }, 0);
+    });
     map.on('moveend zoomend resize', schedule);
     map.on('zoomstart', hide);
     map.on('mousemove click', onMove);
     map.on('mouseout', onOut);
     return () => {
       if (frame) cancelAnimationFrame(frame);
+      if (firstFrame) cancelAnimationFrame(firstFrame);
+      if (firstTimer) clearTimeout(firstTimer);
       map.off('moveend zoomend resize', schedule);
       map.off('zoomstart', hide);
       map.off('mousemove click', onMove);
       map.off('mouseout', onOut);
       onOut();
-      canvas.remove();
       heatRef.current = null;
+      // Keep the last drawn heatmap up until the next one is ready.
+      if (canvas.style.visibility === 'visible') {
+        staleHeatRef.current?.remove();
+        staleHeatRef.current = canvas;
+      } else {
+        canvas.remove();
+      }
     };
   }, [mode, lines, heatView, mapReady]);
+
+  useEffect(() => () => staleHeatRef.current?.remove(), []);
 
   return (
     <div
