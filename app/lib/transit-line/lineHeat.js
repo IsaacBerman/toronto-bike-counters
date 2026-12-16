@@ -46,6 +46,15 @@ export function stationRadiusPx(metersPerPixel) {
   return Math.max(2, STATION_RADIUS_M / metersPerPixel);
 }
 
+// Width in CSS px over which overlap is measured: the same ~150 m as a stroke
+// but without the 4px floor. Zoomed out, the floor makes a stroke wider than
+// 150 m on the ground; measuring overlap at that width counted proposals on
+// nearby parallel streets as one route, so the whole-city view smeared
+// corridors into murky bands that separate one zoom level in.
+export function overlapWidthPx(metersPerPixel) {
+  return Math.min(14, 150 / metersPerPixel);
+}
+
 export function metersPerPixelAt(lat, zoom) {
   return (40075016.686 * Math.cos((lat * Math.PI) / 180)) / 2 ** (zoom + 8);
 }
@@ -186,7 +195,7 @@ function smooth(counts, width, height) {
 // palettes, curves and widths on made-up maps from 8 to 5,000 lines:
 //
 // - Two layers, and each spot takes the stronger: every stroke at its own
-//   width, and a blur as wide as a stroke that only counts where lines
+//   width, and a blur about 150 m wide that only counts where lines
 //   overlap. The blur is measured in "lines near here" (1 at a lone stroke's
 //   centre), and fades in between one and two, so a lone stroke never widens
 //   and any overlap spreads into a wider band, on a map of 8 lines or 5,000.
@@ -207,15 +216,23 @@ const NOISE_FLOOR = 1 / 400;
 // it, a lone line stays orange and the deepest red needs about six lines on the
 // same route. Maps with real corridors are unchanged.
 const MIN_SCALE = 8;
-// Centre value of one stroke after a blur as wide as the stroke:
-// erf(1 / (2 * sqrt(2))).
-const SINGLE_PEAK = 0.3829;
+// Abramowitz-Stegun approximation, good to 1e-7.
+function erf(x) {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return x < 0 ? -y : y;
+}
 // Colour position for a spot only one line passes: the pale end of the ramp.
 const LONE_T = 0.1;
 
-export function paintCounts(counts, width, height, total, strokePx) {
+// overlapPx: blur width for the overlap measure (overlapWidthPx, scaled like
+// strokePx). Defaults to the stroke width.
+export function paintCounts(counts, width, height, total, strokePx, overlapPx = strokePx) {
+  // Centre value of one stroke after that blur, so `near` reads as "lines
+  // near here" (1 at a lone stroke's centre); 0.3829 when the two are equal.
+  const SINGLE_PEAK = erf(strokePx / (2 * Math.SQRT2 * overlapPx));
   const sharp = smooth(counts, width, height);
-  const near = blur(counts, width, height, strokePx);
+  const near = blur(counts, width, height, overlapPx);
   const v = new Float32Array(counts.length);
   let max = 0;
   for (let p = 0; p < v.length; p++) {
@@ -275,7 +292,7 @@ function colour(v, near, width, height, total, max) {
 // Draw the whole heatmap into `rect` of an existing canvas (the share card).
 // `project` maps [lng, lat] to that canvas's coordinates. `stationPx`, when
 // given, draws the station view with that radius instead of the lines.
-export function drawLineHeat(ctx, rect, lines, project, lineWidth, stationPx) {
+export function drawLineHeat(ctx, rect, lines, project, lineWidth, stationPx, overlapPx = lineWidth) {
   const w = Math.round(rect.w);
   const h = Math.round(rect.h);
   const local = (lng, lat) => {
@@ -288,7 +305,7 @@ export function drawLineHeat(ctx, rect, lines, project, lineWidth, stationPx) {
   if (!max) return;
   const heat = stationPx
     ? paintStations(counts, w, h, lines.length, stationPx)
-    : paintCounts(counts, w, h, lines.length, lineWidth);
+    : paintCounts(counts, w, h, lines.length, lineWidth, overlapPx);
   const off = document.createElement('canvas');
   off.width = w;
   off.height = h;

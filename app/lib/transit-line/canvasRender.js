@@ -21,7 +21,7 @@ import {
   drawMark,
   cardFont,
 } from '../downtown-definer/canvasRender';
-import { drawLineHeat, strokeWidthPx, stationRadiusPx, metersPerPixelAt } from './lineHeat';
+import { drawLineHeat, strokeWidthPx, overlapWidthPx, stationRadiusPx, metersPerPixelAt } from './lineHeat';
 
 export { canvasToFile } from '../downtown-definer/canvasRender';
 
@@ -68,7 +68,11 @@ async function drawPanel(ctx, rect, { bbox, boundary, line, lines, label, labelC
     const centerLat = (bbox[1] + bbox[3]) / 2;
     const mpp = metersPerPixelAt(centerLat, m.z) / m.scale;
     // A touch heavier than on screen: the card is usually seen shrunk.
-    drawLineHeat(ctx, rect, lines, m.project, strokeWidthPx(mpp) * 1.4, heatView === 'stations' ? stationRadiusPx(mpp) : null);
+    drawLineHeat(
+      ctx, rect, lines, m.project, strokeWidthPx(mpp) * 1.4,
+      heatView === 'stations' ? stationRadiusPx(mpp) : null,
+      overlapWidthPx(mpp) * 1.4
+    );
   }
   if (line) drawYourLine(ctx, m, rect, line);
   ctx.strokeStyle = INK;

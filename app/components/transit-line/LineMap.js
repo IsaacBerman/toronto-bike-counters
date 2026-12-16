@@ -6,6 +6,7 @@ import {
   accumulateLines,
   accumulateStations,
   paintCounts,
+  overlapWidthPx,
   paintStations,
   stationRadiusPx,
   STATION_RADIUS_M,
@@ -252,6 +253,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       };
       const mpp = metersPerPixelAt(map.getCenter().lat, map.getZoom());
       const strokePx = strokeWidthPx(mpp) * dpr;
+      const overlapPx = overlapWidthPx(mpp) * dpr;
       const radiusPx = stationRadiusPx(mpp) * dpr;
       const { counts } = byStation
         ? accumulateStations(list, w, h, project, radiusPx)
@@ -263,7 +265,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       canvas.style.height = `${cssH}px`;
       const image = byStation
         ? paintStations(counts, w, h, list.length, radiusPx)
-        : paintCounts(counts, w, h, list.length, strokePx);
+        : paintCounts(counts, w, h, list.length, strokePx, overlapPx);
       canvas.getContext('2d').putImageData(image, 0, 0);
       L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint(origin));
       canvas.style.visibility = 'visible';
