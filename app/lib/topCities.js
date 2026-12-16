@@ -12,6 +12,7 @@ export const INDEXED_CITY_LIMIT = 100;
 const TABLES = {
   downtown: 'submissions',
   live: 'live_submissions',
+  transit: 'transit_line_submissions',
 };
 
 const topSlugs = unstable_cache(

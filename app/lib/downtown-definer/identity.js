@@ -20,6 +20,8 @@ export const SUBMITTED_CITIES_COOKIE = 'dd_submitted';
 // The identity cookie above is deliberately shared — it's one anonymous
 // browser id, not a per-tool one.
 export const LIVE_SUBMITTED_CITIES_COOKIE = 'wl_submitted';
+// And for "Draw the Next Subway Line".
+export const TRANSIT_SUBMITTED_CITIES_COOKIE = 'tl_submitted';
 const SUBMITTED_CITIES_MAX = 30;
 
 export function readSubmittedCitiesFor(request, cookieName) {

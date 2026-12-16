@@ -1,0 +1,287 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
+import {
+  accumulateLines,
+  paintCounts,
+  strokeWidthPx,
+  metersPerPixelAt,
+} from '../../lib/transit-line/lineHeat';
+
+// The basemap for this tool: CARTO's light style, so a yellow-to-red heatmap
+// isn't competing with Voyager's coloured highways. Raster, like the rest of
+// the drawing tools, because the share card composites the same tiles.
+export const LINE_BASEMAP_STYLE = 'light_all';
+
+const LINE_COLOR = '#2563eb';
+
+// A Leaflet map for "Draw the Next Subway Line". Shows the city boundary and
+// existing rail (OpenRailwayMap) for reference, then one of:
+//   - 'drawing': the line being drawn. Tap to add a station at the end; drag a
+//     station to move it (`stations`, `onMapClick`, `onStationMove`).
+//   - 'heat': everyone's lines counted into a heatmap (`lines`), with the
+//     visitor's own line on top when given (`yourLine`).
+export default function LineMap({ boundary, bbox, mode, stations, onMapClick, onStationMove, lines, yourLine, heatLabel, className }) {
+  const mapRef = useRef(null);
+  const leafletMapRef = useRef(null);
+  const leafletRef = useRef(null);
+  const boundaryLayerRef = useRef(null);
+  const drawLayerRef = useRef(null);
+  const yourLayerRef = useRef(null);
+  const heatRef = useRef(null); // { canvas, counts, width, origin, dpr }
+  const onMapClickRef = useRef(onMapClick);
+  const onStationMoveRef = useRef(onStationMove);
+  const heatLabelRef = useRef(heatLabel);
+  const initialBboxRef = useRef(bbox);
+  const [mapReady, setMapReady] = useState(false);
+
+  useEffect(() => {
+    onMapClickRef.current = onMapClick;
+    onStationMoveRef.current = onStationMove;
+    heatLabelRef.current = heatLabel;
+  }, [onMapClick, onStationMove, heatLabel]);
+
+  // Init map once.
+  useEffect(() => {
+    let cancelled = false;
+    import('leaflet').then((L) => {
+      import('leaflet/dist/leaflet.css');
+      if (cancelled || !mapRef.current || leafletMapRef.current) return;
+
+      const map = L.map(mapRef.current, { zoomSnap: 0.25 });
+      const frame = initialBboxRef.current;
+      if (frame) {
+        const [minLng, minLat, maxLng, maxLat] = frame;
+        map.fitBounds([[minLat, minLng], [maxLat, maxLng]]);
+      } else {
+        map.setView([43.6532, -79.3832], 11);
+      }
+      L.tileLayer(cartoTileUrl(LINE_BASEMAP_STYLE), {
+        attribution: CARTO_ATTRIBUTION,
+        subdomains: CARTO_SUBDOMAINS,
+        maxZoom: 20,
+      }).addTo(map);
+      L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
+        attribution: 'Rail overlay © <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA)',
+        subdomains: 'abc',
+        maxZoom: 19,
+        opacity: 0.3,
+      }).addTo(map);
+
+      // The heatmap sits between the tiles (200) and the vector overlays (400),
+      // so the boundary and your own line always draw on top of it.
+      const heatPane = map.createPane('lineHeat');
+      heatPane.style.zIndex = 350;
+      heatPane.style.pointerEvents = 'none';
+
+      map.on('click', (e) => onMapClickRef.current?.([e.latlng.lat, e.latlng.lng]));
+
+      leafletRef.current = L;
+      leafletMapRef.current = map;
+      setMapReady(true);
+
+      if (typeof ResizeObserver !== 'undefined' && mapRef.current) {
+        const ro = new ResizeObserver(() => leafletMapRef.current?.invalidateSize());
+        ro.observe(mapRef.current);
+        map.once('unload', () => ro.disconnect());
+      }
+    });
+    return () => {
+      cancelled = true;
+      if (leafletMapRef.current) {
+        leafletMapRef.current.remove();
+        leafletMapRef.current = null;
+      }
+      setMapReady(false);
+    };
+  }, []);
+
+  // Boundary + fit.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = leafletMapRef.current;
+    if (!L || !map || !boundary) return;
+    if (boundaryLayerRef.current) boundaryLayerRef.current.remove();
+    boundaryLayerRef.current = L.geoJSON(boundary, {
+      style: { color: '#334155', weight: 2, fillOpacity: 0.03, interactive: false },
+    }).addTo(map);
+    if (bbox) {
+      const [minLng, minLat, maxLng, maxLat] = bbox;
+      map.fitBounds([[minLat, minLng], [maxLat, maxLng]]);
+    }
+  }, [boundary, bbox, mapReady]);
+
+  // The line being drawn: one polyline, a dot per station, the last one
+  // highlighted so it's clear where the next tap will connect from.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = leafletMapRef.current;
+    if (!L || !map) return;
+    if (drawLayerRef.current) {
+      drawLayerRef.current.remove();
+      drawLayerRef.current = null;
+    }
+    if (mode !== 'drawing' || !stations?.length) return;
+
+    const group = L.layerGroup();
+    const casing = L.polyline(stations, { color: '#ffffff', weight: 9, opacity: 0.9, interactive: false }).addTo(group);
+    const line = L.polyline(stations, { color: LINE_COLOR, weight: 5, interactive: false }).addTo(group);
+    const markers = [];
+    stations.forEach((point, index) => {
+      const isLast = index === stations.length - 1;
+      const size = isLast ? 18 : 14;
+      const icon = L.divIcon({
+        className: 'dd-vertex',
+        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${isLast ? '#fbbf24' : '#ffffff'};border:3px solid ${LINE_COLOR};box-sizing:border-box;cursor:grab;"></div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+      });
+      const marker = L.marker(point, { icon, draggable: true, autoPan: true, keyboard: false });
+      marker.on('drag', () => {
+        const latlngs = markers.map((m) => m.getLatLng());
+        line.setLatLngs(latlngs);
+        casing.setLatLngs(latlngs);
+      });
+      marker.on('dragend', () => {
+        const ll = marker.getLatLng();
+        onStationMoveRef.current?.(index, [ll.lat, ll.lng]);
+      });
+      marker.addTo(group);
+      markers.push(marker);
+    });
+    group.addTo(map);
+    drawLayerRef.current = group;
+  }, [mode, stations, mapReady]);
+
+  // Your own line over the heatmap: thin, with a white casing so it reads on
+  // top of any heat colour.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = leafletMapRef.current;
+    if (!L || !map) return;
+    if (yourLayerRef.current) {
+      yourLayerRef.current.remove();
+      yourLayerRef.current = null;
+    }
+    if (mode !== 'heat' || !yourLine || yourLine.length < 2) return;
+    const latlngs = yourLine.map(([lng, lat]) => [lat, lng]);
+    const group = L.layerGroup();
+    L.polyline(latlngs, { color: '#ffffff', weight: 6, opacity: 0.95, interactive: false }).addTo(group);
+    L.polyline(latlngs, { color: LINE_COLOR, weight: 3, interactive: false }).addTo(group);
+    for (const ll of latlngs) {
+      L.circleMarker(ll, { radius: 3.5, color: LINE_COLOR, weight: 2, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(group);
+    }
+    group.addTo(map);
+    yourLayerRef.current = group;
+  }, [mode, yourLine, mapReady]);
+
+  // The heatmap. Redrawn for the visible area (plus a margin, so a short pan
+  // doesn't reveal an empty edge) after every pan or zoom, and hidden while a
+  // zoom animates so stretched pixels never show.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = leafletMapRef.current;
+    if (!L || !map || mode !== 'heat') return undefined;
+
+    const pane = map.getPane('lineHeat');
+    const canvas = L.DomUtil.create('canvas', '', pane);
+    canvas.style.position = 'absolute';
+    const tooltip = L.tooltip({ sticky: true, direction: 'top', offset: [0, -4], opacity: 1 });
+    const list = lines || [];
+    let frame = null;
+
+    function redraw() {
+      const size = map.getSize();
+      if (!size.x || !size.y) return;
+      // Full device resolution keeps strokes crisp, but the read-back cost
+      // grows with pixel count, so big sets are drawn at 1x.
+      const dpr = list.length > 3000 ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+      const pad = 0.2;
+      const origin = L.point(-size.x * pad, -size.y * pad);
+      const cssW = Math.round(size.x * (1 + 2 * pad));
+      const cssH = Math.round(size.y * (1 + 2 * pad));
+      const w = Math.round(cssW * dpr);
+      const h = Math.round(cssH * dpr);
+
+      const project = (lng, lat) => {
+        const p = map.latLngToContainerPoint([lat, lng]);
+        return [(p.x - origin.x) * dpr, (p.y - origin.y) * dpr];
+      };
+      const mpp = metersPerPixelAt(map.getCenter().lat, map.getZoom());
+      const { counts, max } = accumulateLines(list, w, h, project, strokeWidthPx(mpp) * dpr);
+
+      canvas.width = w;
+      canvas.height = h;
+      canvas.style.width = `${cssW}px`;
+      canvas.style.height = `${cssH}px`;
+      canvas.getContext('2d').putImageData(paintCounts(counts, max, w, h), 0, 0);
+      L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint(origin));
+      canvas.style.visibility = 'visible';
+      heatRef.current = { counts, width: w, height: h, origin, dpr };
+    }
+
+    function schedule() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        redraw();
+      });
+    }
+    function hide() {
+      canvas.style.visibility = 'hidden';
+      if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
+    }
+
+    // What share of the lines pass under the pointer.
+    function describeAt(e) {
+      const heat = heatRef.current;
+      if (!heat || !list.length) return null;
+      const x = Math.floor((e.containerPoint.x - heat.origin.x) * heat.dpr);
+      const y = Math.floor((e.containerPoint.y - heat.origin.y) * heat.dpr);
+      if (x < 0 || y < 0 || x >= heat.width || y >= heat.height) return null;
+      const n = heat.counts[y * heat.width + x];
+      if (!n) return null;
+      const pct = Math.max(1, Math.round((100 * n) / list.length));
+      const label = heatLabelRef.current;
+      return `${pct}% of ${label || 'lines'} pass here (${n} of ${list.length})`;
+    }
+    function onMove(e) {
+      const text = describeAt(e);
+      if (!text) {
+        if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
+        return;
+      }
+      tooltip.setContent(text);
+      tooltip.setLatLng(e.latlng);
+      if (!map.hasLayer(tooltip)) tooltip.addTo(map);
+    }
+    function onOut() {
+      if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
+    }
+
+    redraw();
+    map.on('moveend zoomend resize', schedule);
+    map.on('zoomstart', hide);
+    map.on('mousemove click', onMove);
+    map.on('mouseout', onOut);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      map.off('moveend zoomend resize', schedule);
+      map.off('zoomstart', hide);
+      map.off('mousemove click', onMove);
+      map.off('mouseout', onOut);
+      onOut();
+      canvas.remove();
+      heatRef.current = null;
+    };
+  }, [mode, lines, mapReady]);
+
+  return (
+    <div
+      ref={mapRef}
+      className={className || 'h-96 w-full rounded-sm border border-gray-200'}
+      style={{ background: '#fafaf8' }}
+    />
+  );
+}

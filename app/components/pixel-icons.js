@@ -278,6 +278,18 @@ const ICONS = {
     rect(21, 24, 1, 1, 'y');
   },
 
+  // A route map board on two legs: the existing line in Line 1 yellow, a new
+  // line drawn across it in the accent, with stations.
+  nextSubwayLine: ({ rect, line, box, px }) => {
+    rect(2, 4, 28, 17, 'w');
+    rect(7, 21, 3, 9, 'g'); rect(22, 21, 3, 9, 'g');
+    rect(4, 11, 24, 2, 'y');
+    line(5, 17, 25, 6, 'o', 2);
+    const station = (x, y) => { box(x, y, 4, 4, 'k'); rect(x + 1, y + 1, 2, 2, 'w'); };
+    station(4, 16); station(16, 10); station(23, 5);
+    px(9, 11, 'k'); px(9, 12, 'k'); px(24, 11, 'k'); px(24, 12, 'k');
+  },
+
   // A speedometer with the needle near the red.
   driverSpeeds: ({ disc, shape, line }) => {
     disc(16, 16, 14, 'd');

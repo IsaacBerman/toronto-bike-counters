@@ -89,3 +89,23 @@ CREATE TABLE IF NOT EXISTS live_zone_grids (
   updated_at TIMESTAMPTZ DEFAULT now(),
   PRIMARY KEY (city_id, zone_id)
 );
+
+-- "Draw the Next Transit Line": one line per browser per city, stored as drawn
+-- ([[lng, lat], ...]). Where the submitter lives is an optional second step, so
+-- `resident` starts null; zone_* is the same coarse square as
+-- live_submissions (never a finer location). No cache table: the browser
+-- draws the heatmap from the lines, behind a day-long edge cache.
+-- The app also creates this table lazily on first use.
+CREATE TABLE IF NOT EXISTS transit_line_submissions (
+  id SERIAL PRIMARY KEY,
+  city_id INTEGER NOT NULL REFERENCES cities(id) ON DELETE CASCADE,
+  submitter_hash TEXT NOT NULL,
+  line JSONB NOT NULL,
+  resident BOOLEAN,
+  zone_id INTEGER,
+  zone_lng DOUBLE PRECISION,
+  zone_lat DOUBLE PRECISION,
+  ip_hash TEXT,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  UNIQUE (city_id, submitter_hash)
+);

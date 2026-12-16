@@ -74,7 +74,9 @@ function loadImage(url) {
   });
 }
 
-export async function drawBasemap(ctx, m, rect) {
+// `style` is the CARTO raster style path; the transit line card uses the light
+// style to match its live map.
+export async function drawBasemap(ctx, m, rect, style = 'rastertiles/voyager') {
   const tileMinX = Math.floor(m.xTL / TILE);
   const tileMaxX = Math.floor(m.xBR / TILE);
   const tileMinY = Math.floor(m.yTL / TILE);
@@ -93,7 +95,7 @@ export async function drawBasemap(ctx, m, rect) {
   for (let tx = tileMinX; tx <= tileMaxX; tx++) {
     for (let ty = tileMinY; ty <= tileMaxY; ty++) {
       const subdomain = TILE_SUBDOMAINS[sub++ % TILE_SUBDOMAINS.length];
-      const url = `https://${subdomain}.${CARTO_HOST}/rastertiles/voyager/${m.z}/${tx}/${ty}@2x.png${CARTO_KEY_QUERY}`;
+      const url = `https://${subdomain}.${CARTO_HOST}/${style}/${m.z}/${tx}/${ty}@2x.png${CARTO_KEY_QUERY}`;
       const dx = m.ox + (tx * TILE - m.xTL) * m.scale;
       const dy = m.oy + (ty * TILE - m.yTL) * m.scale;
       jobs.push(

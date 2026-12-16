@@ -20,6 +20,7 @@ const PAGES = [
   { key: 'council-boards', href: '/council-boards', label: 'Council Appointments' },
   { key: 'downtown-definer', href: '/downtown-definer', label: 'Where is Downtown?' },
   { key: 'where-would-you-live', href: '/where-would-you-live', label: 'Where Would You Live?' },
+  { key: 'next-subway-line', href: '/next-subway-line', label: 'Next Subway Line' },
   { key: 'video-counter', href: '/video-counter', label: 'Video Counter' },
 ];
 

@@ -48,6 +48,7 @@ export default async function sitemap() {
     { path: '/council-boards', priority: 0.7, changeFrequency: 'monthly' },
     { path: '/downtown-definer', priority: 0.8, changeFrequency: 'weekly' },
     { path: '/where-would-you-live', priority: 0.8, changeFrequency: 'weekly' },
+    { path: '/next-subway-line', priority: 0.8, changeFrequency: 'weekly' },
     { path: '/video-counter', priority: 0.8, changeFrequency: 'monthly' },
     { path: '/about', priority: 0.4, changeFrequency: 'yearly' },
     { path: '/contact', priority: 0.4, changeFrequency: 'yearly' },

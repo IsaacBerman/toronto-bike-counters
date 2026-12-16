@@ -30,6 +30,7 @@ const PROJECTS = [
   { href: '/council-boards', title: 'Toronto Council Appointments', preview: 'councilBoards' },
   { href: '/downtown-definer', title: 'Where is Downtown?', preview: 'downtownDefiner' },
   { href: '/where-would-you-live', title: 'Where Would You Live?', preview: 'whereWouldYouLive' },
+  { href: '/next-subway-line', title: 'Draw the Next Subway Line', preview: 'nextSubwayLine' },
   { href: '/video-counter', title: 'Video Traffic Counter', preview: 'videoCounter' },
 ];
 
