@@ -38,8 +38,8 @@ export default function Home() {
   return (
     <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
       <div>
-        <div className="container mx-auto px-4 max-w-4xl pt-20 pb-14">
-          <div className="flex justify-end mb-8">
+        <div className="container mx-auto px-4 max-w-4xl pt-6 pb-6">
+          <div className="flex justify-end mb-1">
             <a
               href="https://buymeacoffee.com/observingthecity"
               target="_blank"
