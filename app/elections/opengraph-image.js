@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { OgBrand, ogFonts, OG_FONT } from '../components/og-card';
 import { CANDIDATE_COLORS_2026 } from '../components/elections/results';
 
 export const alt = '2026 Toronto election results map';
@@ -8,7 +9,7 @@ export const contentType = 'image/png';
 const CHOW = CANDIDATE_COLORS_2026['Olivia Chow'];
 const BRADFORD = CANDIDATE_COLORS_2026['Brad Bradford'];
 
-export default function OgImage() {
+export default async function OgImage() {
   return new ImageResponse(
     (
       <div
@@ -17,16 +18,18 @@ export default function OgImage() {
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
+          justifyContent: 'space-between',
           background: '#f3f2ec',
+          fontFamily: OG_FONT,
           padding: '64px',
         }}
       >
+        <OgBrand />
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ fontSize: '96px', fontWeight: 800, color: '#16150f', lineHeight: 1, letterSpacing: '-0.03em' }}>
             2026 Toronto Election Results
           </div>
-          <div style={{ fontSize: '34px', color: '#57554b', marginTop: '24px', maxWidth: '980px' }}>
+          <div style={{ fontSize: '34px', fontWeight: 400, color: '#57554b', marginTop: '24px', maxWidth: '980px' }}>
             Mayor and council results, by polling subdivision
           </div>
           <div style={{ display: 'flex', marginTop: '36px', height: '14px', width: '560px' }}>
@@ -34,8 +37,11 @@ export default function OgImage() {
             <div style={{ flex: 1, background: BRADFORD }} />
           </div>
         </div>
+        <div style={{ display: 'flex', fontSize: '24px', fontWeight: 400, color: '#8a887c' }}>
+          observingthecity.ca/elections
+        </div>
       </div>
     ),
-    { ...size }
+    { ...size, fonts: await ogFonts() }
   );
 }
