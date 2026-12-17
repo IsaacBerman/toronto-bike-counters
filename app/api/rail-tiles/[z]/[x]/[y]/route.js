@@ -1,5 +1,10 @@
 import { RAIL_MAX_ZOOM } from '../../../../../lib/railTiles';
 
+// Edge runtime: billed for CPU time only, not the time spent waiting on
+// OpenRailwayMap. As a regular (non-Fluid) function, every cache miss was
+// billed for its whole wait, which ran to ~18 GB-hours on its first day.
+export const runtime = 'edge';
+
 // Caching proxy for OpenRailwayMap tiles (see app/lib/railTiles.js). Rail
 // changes slowly, so a tile stays at the edge for 30 days and keeps being
 // served for a year after that while it refreshes in the background.
@@ -25,7 +30,10 @@ export async function GET(request, { params }) {
   // Only our own pages: keeps this from becoming a free mirror of their tiles.
   const referer = request.headers.get('referer');
   if (referer) {
-    const host = new URL(referer).hostname;
+    let host = '';
+    try {
+      host = new URL(referer).hostname;
+    } catch {}
     if (host !== 'localhost' && !host.endsWith('observingthecity.ca') && !host.endsWith('.vercel.app')) {
       return new Response('Forbidden', { status: 403 });
     }
@@ -47,5 +55,5 @@ export async function GET(request, { params }) {
   if (!upstream.ok || !type.startsWith('image/')) {
     return new Response('Upstream failed', { status: 502, headers: { 'Cache-Control': 'no-store' } });
   }
-  return new Response(await upstream.arrayBuffer(), { headers: CACHED });
+  return new Response(upstream.body, { headers: CACHED });
 }
