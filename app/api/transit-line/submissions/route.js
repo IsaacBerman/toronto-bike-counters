@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { booleanIntersects } from '@turf/turf';
+import { booleanIntersects, pointToLineDistance, polygonToLine, flatten } from '@turf/turf';
 import { getCityBySlug } from '../../../lib/downtown-definer/db';
 import {
   insertTransitLine,
@@ -41,6 +41,48 @@ async function loadCity(slug) {
   return row ? liveCityView(row) : null;
 }
 
+const NEAR_CITY_KM = 10;
+
+// True when the line crosses the boundary or passes within NEAR_CITY_KM of it.
+// Distance is the smaller of: each station to the boundary's edge, and each
+// boundary vertex to the line, so a long segment skirting the city counts too.
+function lineNearCity(line, boundary) {
+  const lineFeature = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } };
+  const boundaryFeature = { type: 'Feature', properties: {}, geometry: boundary };
+  if (booleanIntersects(lineFeature, boundaryFeature)) return true;
+
+  // Cheap reject: bounding boxes more than ~NEAR_CITY_KM apart.
+  // In degrees, using the longitude scale (the larger of the two) for both.
+  const pad = NEAR_CITY_KM / (111 * Math.cos((line[0][1] * Math.PI) / 180));
+  const [bx0, by0, bx1, by1] = bboxOf(boundary.type === 'Polygon' ? [boundary.coordinates] : boundary.coordinates);
+  const [lx0, ly0, lx1, ly1] = bboxOf([[line]]);
+  if (lx1 < bx0 - pad || lx0 > bx1 + pad || ly1 < by0 - pad || ly0 > by1 + pad) return false;
+
+  const edges = flatten(polygonToLine(boundaryFeature)).features;
+  for (const point of line) {
+    for (const edge of edges) {
+      if (pointToLineDistance(point, edge, { units: 'kilometers' }) <= NEAR_CITY_KM) return true;
+    }
+  }
+  for (const edge of edges) {
+    for (const vertex of edge.geometry.coordinates) {
+      if (pointToLineDistance(vertex, lineFeature, { units: 'kilometers' }) <= NEAR_CITY_KM) return true;
+    }
+  }
+  return false;
+}
+
+function bboxOf(polygons) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const poly of polygons) for (const ring of poly) for (const [x, y] of ring) {
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  return [x0, y0, x1, y1];
+}
+
 export async function POST(request) {
   const body = await request.json().catch(() => null);
   const citySlug = body?.citySlug;
@@ -64,15 +106,12 @@ export async function POST(request) {
     return NextResponse.json({ error: 'City not found.' }, { status: 404 });
   }
 
-  // A line may run past the city limits (most real ones do), but it has to
-  // serve the city somewhere.
-  const touches = booleanIntersects(
-    { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } },
-    { type: 'Feature', properties: {}, geometry: city.boundary }
-  );
-  if (!touches) {
+  // A line may run past the city limits (most real ones do), and needn't
+  // enter them at all: regional rail extensions and suburban lines count if
+  // they come within NEAR_CITY_KM. Lines drawn somewhere else entirely don't.
+  if (!lineNearCity(line, city.boundary)) {
     return NextResponse.json(
-      { error: "Your line doesn't enter the city at all." },
+      { error: `Your line doesn't come within ${NEAR_CITY_KM} km of the city.` },
       { status: 400 }
     );
   }
