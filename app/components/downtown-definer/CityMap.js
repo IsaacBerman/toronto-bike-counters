@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
 import { buildDrawLayer } from './drawLayer';
+import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM } from '../../lib/railTiles';
 
 // A single reusable Leaflet map for DowntownDefiner. It always shows the
 // city boundary, and layers one more thing on top depending on `mode`:
@@ -97,10 +98,9 @@ export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, 
       // baked into the raster tiles). Tile layers all live in Leaflet's tilePane,
       // below the vector overlayPane, so this sits above the basemap but under
       // the heatmap and drawn polygons in every mode.
-      L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
-        attribution: 'Rail overlay © <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA)',
-        subdomains: 'abc',
-        maxZoom: 19,
+      L.tileLayer(RAIL_TILE_URL, {
+        attribution: RAIL_ATTRIBUTION,
+        maxZoom: RAIL_MAX_ZOOM,
         opacity: 0.25,
       }).addTo(map);
 

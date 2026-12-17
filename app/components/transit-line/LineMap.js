@@ -13,6 +13,7 @@ import {
   strokeWidthPx,
   metersPerPixelAt,
 } from '../../lib/transit-line/lineHeat';
+import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM } from '../../lib/railTiles';
 
 // The basemap for this tool: CARTO's light style, so a yellow-to-red heatmap
 // isn't competing with Voyager's coloured highways. Raster, like the rest of
@@ -71,10 +72,9 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
         subdomains: CARTO_SUBDOMAINS,
         maxZoom: 20,
       }).addTo(map);
-      railLayerRef.current = L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
-        attribution: 'Rail overlay © <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA)',
-        subdomains: 'abc',
-        maxZoom: 19,
+      railLayerRef.current = L.tileLayer(RAIL_TILE_URL, {
+        attribution: RAIL_ATTRIBUTION,
+        maxZoom: RAIL_MAX_ZOOM,
         opacity: 0.3,
       }).addTo(map);
 
