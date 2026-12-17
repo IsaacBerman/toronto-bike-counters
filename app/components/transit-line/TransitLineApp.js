@@ -604,9 +604,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                 </div>
               </div>
 
-              {/* On phones "Show my line" wraps under the toggle; the larger row
-                  gap there matches the gap to the map heading below. */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-4 sm:gap-y-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <CompactToggle
                   ariaLabel="Whose lines"
                   options={FILTERS.map((f) => ({ ...f, count: f.key === 'all' ? total : counts[f.key] }))}
@@ -616,12 +614,6 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                     setSelectedZones([]);
                   }}
                 />
-                {results.yourLine && (
-                  <label className="flex items-center gap-2 text-sm sm:ml-auto cursor-pointer" style={{ color: 'var(--ink-2)' }}>
-                    <input type="checkbox" checked={showMine} onChange={(e) => setShowMine(e.target.checked)} />
-                    Show my line
-                  </label>
-                )}
               </div>
 
               <div>
@@ -638,16 +630,34 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                   />
                 </p>
                 {shownLines.length ? (
-                  <LineMap
-                    mode="heat"
-                    boundary={selectedCity.boundary}
-                    bbox={selectedCity.bbox}
-                    lines={shownLines}
-                    yourLine={showMine ? results.yourLine : null}
-                    heatLabel={tooltipLabel}
-                    heatView={heatView}
-                    className="h-96 lg:h-[36rem] w-full rounded-sm"
-                  />
+                  <div className="relative">
+                    <LineMap
+                      mode="heat"
+                      boundary={selectedCity.boundary}
+                      bbox={selectedCity.bbox}
+                      lines={shownLines}
+                      yourLine={showMine ? results.yourLine : null}
+                      heatLabel={tooltipLabel}
+                      heatView={heatView}
+                      className="h-96 lg:h-[36rem] w-full rounded-sm"
+                    />
+                    {/* Over the map's top-right corner (zoom buttons are top-left),
+                        so it takes no room above the map. */}
+                    {results.yourLine && (
+                      <label
+                        className="absolute top-2.5 right-2.5 z-[1000] flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-bold cursor-pointer"
+                        style={{
+                          color: 'var(--ink)',
+                          background: 'color-mix(in srgb, var(--panel) 92%, transparent)',
+                          border: '1px solid var(--line)',
+                          boxShadow: '0 1px 3px rgba(22, 21, 15, 0.12)',
+                        }}
+                      >
+                        <input type="checkbox" checked={showMine} onChange={(e) => setShowMine(e.target.checked)} />
+                        Show my line
+                      </label>
+                    )}
+                  </div>
                 ) : (
                   <div
                     className="h-96 lg:h-[36rem] w-full rounded-sm flex items-center justify-center text-sm"
