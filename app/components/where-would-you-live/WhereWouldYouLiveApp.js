@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CityMap from '../downtown-definer/CityMap';
 import CityPicker from '../city-picker/CityPicker';
+import AdSlot from '../ad-slot';
+import { CITY_PICKER_AD_SLOT } from '../ad-slots';
 import ShareButton from './ShareButton';
 import { displayCityName, resolveCitySlug } from '../../lib/cities-client';
 import {
@@ -1003,6 +1005,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
             </div>
           )}
         </div>
+        {phase === 'picking-city' && <AdSlot slot={CITY_PICKER_AD_SLOT} format="horizontal" inline />}
       </div>
     </div>
   );

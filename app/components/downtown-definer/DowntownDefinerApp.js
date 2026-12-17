@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import CityMap from './CityMap';
 import ShareButton from './ShareButton';
 import CityPicker from '../city-picker/CityPicker';
+import AdSlot from '../ad-slot';
+import { CITY_PICKER_AD_SLOT } from '../ad-slots';
 import { displayCityName, resolveCitySlug } from '../../lib/cities-client';
 import { expandCompactGrid } from '../../lib/downtown-definer/heatmapGrid';
 
@@ -529,6 +531,7 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
             </div>
           )}
         </div>
+        {phase === 'picking-city' && <AdSlot slot={CITY_PICKER_AD_SLOT} format="horizontal" inline />}
       </div>
     </div>
   );

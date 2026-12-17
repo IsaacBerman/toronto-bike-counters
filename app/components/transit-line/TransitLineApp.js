@@ -5,6 +5,8 @@ import LineMap from './LineMap';
 import ShareButton from './ShareButton';
 import CityMap from '../downtown-definer/CityMap';
 import CityPicker from '../city-picker/CityPicker';
+import AdSlot from '../ad-slot';
+import { CITY_PICKER_AD_SLOT } from '../ad-slots';
 import CompactToggle from '../CompactToggle';
 import { displayCityName, resolveCitySlug } from '../../lib/cities-client';
 import { decodeLine, encodeLine, MAX_STATIONS } from '../../lib/transit-line/lines';
@@ -719,6 +721,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
             </div>
           )}
         </div>
+        {phase === 'picking-city' && <AdSlot slot={CITY_PICKER_AD_SLOT} format="horizontal" inline />}
       </div>
     </div>
   );
