@@ -423,7 +423,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
   const sampled = results && results.entries.length < total;
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
+    <div style={{ background: 'var(--paper)' }}>
       <div className="container mx-auto px-4 max-w-4xl lg:max-w-6xl pt-4 pb-10">
         <div className="mb-6">
           <h1 className="dd-title text-4xl sm:text-5xl" style={{ color: 'var(--ink)' }}>

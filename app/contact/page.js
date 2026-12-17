@@ -10,7 +10,7 @@ export default function ContactPage() {
   return (
     <>
       <SiteHeader width="max-w-3xl" />
-      <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
+      <div style={{ background: 'var(--paper)' }}>
         <div className="container mx-auto px-4 max-w-3xl pt-4 pb-12 sm:pb-16">
           <h1 className="dd-title text-4xl sm:text-5xl mb-6" style={{ color: 'var(--ink)' }}>
             Contact
