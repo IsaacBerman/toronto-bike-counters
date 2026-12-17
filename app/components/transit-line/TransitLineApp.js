@@ -7,7 +7,7 @@ import CityMap from '../downtown-definer/CityMap';
 import CityPicker from '../city-picker/CityPicker';
 import CompactToggle from '../CompactToggle';
 import { displayCityName, resolveCitySlug } from '../../lib/cities-client';
-import { decodeLine, MAX_STATIONS } from '../../lib/transit-line/lines';
+import { decodeLine, encodeLine, MAX_STATIONS } from '../../lib/transit-line/lines';
 import { STATION_RADIUS_M } from '../../lib/transit-line/lineHeat';
 import { lineWordFor, lineTitle, lineWordInSentence, GENERIC_TITLE_WORD } from '../../lib/transit-line/term';
 import { colorForIntensity, opacityForIntensity, NO_DATA_COLOR } from '../../lib/downtown-definer/heatmapGrid';
@@ -205,9 +205,22 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
       resident: entry.r ?? null,
       zone: entry.z ?? null,
     }));
+    let total = data.total ?? entries.length;
+    // The shared copy is cached for up to a day, so it may not have this
+    // browser's own line yet. Add it, so a reload never drops it from the
+    // heatmap or the count. Skipped when the payload is truncated, since the
+    // line could then be present server-side but not sent.
+    const mine = yourLine ?? readStoredLine(city.slug);
+    if (mine && entries.length >= total) {
+      const key = encodeLine(mine).join(',');
+      if (!entries.some((e) => encodeLine(e.line).join(',') === key)) {
+        entries.push({ line: mine, resident: null, zone: null });
+        total += 1;
+      }
+    }
     setResults({
       entries,
-      total: data.total ?? entries.length,
+      total,
       zoneLayout: data.zoneLayout || null,
       yourLine: viewOnly ? null : yourLine ?? readStoredLine(city.slug),
       viewOnly: !!viewOnly,
