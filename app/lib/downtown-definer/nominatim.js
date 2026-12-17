@@ -229,6 +229,32 @@ function trimRemoteParts(geometry, anchor) {
   return { type: 'MultiPolygon', coordinates: kept };
 }
 
+// OSM places whose boundary is narrower than the city people mean, mapped to
+// the boundary to use instead. Keyed "<osm_type>/<osm_id>"; the value is a
+// Nominatim lookup id (R = relation). The result keeps the replacement's OSM
+// id, so searching either name lands on the same city.
+const BOUNDARY_OVERRIDES = {
+  // The City of Brussels is one of 19 communes; "Brussels" means the region.
+  'relation/58274': 'R54094',
+};
+
+async function lookupOverride(osmLookupId) {
+  const params = new URLSearchParams({
+    osm_ids: osmLookupId,
+    format: 'jsonv2',
+    polygon_geojson: '1',
+    polygon_threshold: '0.005',
+    'accept-language': 'en',
+  });
+  const response = await fetch(`https://nominatim.openstreetmap.org/lookup?${params}`, {
+    headers: { 'User-Agent': getUserAgent() },
+  });
+  if (!response.ok) throw new Error(`Nominatim lookup failed: ${response.status}`);
+  const [result] = await response.json();
+  const type = result?.geojson?.type;
+  return type === 'Polygon' || type === 'MultiPolygon' ? result : null;
+}
+
 // `mustContain` ([lng, lat]) rejects any boundary that doesn't cover that point.
 async function queryBoundary(q, qualifier, cityLikeOnly = false, mustContain = null) {
   const params = new URLSearchParams({
@@ -247,7 +273,7 @@ async function queryBoundary(q, qualifier, cityLikeOnly = false, mustContain = n
   if (!response.ok) throw new Error(`Nominatim request failed: ${response.status}`);
 
   const results = await response.json();
-  const best = pickBestResult(
+  let best = pickBestResult(
     results.filter(
       (r) =>
         matchesQualifier(r, qualifier) &&
@@ -256,6 +282,8 @@ async function queryBoundary(q, qualifier, cityLikeOnly = false, mustContain = n
     cityLikeOnly
   );
   if (!best) return null;
+  const override = BOUNDARY_OVERRIDES[`${best.osm_type}/${best.osm_id}`];
+  if (override) best = (await lookupOverride(override)) || best;
 
   const anchor =
     best.lon != null && best.lat != null ? [Number(best.lon), Number(best.lat)] : null;
