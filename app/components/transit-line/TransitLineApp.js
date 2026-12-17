@@ -604,7 +604,9 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {/* On phones "Show my line" wraps under the toggle; the larger row
+                  gap there matches the gap to the map heading below. */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-4 sm:gap-y-2">
                 <CompactToggle
                   ariaLabel="Whose lines"
                   options={FILTERS.map((f) => ({ ...f, count: f.key === 'all' ? total : counts[f.key] }))}
