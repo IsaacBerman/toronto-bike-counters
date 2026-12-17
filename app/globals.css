@@ -796,6 +796,13 @@ input[type='range']:not(.ff-root *):focus-visible {
     font-size: 0.85rem;
   }
 }
+/* City tool results header: tighter buttons on phones so "New city" and the
+   two sister-tool links fit on one line. */
+@media (max-width: 639px) {
+  .dd-btn-row .dd-btn {
+    padding-inline: 0.6rem;
+  }
+}
 
 /* Legend keys: each series is a key showing its line colour. Shown keys are
    raised and white; hidden ones sit flat and faded. */

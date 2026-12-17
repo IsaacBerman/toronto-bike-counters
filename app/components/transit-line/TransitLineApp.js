@@ -5,6 +5,7 @@ import LineMap from './LineMap';
 import ShareButton from './ShareButton';
 import CityMap from '../downtown-definer/CityMap';
 import CityPicker from '../city-picker/CityPicker';
+import SisterToolLinks from '../city-tools/SisterToolLinks';
 import AdSlot from '../ad-slot';
 import { CITY_PICKER_AD_SLOT } from '../ad-slots';
 import CompactToggle from '../CompactToggle';
@@ -583,21 +584,23 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                     {total} submission{total === 1 ? '' : 's'}
                   </span>
                 </h2>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center flex-wrap gap-2">
+                  {/* On phones "Draw your line" gets a line of its own above
+                      the other three, which together fill one line. */}
                   {results.viewOnly && (
-                    <button
-                      onClick={() => {
-                        setStations([]);
-                        setPhase('drawing');
-                      }}
-                      className="dd-btn dd-btn-primary"
-                    >
-                      Draw your line
-                    </button>
+                    <div className="w-full sm:w-auto">
+                      <button
+                        onClick={() => {
+                          setStations([]);
+                          setPhase('drawing');
+                        }}
+                        className="dd-btn dd-btn-primary"
+                      >
+                        Draw your line
+                      </button>
+                    </div>
                   )}
-                  <button onClick={resetToCityPicker} className="dd-link-accent text-sm">
-                    Try another city
-                  </button>
+                  <SisterToolLinks current="subway" slug={selectedCity.slug} onNewCity={resetToCityPicker} />
                 </div>
               </div>
 

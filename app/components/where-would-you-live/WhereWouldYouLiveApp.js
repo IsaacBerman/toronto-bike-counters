@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CityMap from '../downtown-definer/CityMap';
 import CityPicker from '../city-picker/CityPicker';
+import SisterToolLinks from '../city-tools/SisterToolLinks';
 import AdSlot from '../ad-slot';
 import { CITY_PICKER_AD_SLOT } from '../ad-slots';
 import ShareButton from './ShareButton';
@@ -866,9 +867,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
                     {totalCount} answer{totalCount === 1 ? '' : 's'}
                   </span>
                 </h2>
-                <button onClick={resetToCityPicker} className="dd-link-accent text-sm">
-                  Try another city
-                </button>
+                <SisterToolLinks current="live" slug={selectedCity.slug} onNewCity={resetToCityPicker} />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

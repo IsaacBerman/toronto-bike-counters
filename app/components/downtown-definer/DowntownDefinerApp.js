@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import CityMap from './CityMap';
 import ShareButton from './ShareButton';
 import CityPicker from '../city-picker/CityPicker';
+import SisterToolLinks from '../city-tools/SisterToolLinks';
 import AdSlot from '../ad-slot';
 import { CITY_PICKER_AD_SLOT } from '../ad-slots';
 import { displayCityName, resolveCitySlug } from '../../lib/cities-client';
@@ -457,9 +458,7 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                     {results.submissionCount} submission{results.submissionCount === 1 ? '' : 's'}
                   </span>
                 </h2>
-                <button onClick={resetToCityPicker} className="dd-link-accent text-sm">
-                  Try another city
-                </button>
+                <SisterToolLinks current="downtown" slug={selectedCity.slug} onNewCity={resetToCityPicker} />
               </div>
 
               <div className={results.yourPoints ? 'grid sm:grid-cols-2 gap-4' : 'grid gap-4'}>
