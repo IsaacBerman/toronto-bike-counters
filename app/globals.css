@@ -796,8 +796,14 @@ input[type='range']:not(.ff-root *):focus-visible {
     font-size: 0.85rem;
   }
 }
-/* City tool results header: tighter buttons on phones so "New city" and the
-   two sister-tool links fit on one line. */
+/* City tool results header: buttons as short as the toggles below them, and
+   tighter on phones so "Try new city" and the two sister-tool links fit on
+   one line. */
+.dd-btn-row .dd-btn,
+.dd-btn-row.dd-btn {
+  height: 22px;
+  font-size: 0.75rem;
+}
 @media (max-width: 639px) {
   .dd-btn-row .dd-btn {
     padding-inline: 0.6rem;

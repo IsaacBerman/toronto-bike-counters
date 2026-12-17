@@ -594,7 +594,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                           setStations([]);
                           setPhase('drawing');
                         }}
-                        className="dd-btn dd-btn-primary"
+                        className="dd-btn dd-btn-primary dd-btn-row"
                       >
                         Draw your line
                       </button>
