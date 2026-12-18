@@ -54,7 +54,7 @@ export default function SisterToolLinks({ current, slug, onNewCity }) {
           <span aria-hidden="true" style={{ fontSize: '0.6rem' }}>▼</span>
         </button>
         {open && (
-          <div role="menu" className="dd-menu absolute left-0 mt-1 max-w-[calc(100vw-2rem)]" style={{ minWidth: '13rem' }}>
+          <div role="menu" className="dd-menu absolute left-0 top-full mt-1 max-w-[calc(100vw-2rem)]" style={{ minWidth: '13rem' }}>
             {TOOLS.filter((t) => t.key !== current).map((t) => (
               <Link
                 key={t.key}
