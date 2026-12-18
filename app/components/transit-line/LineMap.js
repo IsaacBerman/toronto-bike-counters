@@ -21,8 +21,6 @@ import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM } from '../../lib/railTi
 export const LINE_BASEMAP_STYLE = 'light_all';
 
 const LINE_COLOR = '#2563eb';
-// How long the map must be still before the heatmap redraws (see below).
-const SETTLE_MS = 300;
 
 // A Leaflet map for "Draw the Next Subway Line". Shows the city boundary and
 // existing rail (OpenRailwayMap) for reference, then one of:
@@ -87,21 +85,6 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       heatPane.style.pointerEvents = 'none';
 
       map.on('click', (e) => onMapClickRef.current?.([e.latlng.lat, e.latlng.lng]));
-
-      // Leaflet drops wheel input that arrives during a zoom animation (about
-      // 250 ms), so with a scroll wheel most notches of a quick spin were
-      // lost and the zoom lagged, then lurched. Hold that input and apply it
-      // as soon as the animation ends instead.
-      const wheel = map.scrollWheelZoom;
-      const performZoom = wheel._performZoom;
-      wheel._performZoom = function deferWhileAnimating() {
-        if (map._animatingZoom) {
-          clearTimeout(this._timer);
-          this._timer = setTimeout(() => this._performZoom(), 30);
-          return;
-        }
-        performZoom.call(this);
-      };
 
       leafletRef.current = L;
       leafletMapRef.current = map;
@@ -232,11 +215,8 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
   }, [mode, yourLine, mapReady]);
 
   // The heatmap. Redrawn for the visible area (plus a margin, so a short pan
-  // doesn't reveal an empty edge) once panning and zooming stop. A redraw
-  // blocks the page for a few hundred ms, and redrawing after every wheel step
-  // made scroll input pile up and then land all at once, so it waits until the
-  // map has been still for SETTLE_MS. It's hidden while a zoom is under way,
-  // so a stretched or misaligned drawing never shows.
+  // doesn't reveal an empty edge) after every pan or zoom, and hidden while a
+  // zoom animates so stretched pixels never show.
   useEffect(() => {
     const L = leafletRef.current;
     const map = leafletMapRef.current;
@@ -252,7 +232,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     const tooltip = L.tooltip({ sticky: true, direction: 'top', offset: [0, -4], opacity: 1 });
     const list = lines || [];
     const byStation = heatView === 'stations';
-    let timer = null;
+    let frame = null;
 
     function redraw() {
       const size = map.getSize();
@@ -295,22 +275,15 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     }
 
     function schedule() {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = null;
         redraw();
-      }, SETTLE_MS);
+      });
     }
-    function pause(e) {
-      if (e?.type === 'zoomstart') canvas.style.visibility = 'hidden';
-      if (timer) clearTimeout(timer);
-      timer = null;
+    function hide() {
+      canvas.style.visibility = 'hidden';
       if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
-    }
-    // Small wheel ticks that don't add up to a zoom step fire no zoom event,
-    // but the gesture isn't over: push a pending redraw back.
-    function onWheel() {
-      if (timer) schedule();
     }
 
     // What share of the lines pass under the pointer.
@@ -355,18 +328,15 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       }, 0);
     });
     map.on('moveend zoomend resize', schedule);
-    map.on('movestart zoomstart', pause);
-    const container = map.getContainer();
-    container.addEventListener('wheel', onWheel, { passive: true });
+    map.on('zoomstart', hide);
     map.on('mousemove click', onMove);
     map.on('mouseout', onOut);
     return () => {
-      if (timer) clearTimeout(timer);
+      if (frame) cancelAnimationFrame(frame);
       if (firstFrame) cancelAnimationFrame(firstFrame);
       if (firstTimer) clearTimeout(firstTimer);
       map.off('moveend zoomend resize', schedule);
-      map.off('movestart zoomstart', pause);
-      container.removeEventListener('wheel', onWheel);
+      map.off('zoomstart', hide);
       map.off('mousemove click', onMove);
       map.off('mouseout', onOut);
       onOut();
