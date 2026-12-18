@@ -101,9 +101,15 @@ function accumulate(lines, width, height, draw) {
   const counts = new Uint16Array(width * height);
   if (!lines.length || width <= 0 || height <= 0) return { counts, max: 0 };
 
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  // OffscreenCanvas where there's no document: the map draws in a worker.
+  let canvas;
+  if (typeof document === 'undefined') {
+    canvas = new OffscreenCanvas(width, height);
+  } else {
+    canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+  }
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   for (let start = 0; start < lines.length; start += BATCH) {

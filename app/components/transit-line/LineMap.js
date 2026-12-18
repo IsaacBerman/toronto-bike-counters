@@ -37,7 +37,10 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
   const boundaryLayerRef = useRef(null);
   const drawLayerRef = useRef(null);
   const yourLayerRef = useRef(null);
-  const heatRef = useRef(null); // { canvas, counts, width, origin, dpr }
+  const heatRef = useRef(null); // { counts, width, height, originLayer, dpr, zoom }
+  // Background thread that draws the heatmap (heatWorker.js); null where it
+  // can't run, and then the page draws it itself.
+  const workerRef = useRef(undefined);
   // The previous heatmap, left showing until its replacement is drawn.
   const staleHeatRef = useRef(null);
   const railLayerRef = useRef(null);
@@ -237,6 +240,69 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     const list = lines || [];
     const byStation = heatView === 'stations';
     let frame = null;
+    // Each drawing request gets an id; a result whose id is no longer the
+    // latest (the lines changed, or a zoom started) is dropped.
+    let requestId = 0;
+
+    let worker = workerRef.current;
+    if (worker === undefined) {
+      try {
+        worker = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
+          ? new Worker(new URL('../../lib/transit-line/heatWorker.js', import.meta.url))
+          : null;
+      } catch {
+        worker = null;
+      }
+      workerRef.current = worker;
+    }
+    if (worker) worker.postMessage({ type: 'lines', lines: list });
+
+    function show(job, image, counts) {
+      canvas.width = job.w;
+      canvas.height = job.h;
+      canvas.style.width = `${job.cssW}px`;
+      canvas.style.height = `${job.cssH}px`;
+      canvas.getContext('2d').putImageData(image, 0, 0);
+      L.DomUtil.setPosition(canvas, job.originLayer);
+      canvas.style.visibility = 'visible';
+      heatRef.current = { counts, width: job.w, height: job.h, originLayer: job.originLayer, dpr: job.dpr, zoom: job.zoom, cssW: job.cssW, cssH: job.cssH };
+      staleHeatRef.current?.remove();
+      staleHeatRef.current = null;
+    }
+
+    let pendingJob = null;
+    if (worker) {
+      worker.onmessage = (event) => {
+        const msg = event.data;
+        if (!pendingJob || msg.id !== pendingJob.id) return;
+        const job = pendingJob;
+        pendingJob = null;
+        if (msg.error) {
+          // The worker couldn't draw (an older browser without a 2D
+          // OffscreenCanvas): draw on the page from now on.
+          worker.terminate();
+          workerRef.current = null;
+          worker = null;
+          drawHere(job);
+          return;
+        }
+        show(job, new ImageData(new Uint8ClampedArray(msg.pixels), msg.w, msg.h), new Uint16Array(msg.counts));
+      };
+    }
+
+    function drawHere(job) {
+      const project = (lng, lat) => {
+        const p = map.project([lat, lng], job.zoom);
+        return [(p.x - job.left) * job.dpr, (p.y - job.top) * job.dpr];
+      };
+      const { counts } = byStation
+        ? accumulateStations(list, job.w, job.h, project, job.radiusPx)
+        : accumulateLines(list, job.w, job.h, project, job.strokePx);
+      const image = byStation
+        ? paintStations(counts, job.w, job.h, list.length, job.radiusPx)
+        : paintCounts(counts, job.w, job.h, list.length, job.strokePx, job.overlapPx);
+      show(job, image, counts);
+    }
 
     function redraw() {
       const size = map.getSize();
@@ -250,38 +316,44 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       const cssH = Math.round(size.y * (1 + 2 * pad));
       const w = Math.round(cssW * dpr);
       const h = Math.round(cssH * dpr);
-
-      const project = (lng, lat) => {
-        const p = map.latLngToContainerPoint([lat, lng]);
-        return [(p.x - origin.x) * dpr, (p.y - origin.y) * dpr];
+      const zoom = map.getZoom();
+      const originLayer = map.containerPointToLayerPoint(origin);
+      const topLeft = originLayer.add(map.getPixelOrigin());
+      const mpp = metersPerPixelAt(map.getCenter().lat, zoom);
+      const job = {
+        id: ++requestId, w, h, cssW, cssH, dpr, zoom, originLayer,
+        left: topLeft.x, top: topLeft.y,
+        strokePx: strokeWidthPx(mpp) * dpr,
+        overlapPx: overlapWidthPx(mpp) * dpr,
+        radiusPx: stationRadiusPx(mpp) * dpr,
       };
-      const mpp = metersPerPixelAt(map.getCenter().lat, map.getZoom());
-      const strokePx = strokeWidthPx(mpp) * dpr;
-      const overlapPx = overlapWidthPx(mpp) * dpr;
-      const radiusPx = stationRadiusPx(mpp) * dpr;
-      const { counts } = byStation
-        ? accumulateStations(list, w, h, project, radiusPx)
-        : accumulateLines(list, w, h, project, strokePx);
-
-      canvas.width = w;
-      canvas.height = h;
-      canvas.style.width = `${cssW}px`;
-      canvas.style.height = `${cssH}px`;
-      const image = byStation
-        ? paintStations(counts, w, h, list.length, radiusPx)
-        : paintCounts(counts, w, h, list.length, strokePx, overlapPx);
-      canvas.getContext('2d').putImageData(image, 0, 0);
-      L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint(origin));
-      canvas.style.visibility = 'visible';
-      heatRef.current = { counts, width: w, height: h, origin, dpr };
-      staleHeatRef.current?.remove();
-      staleHeatRef.current = null;
+      if (!worker) {
+        drawHere(job);
+        return;
+      }
+      pendingJob = job;
+      worker.postMessage({
+        type: 'draw', id: job.id, w, h, zoom, left: job.left, top: job.top, dpr, byStation,
+        strokePx: job.strokePx, overlapPx: job.overlapPx, radiusPx: job.radiusPx,
+      });
     }
 
-    // A redraw blocks the page for a moment, so it waits briefly after a pan
-    // or zoom ends and is cancelled if another one starts: a quick pause
-    // mid-scroll doesn't freeze the zoom.
-    function schedule() {
+    // After a drag that stays inside the area already drawn (it reaches 20%
+    // of the map's size past each edge), the drawing still covers the view:
+    // no redraw needed.
+    function stillCovered() {
+      const heat = heatRef.current;
+      if (!heat || canvas.style.visibility !== 'visible' || heat.zoom !== map.getZoom()) return false;
+      const topLeft = map.containerPointToLayerPoint([0, 0]);
+      const size = map.getSize();
+      return topLeft.x >= heat.originLayer.x && topLeft.y >= heat.originLayer.y
+        && topLeft.x + size.x <= heat.originLayer.x + heat.cssW
+        && topLeft.y + size.y <= heat.originLayer.y + heat.cssH;
+    }
+
+    // Redraw a moment after a pan or zoom ends, cancelled if another starts.
+    function schedule(e) {
+      if (e?.type === 'moveend' && stillCovered()) return;
       if (frame) clearTimeout(frame);
       frame = setTimeout(() => {
         frame = null;
@@ -294,6 +366,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     }
     function hide() {
       cancel();
+      pendingJob = null; // drawn for the old zoom
       canvas.style.visibility = 'hidden';
       if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
     }
@@ -302,8 +375,8 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     function describeAt(e) {
       const heat = heatRef.current;
       if (!heat || !list.length) return null;
-      const x = Math.floor((e.containerPoint.x - heat.origin.x) * heat.dpr);
-      const y = Math.floor((e.containerPoint.y - heat.origin.y) * heat.dpr);
+      const x = Math.floor((e.layerPoint.x - heat.originLayer.x) * heat.dpr);
+      const y = Math.floor((e.layerPoint.y - heat.originLayer.y) * heat.dpr);
       if (x < 0 || y < 0 || x >= heat.width || y >= heat.height) return null;
       const n = heat.counts[y * heat.width + x];
       if (!n) return null;
@@ -346,6 +419,8 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     map.on('mouseout', onOut);
     return () => {
       cancel();
+      pendingJob = null;
+      if (worker) worker.onmessage = null;
       if (firstFrame) cancelAnimationFrame(firstFrame);
       if (firstTimer) clearTimeout(firstTimer);
       map.off('moveend zoomend resize', schedule);
@@ -365,7 +440,11 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     };
   }, [mode, lines, heatView, mapReady]);
 
-  useEffect(() => () => staleHeatRef.current?.remove(), []);
+  useEffect(() => () => {
+    staleHeatRef.current?.remove();
+    workerRef.current?.terminate();
+    workerRef.current = undefined;
+  }, []);
 
   return (
     <div
