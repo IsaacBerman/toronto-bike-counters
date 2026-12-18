@@ -585,20 +585,16 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                   </span>
                 </h2>
                 <div className="flex items-center flex-wrap gap-2">
-                  {/* On phones "Draw your line" gets a line of its own above
-                      the other three, which together fill one line. */}
                   {results.viewOnly && (
-                    <div className="w-full sm:w-auto">
-                      <button
-                        onClick={() => {
-                          setStations([]);
-                          setPhase('drawing');
-                        }}
-                        className="dd-btn dd-btn-primary dd-btn-row"
-                      >
-                        Draw your line
-                      </button>
-                    </div>
+                    <button
+                      onClick={() => {
+                        setStations([]);
+                        setPhase('drawing');
+                      }}
+                      className="dd-btn dd-btn-primary dd-btn-row"
+                    >
+                      Draw your line
+                    </button>
                   )}
                   <SisterToolLinks current="subway" slug={selectedCity.slug} onNewCity={resetToCityPicker} />
                 </div>

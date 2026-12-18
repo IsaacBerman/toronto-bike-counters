@@ -797,8 +797,8 @@ input[type='range']:not(.ff-root *):focus-visible {
   }
 }
 /* City tool results header: buttons as short as the toggles below them, and
-   tighter on phones so "Try new city" and the two sister-tool links fit on
-   one line. */
+   tighter on phones so "Draw your line", "Try new city" and "More maps" fit
+   on one line. */
 .dd-btn-row .dd-btn,
 .dd-btn-row.dd-btn {
   height: 22px;
