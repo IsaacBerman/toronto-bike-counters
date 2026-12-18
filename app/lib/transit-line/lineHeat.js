@@ -18,10 +18,14 @@ const CHANNEL_STYLES = ['rgb(1,0,0)', 'rgb(0,1,0)', 'rgb(0,0,1)'];
 
 // The same yellow-to-red ramp as Where is downtown, so the drawing tools read
 // as one family. Its first three steps vanish on a light basemap, so it starts
-// at the fourth. The busiest 15% (TOP_BAND) gets one step darker than the
+// at the fourth (#fed976, still yellow). The busiest 15% (TOP_BAND) gets one step darker than the
 // downtown ramp goes, an oxblood red, so the favourite corridor is a different
 // shade from the strong runners-up rather than a slightly darker red.
 const RAMP = HEATMAP_RAMP.slice(3);
+// Below this the colour stays the ramp's first step, yellow, as the faint end
+// of the downtown heatmap does. Spread over the whole ramp, the faint haze of
+// lightly shared spots came out light orange, which reads as peach on the map.
+const YELLOW_BELOW = 0.3;
 const TOP_BAND = 0.85;
 const TOP_RGB = [0x5c, 0x00, 0x19];
 const RAMP_RGB = RAMP.map((hex) => [
@@ -200,11 +204,11 @@ function smooth(counts, width, height) {
 //   centre), and fades in between one and two, so a lone stroke never widens
 //   and any overlap spreads into a wider band, on a map of 8 lines or 5,000.
 // - Colour follows (share of the busiest spot, counted as at least MIN_SCALE
-//   lines) ^ 0.4. A straight share left
+//   lines) ^ 0.4, yellow up to YELLOW_BELOW. A straight share left
 //   every corridor but the top one the same pale colour; a log scale made
 //   every corridor look like the favourite. The busiest 15% is oxblood.
 // - Busier spots are drawn more solidly, so colours don't wash out.
-// - A spot only one line passes is always drawn pale and faint, on any map
+// - A spot only one line passes is always drawn yellow and faint, on any map
 //   size, so one person's outlier never reads as a corridor.
 // - With more than 400 lines, spots crossed by fewer than 1 in 400 of them
 //   fade further: with thousands of lines, scribbles otherwise haze the city.
@@ -213,7 +217,7 @@ const NOISE_FLOOR = 1 / 400;
 // The scale never treats fewer than this many overlapping lines as the
 // busiest spot. Without it, a map of a dozen different ideas paints every lone
 // line strong red and the places where two lines merely cross turn darkest. With
-// it, a lone line stays orange and the deepest red needs about six lines on the
+// it, a lone line stays yellow and the deepest red needs about six lines on the
 // same route. Maps with real corridors are unchanged.
 const MIN_SCALE = 8;
 // Abramowitz-Stegun approximation, good to 1e-7.
@@ -222,8 +226,8 @@ function erf(x) {
   const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
   return x < 0 ? -y : y;
 }
-// Colour position for a spot only one line passes: the pale end of the ramp.
-const LONE_T = 0.1;
+// Colour position for a spot only one line passes: the yellow end of the ramp.
+const LONE_T = 0;
 
 // overlapPx: blur width for the overlap measure (overlapWidthPx, scaled like
 // strokePx). Defaults to the stroke width.
@@ -280,7 +284,11 @@ function colour(v, near, width, height, total, max) {
       alpha *= 1 - single * (1 - loneKeep);
     }
     if (floor > 1 && n < floor) alpha *= n / floor;
-    const [r, g, b] = t >= TOP_BAND ? TOP_RGB : RAMP_RGB[Math.round((t / TOP_BAND) * last)];
+    const [r, g, b] = t >= TOP_BAND
+      ? TOP_RGB
+      : t < YELLOW_BELOW
+        ? RAMP_RGB[0]
+        : RAMP_RGB[1 + Math.round(((t - YELLOW_BELOW) / (TOP_BAND - YELLOW_BELOW)) * (last - 1))];
     out[q] = r;
     out[q + 1] = g;
     out[q + 2] = b;
