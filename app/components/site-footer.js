@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import AdSlot from './ad-slot';
-import { FOOTER_AD_INLINE, FOOTER_AD_SLOT } from './ad-slots';
+import { CITY_PICKER_PAGES, FOOTER_AD_INLINE, FOOTER_AD_SLOT } from './ad-slots';
 import { SOCIAL_LINKS, SocialIcon } from './social-links';
 
 export default function SiteFooter() {
@@ -8,7 +8,9 @@ export default function SiteFooter() {
     <>
     {/* Auto format: it's below all the content, so any size is fine. Pages
         with a sources note place it above that note themselves. */}
-    <AdSlot slot={FOOTER_AD_SLOT} skip={FOOTER_AD_INLINE} />
+    {/* The city map tools' search screens show their ad under the search box
+        on phones instead (see CITY_PICKER_PAGES). */}
+    <AdSlot slot={FOOTER_AD_SLOT} skip={FOOTER_AD_INLINE} skipOnPhone={CITY_PICKER_PAGES} />
     <footer style={{ background: 'var(--panel)', borderTop: '1px solid var(--line)' }}>
       <div className="container mx-auto px-4 max-w-6xl py-6 flex items-center justify-between gap-3 flex-wrap">
         <span className="text-sm" style={{ color: 'var(--ink-3)' }}>

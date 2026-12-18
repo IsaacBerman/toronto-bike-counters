@@ -732,7 +732,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
             </div>
           )}
         </div>
-        {phase === 'picking-city' && <AdSlot slot={CITY_PICKER_AD_SLOT} format="horizontal" inline />}
+        {phase === 'picking-city' && <AdSlot slot={CITY_PICKER_AD_SLOT} format="horizontal" inline phoneOnly />}
       </div>
     </div>
   );

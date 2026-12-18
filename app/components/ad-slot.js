@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 const CLIENT = 'ca-pub-6437776129058819';
@@ -11,11 +11,30 @@ const NO_ADS = ['/admin', '/plow', '/family-feud/admin'];
 // One AdSense unit. The loader script is in app/layout.js.
 // `inline` puts it inside a page's own container, between sections, instead
 // of in a full-width band of its own like the footer ad.
-// `skip` lists more pages where this particular slot stays out.
-export default function AdSlot({ slot, format = 'auto', inline = false, skip = [], label = 'Advertisement' }) {
+// `skip` lists more pages where this particular slot stays out, and
+// `skipOnPhone` pages where it stays out on phones only.
+// `phoneOnly` shows it on phones only. Phone vs. desktop is known only after
+// mount, so those slots render nothing until then.
+const PHONE_QUERY = '(max-width: 639px)';
+
+function useIsPhone() {
+  const [isPhone, setIsPhone] = useState(null);
+  useEffect(() => {
+    setIsPhone(window.matchMedia(PHONE_QUERY).matches);
+  }, []);
+  return isPhone;
+}
+
+export default function AdSlot({ slot, format = 'auto', inline = false, skip = [], skipOnPhone = [], phoneOnly = false, label = 'Advertisement' }) {
   const pathname = usePathname() || '/';
+  const isPhone = useIsPhone();
   if (NO_ADS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
   if (skip.includes(pathname)) return null;
+  if (phoneOnly || skipOnPhone.includes(pathname)) {
+    if (isPhone === null) return null;
+    if (phoneOnly && !isPhone) return null;
+    if (!phoneOnly && isPhone) return null;
+  }
   // Keyed by path: client-side navigation keeps the layout mounted, and an
   // <ins> AdSense has already filled can't be filled again, so each page gets
   // a fresh one.
