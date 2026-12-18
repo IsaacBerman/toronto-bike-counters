@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
 import { buildDrawLayer } from './drawLayer';
 import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM } from '../../lib/railTiles';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 // A single reusable Leaflet map for DowntownDefiner. It always shows the
 // city boundary, and layers one more thing on top depending on `mode`:
@@ -72,7 +73,8 @@ export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, 
       // invisible per-cell hit layer); as SVG that many interactive DOM nodes
       // makes desktop Safari's hover hit-testing crawl. The canvas renderer
       // draws them in one element and hit-tests geometrically.
-      const map = L.map(mapRef.current, { zoomSnap: 0.25, preferCanvas: true });
+      const map = L.map(mapRef.current, { zoomSnap: 0.25, preferCanvas: true, scrollWheelZoom: false });
+      enableSmoothWheelZoom(map);
       // Aim at the city BEFORE the tile layer exists, so the very first tile
       // requests are for the right place — a default center here briefly
       // showed that city's tiles on every map until fitBounds kicked in.

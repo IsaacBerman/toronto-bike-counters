@@ -5,6 +5,7 @@ import { Pause, Play, X } from 'lucide-react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
 import { ERAS, HEIGHTS, UNKNOWN_COLOR, builtAlpha, eraColor, heightBin, heightColor } from './eras';
 import { buildingsInBoundary } from './boundaryStats';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 const TILES = '/building-age/toronto.pmtiles';
 const FIRST_YEAR = 1800;
@@ -328,7 +329,9 @@ export default function BuildingAgeMap() {
         maxZoom: 19,
         maxBounds: [[43.45, -79.9], [43.98, -78.9]],
         zoomSnap: 0.5,
+        scrollWheelZoom: false,
       });
+      enableSmoothWheelZoom(map);
       mapRef.current = map;
       leafletRef.current = L;
 

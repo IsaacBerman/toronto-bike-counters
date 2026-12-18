@@ -10,6 +10,7 @@ import { VALUE_OF_TIME, zoneDailyRiders } from '../../lib/slow-zones/ridership';
 import { addBasemap } from '../../lib/basemap';
 import AdSlot from '../ad-slot';
 import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 const ACCENT = '#e8590c';
 const INK = '#16150f';
@@ -428,7 +429,8 @@ export default function SlowZonesContent({ initialHistory = null }) {
     import('leaflet').then((L) => {
       import('leaflet/dist/leaflet.css');
       if (cancelled || !mapRef.current || mapInstanceRef.current) return;
-      const map = L.map(mapRef.current, { zoomSnap: 0.5 });
+      const map = L.map(mapRef.current, { zoomSnap: 0.5, scrollWheelZoom: false });
+      enableSmoothWheelZoom(map);
       const allStations = Object.values(LINES).flatMap((l) => l.stations);
       map.fitBounds(
         L.latLngBounds(allStations.map(([, lat, lng]) => [lat, lng])),

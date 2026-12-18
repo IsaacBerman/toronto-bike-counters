@@ -4,6 +4,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { buildDrawLayer } from './downtown-definer/drawLayer';
 import { addBasemap } from '../lib/basemap';
+import { enableSmoothWheelZoom } from '../lib/smoothWheelZoom';
 
 // Stations inside a drawn area are ringed in the site accent; the rest fade
 // back while any area is closed, so the selection reads at a glance.
@@ -90,8 +91,10 @@ export default function StationMap({ onStationSelect, initialAreas, onAreasChang
       const map = L.map(mapRef.current, {
         center: [43.6532, -79.3832],
         zoom: 12,
-        preferCanvas: true
+        preferCanvas: true,
+        scrollWheelZoom: false,
       });
+      enableSmoothWheelZoom(map);
 
       addBasemap(L, map);
 

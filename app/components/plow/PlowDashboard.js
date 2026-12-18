@@ -5,6 +5,7 @@ import {
   ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, Legend, CartesianGrid,
 } from 'recharts';
 import { addBasemap } from '../../lib/basemap';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 const TYPES = ['plow', 'salt', 'sidewalk', 'cycle'];
 const TYPE_LABEL = { plow: 'Street plow', salt: 'Salter', sidewalk: 'Sidewalk', cycle: 'Bike lane' };
@@ -292,7 +293,8 @@ function PlowMap({ token }) {
       if (cancelled || mapRef.current) return;
       const L = mod.default || mod;
       LRef.current = L;
-      const map = L.map(elRef.current, { preferCanvas: true }).setView([43.715, -79.38], 11);
+      const map = L.map(elRef.current, { preferCanvas: true, scrollWheelZoom: false }).setView([43.715, -79.38], 11);
+      enableSmoothWheelZoom(map);
       addBasemap(L, map);
       fetch('/tts/wards25.geojson')
         .then((r) => r.json())
