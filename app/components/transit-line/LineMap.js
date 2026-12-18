@@ -14,6 +14,7 @@ import {
   metersPerPixelAt,
 } from '../../lib/transit-line/lineHeat';
 import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM } from '../../lib/railTiles';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 // The basemap for this tool: CARTO's light style, so a yellow-to-red heatmap
 // isn't competing with Voyager's coloured highways. Raster, like the rest of
@@ -59,7 +60,10 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       import('leaflet/dist/leaflet.css');
       if (cancelled || !mapRef.current || leafletMapRef.current) return;
 
-      const map = L.map(mapRef.current, { zoomSnap: 0.25 });
+      // Scroll and trackpad zoom are smooth (enableSmoothWheelZoom below);
+      // Leaflet's own steps responded once, stalled, then jumped.
+      const map = L.map(mapRef.current, { zoomSnap: 0.25, scrollWheelZoom: false });
+      enableSmoothWheelZoom(map);
       const frame = initialBboxRef.current;
       if (frame) {
         const [minLng, minLat, maxLng, maxLat] = frame;
@@ -274,14 +278,22 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       staleHeatRef.current = null;
     }
 
+    // A redraw blocks the page for a moment, so it waits briefly after a pan
+    // or zoom ends and is cancelled if another one starts: a quick pause
+    // mid-scroll doesn't freeze the zoom.
     function schedule() {
-      if (frame) cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
+      if (frame) clearTimeout(frame);
+      frame = setTimeout(() => {
         frame = null;
         redraw();
-      });
+      }, 150);
+    }
+    function cancel() {
+      if (frame) clearTimeout(frame);
+      frame = null;
     }
     function hide() {
+      cancel();
       canvas.style.visibility = 'hidden';
       if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
     }
@@ -329,14 +341,16 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     });
     map.on('moveend zoomend resize', schedule);
     map.on('zoomstart', hide);
+    map.on('movestart', cancel);
     map.on('mousemove click', onMove);
     map.on('mouseout', onOut);
     return () => {
-      if (frame) cancelAnimationFrame(frame);
+      cancel();
       if (firstFrame) cancelAnimationFrame(firstFrame);
       if (firstTimer) clearTimeout(firstTimer);
       map.off('moveend zoomend resize', schedule);
       map.off('zoomstart', hide);
+      map.off('movestart', cancel);
       map.off('mousemove click', onMove);
       map.off('mouseout', onOut);
       onOut();
