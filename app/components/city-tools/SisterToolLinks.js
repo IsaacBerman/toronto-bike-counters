@@ -42,7 +42,7 @@ export default function SisterToolLinks({ current, slug, onNewCity }) {
       </button>
       {/* Above Leaflet's panes and controls (up to z 1000), so the menu isn't
           drawn under the map. */}
-      <div className="relative" ref={menuRef} style={{ zIndex: 1100 }}>
+      <div className="relative flex" ref={menuRef} style={{ zIndex: 1100 }}>
         <button
           type="button"
           className="dd-btn dd-btn-ghost"
