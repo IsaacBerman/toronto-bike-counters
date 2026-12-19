@@ -499,7 +499,7 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="dd-tip" style={{ color: 'var(--accent)' }}>
-                            Score: {results.score}
+                            Score: {results.score}%
                             {/* Opens below and right-aligned: centred above, it would
                                 run off the right edge of a phone screen. */}
                             <span
