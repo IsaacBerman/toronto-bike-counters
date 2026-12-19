@@ -11,6 +11,8 @@ import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 //   - 'drawing': click-to-add-point polygon the user is drawing (`points`, `onMapClick`)
 //   - 'static': one fixed polygon to display (`polygon`)
 //   - 'choropleth': a pre-colored GeoJSON grid (`grid`, features carry properties.color)
+// In any mode, `outline` (a list of [lat, lng] rings) draws the visitor's own
+// shapes as a blue line on top, e.g. their answer over everyone's heatmap.
 // Fit the map to a [minLng, minLat, maxLng, maxLat] frame, but only once the
 // container actually has a size. Two maps initialising together (the results
 // view) can call fitBounds while flex layout hasn't settled and the container is
@@ -22,7 +24,7 @@ function fitToFrame(map, frame, attempt = 0) {
   map.fitBounds([[minLat, minLng], [maxLat, maxLng]]);
 }
 
-export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
+export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
   const mapRef = useRef(null);
   const leafletMapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -30,6 +32,8 @@ export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, 
   const drawLayerRef = useRef(null);
   const staticLayerRef = useRef(null);
   const choroplethLayerRef = useRef(null);
+  const outlineLayerRef = useRef(null);
+  const outlineRendererRef = useRef(null);
   const zoneLayerRef = useRef(null);
   const resizeObserverRef = useRef(null);
   const bboxRef = useRef(bbox);
@@ -105,6 +109,14 @@ export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, 
         maxZoom: RAIL_MAX_ZOOM,
         opacity: 0.25,
       }).addTo(map);
+
+      // The visitor's own outline sits in its own pane above the heatmap
+      // (overlayPane is 400), so a heatmap redraw never covers it. It takes no
+      // pointer events, so hovering a cell under the line still works.
+      const outlinePane = map.createPane('outline');
+      outlinePane.style.zIndex = 450;
+      outlinePane.style.pointerEvents = 'none';
+      outlineRendererRef.current = L.svg({ pane: 'outline' });
 
       map.on('click', (e) => {
         onMapClickRef.current?.([e.latlng.lat, e.latlng.lng]);
@@ -220,6 +232,28 @@ export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, 
     group.addTo(map);
     staticLayerRef.current = group;
   }, [mode, staticPoints, staticAreas, mapReady]);
+
+  // Your own shapes over the heatmap: a thin blue line with a white casing so
+  // it reads on any heat colour, no fill so the heatmap shows through.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = leafletMapRef.current;
+    if (!L || !map) return;
+    if (outlineLayerRef.current) {
+      outlineLayerRef.current.remove();
+      outlineLayerRef.current = null;
+    }
+    const rings = (outline || []).filter((ring) => Array.isArray(ring) && ring.length >= 3);
+    if (rings.length === 0) return;
+    const style = { pane: 'outline', renderer: outlineRendererRef.current, fill: false, interactive: false };
+    const group = L.layerGroup();
+    for (const ring of rings) {
+      L.polygon(ring, { ...style, color: '#ffffff', weight: 5, opacity: 0.95 }).addTo(group);
+      L.polygon(ring, { ...style, color: '#2563eb', weight: 2.5 }).addTo(group);
+    }
+    group.addTo(map);
+    outlineLayerRef.current = group;
+  }, [outline, mapReady]);
 
   // Coarse zone layer: the handful of big squares people pick from ("which part
   // of town do you live in?") and select in the results. Drawn as real polygons

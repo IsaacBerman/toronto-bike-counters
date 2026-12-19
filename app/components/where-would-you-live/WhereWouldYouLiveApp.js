@@ -161,6 +161,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
   const [viewingResults, setViewingResults] = useState(false);
 
   const [results, setResults] = useState(null);
+  const [showMine, setShowMine] = useState(true);
   const [filter, setFilter] = useState('all');
   const [devIdentity, setDevIdentity] = useState(null);
 
@@ -315,6 +316,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
       yourAreas: mine,
       viewOnly: !!viewOnly,
     });
+    setShowMine(true);
     setFilter('all');
     setSelectedZones([]);
     setZoneCounts({});
@@ -882,51 +884,53 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
                 />
               </div>
 
-              <div className={results.yourAreas ? 'grid sm:grid-cols-2 gap-4' : 'grid gap-4'}>
-                {results.yourAreas && (
-                  <div>
-                    <p className="dd-kicker mb-1.5" style={{ color: 'var(--ink-2)' }}>
-                      Where you would live
-                    </p>
-                    <CityMap
-                      mode="static"
-                      boundary={selectedCity.boundary}
-                      bbox={selectedCity.bbox}
-                      fitBbox={frame}
-                      staticAreas={results.yourAreas}
-                      className="h-72 lg:h-[32rem] w-full rounded-sm"
-                    />
-                  </div>
-                )}
-                <div>
-                  <p className="dd-kicker mb-1.5" style={{ color: 'var(--ink-2)' }}>
-                    {selectedZones.length
-                      ? `Where people who live in the highlighted area${selectedZones.length === 1 ? '' : 's'} would live`
-                      : filter === 'resident'
-                        ? `Where people who live in ${selectedCity.name} would live`
-                        : filter === 'outside'
-                          ? `Where people from outside ${selectedCity.name} would live`
-                          : 'Where everyone would live'}
-                  </p>
-                  {grid ? (
+              <div>
+                <p className="dd-kicker mb-1.5" style={{ color: 'var(--ink-2)' }}>
+                  {selectedZones.length
+                    ? `Where people who live in the highlighted area${selectedZones.length === 1 ? '' : 's'} would live`
+                    : filter === 'resident'
+                      ? `Where people who live in ${selectedCity.name} would live`
+                      : filter === 'outside'
+                        ? `Where people from outside ${selectedCity.name} would live`
+                        : 'Where everyone would live'}
+                </p>
+                {grid ? (
+                  <div className="relative">
                     <CityMap
                       mode="choropleth"
                       boundary={selectedCity.boundary}
                       bbox={selectedCity.bbox}
                       fitBbox={frame}
                       grid={grid}
+                      outline={showMine ? results.yourAreas : null}
                       cellTooltip={(pct) => `${pct}% of them would live here`}
-                      className="h-72 lg:h-[32rem] w-full rounded-sm"
+                      className="h-96 lg:h-[36rem] w-full rounded-sm"
                     />
-                  ) : (
-                    <div
-                      className="h-72 lg:h-[32rem] w-full rounded-sm flex items-center justify-center text-sm"
-                      style={{ background: 'var(--panel)', border: '1px solid var(--line)', color: 'var(--ink-3)' }}
-                    >
-                      {zoneLoading ? 'Loading…' : 'No answers in this group yet.'}
-                    </div>
-                  )}
-                </div>
+                    {/* Over the map's top-right corner (zoom buttons are top-left),
+                        so it takes no room above the map. */}
+                    {results.yourAreas && (
+                      <label
+                        className="absolute top-2.5 right-2.5 z-[1000] flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-bold cursor-pointer"
+                        style={{
+                          color: 'var(--ink)',
+                          background: 'color-mix(in srgb, var(--panel) 92%, transparent)',
+                          border: '1px solid var(--line)',
+                          boxShadow: '0 1px 3px rgba(22, 21, 15, 0.12)',
+                        }}
+                      >
+                        <input type="checkbox" checked={showMine} onChange={(e) => setShowMine(e.target.checked)} />
+                        Show where you would live
+                      </label>
+                    )}
+                  </div>
+                ) : (
+                  <div
+                    className="h-96 lg:h-[36rem] w-full rounded-sm flex items-center justify-center text-sm"
+                    style={{ background: 'var(--panel)', border: '1px solid var(--line)', color: 'var(--ink-3)' }}
+                  >
+                    {zoneLoading ? 'Loading…' : 'No answers in this group yet.'}
+                  </div>
+                )}
               </div>
 
               <p className="text-xs -mt-1" style={{ color: 'var(--ink-3)' }}>
