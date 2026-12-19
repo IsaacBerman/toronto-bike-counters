@@ -508,9 +508,9 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                             >
                               {
                                 // A JS string, not JSX text, so HTML entities are never decoded.
-                                'Similarity of your drawing to the consensus downtown (>50%) regions, from 0 to 100. ' +
-                                'It\u2019s the overlapping area ÷ the combined area (intersection over union) of ' +
-                                'the two shapes. 100 = same shape in the same place; 0 = no overlap.'
+                                'How closely your drawing matches the area most people (over 50%) call downtown: ' +
+                                'the area the two shapes share ÷ the area they cover together. ' +
+                                '100% = the same shape in the same place; 0% = no overlap.'
                               }
                             </span>
                           </span>
