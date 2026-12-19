@@ -499,7 +499,7 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="dd-tip" style={{ color: 'var(--accent)' }}>
-                            Score: {results.score}%
+                            Score: {results.score}/100
                             {/* Opens below and right-aligned: centred above, it would
                                 run off the right edge of a phone screen. */}
                             <span
@@ -510,7 +510,7 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                                 // A JS string, not JSX text, so HTML entities are never decoded.
                                 'How closely your drawing matches the area most people (over 50%) call downtown: ' +
                                 'the area the two shapes share ÷ the area they cover together. ' +
-                                '100% = the same shape in the same place; 0% = no overlap.'
+                                '100 = the same shape in the same place; 0 = no overlap.'
                               }
                             </span>
                           </span>
