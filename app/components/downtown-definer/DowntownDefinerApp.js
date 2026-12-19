@@ -466,25 +466,6 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
               <div>
                 <p className="dd-kicker mb-1.5" style={{ color: 'var(--ink-2)' }}>
                   Everyone&apos;s downtown
-                  {results.score != null && (
-                    <>
-                      {' · '}
-                      <span className="dd-tip" style={{ color: 'var(--accent)' }}>
-                        Score: {results.score}
-                        <span className="dd-tip-bubble">
-                          {
-                            // A JS string, not JSX text, so HTML entities are never decoded —
-                            // "&apos;" rendered literally. Real characters, and joined rather
-                            // than line-continued, which was baking the source indentation
-                            // into the sentence as runs of spaces.
-                            'Similarity of your drawing to the consensus downtown (>50%) regions, from 0 to 100. ' +
-                            'It\u2019s the overlapping area ÷ the combined area (intersection over union) of ' +
-                            'the two shapes. 100 = same shape in the same place; 0 = no overlap.'
-                          }
-                        </span>
-                      </span>
-                    </>
-                  )}
                 </p>
                 <div className="relative">
                   <CityMap
@@ -499,8 +480,8 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                   {/* Over the map's top-right corner (zoom buttons are top-left),
                       so it takes no room above the map. */}
                   {results.yourPoints && (
-                    <label
-                      className="absolute top-2.5 right-2.5 z-[1000] flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-bold cursor-pointer"
+                    <div
+                      className="absolute top-2.5 right-2.5 z-[1000] flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-bold"
                       style={{
                         color: 'var(--ink)',
                         background: 'color-mix(in srgb, var(--panel) 92%, transparent)',
@@ -508,9 +489,34 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                         boxShadow: '0 1px 3px rgba(22, 21, 15, 0.12)',
                       }}
                     >
-                      <input type="checkbox" checked={showMine} onChange={(e) => setShowMine(e.target.checked)} />
-                      Show your downtown
-                    </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" checked={showMine} onChange={(e) => setShowMine(e.target.checked)} />
+                        Show your downtown
+                      </label>
+                      {/* Outside the label, so tapping the score to read its
+                          explanation doesn't toggle the outline. */}
+                      {results.score != null && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="dd-tip" style={{ color: 'var(--accent)' }}>
+                            Score: {results.score}
+                            {/* Opens below and right-aligned: centred above, it would
+                                run off the right edge of a phone screen. */}
+                            <span
+                              className="dd-tip-bubble"
+                              style={{ top: 'calc(100% + 6px)', bottom: 'auto', left: 'auto', right: 0, transform: 'none' }}
+                            >
+                              {
+                                // A JS string, not JSX text, so HTML entities are never decoded.
+                                'Similarity of your drawing to the consensus downtown (>50%) regions, from 0 to 100. ' +
+                                'It\u2019s the overlapping area ÷ the combined area (intersection over union) of ' +
+                                'the two shapes. 100 = same shape in the same place; 0 = no overlap.'
+                              }
+                            </span>
+                          </span>
+                        </>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
