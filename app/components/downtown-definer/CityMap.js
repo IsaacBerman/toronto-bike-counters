@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
 import { buildDrawLayer } from './drawLayer';
-import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM } from '../../lib/railTiles';
+import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM, RAIL_NATIVE_MAX_ZOOM } from '../../lib/railTiles';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 // A single reusable Leaflet map for DowntownDefiner. It always shows the
@@ -107,6 +107,7 @@ export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, 
       L.tileLayer(RAIL_TILE_URL, {
         attribution: RAIL_ATTRIBUTION,
         maxZoom: RAIL_MAX_ZOOM,
+        maxNativeZoom: RAIL_NATIVE_MAX_ZOOM,
         opacity: 0.25,
       }).addTo(map);
 

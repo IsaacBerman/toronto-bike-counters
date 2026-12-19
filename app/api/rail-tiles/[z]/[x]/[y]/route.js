@@ -1,4 +1,4 @@
-import { RAIL_MAX_ZOOM } from '../../../../../lib/railTiles';
+import { RAIL_NATIVE_MAX_ZOOM } from '../../../../../lib/railTiles';
 
 // Edge runtime: billed for CPU time only, not the time spent waiting on
 // OpenRailwayMap. As a regular (non-Fluid) function, every cache miss was
@@ -6,11 +6,13 @@ import { RAIL_MAX_ZOOM } from '../../../../../lib/railTiles';
 export const runtime = 'edge';
 
 // Caching proxy for OpenRailwayMap tiles (see app/lib/railTiles.js). Rail
-// changes slowly, so a tile stays at the edge for 30 days and keeps being
-// served for a year after that while it refreshes in the background.
+// changes slowly, so a tile stays at the edge and in the browser for 30 days
+// (a returning visitor doesn't ask again) and keeps being served for a year
+// after that while it refreshes in the background. Zooms past
+// RAIL_NATIVE_MAX_ZOOM are refused: the maps stretch zoom-16 tiles instead.
 const CACHED = {
   'Content-Type': 'image/png',
-  'Cache-Control': 'public, max-age=604800, s-maxage=2592000, stale-while-revalidate=31536000',
+  'Cache-Control': 'public, max-age=2592000, s-maxage=2592000, stale-while-revalidate=31536000',
 };
 const SUBDOMAINS = ['a', 'b', 'c'];
 
@@ -23,7 +25,7 @@ export async function GET(request, { params }) {
   const z = Number(zs);
   const x = Number(xs);
   const y = Number(String(ys).replace(/\.png$/, ''));
-  if (![z, x, y].every(Number.isInteger) || z < 0 || z > RAIL_MAX_ZOOM) return badRequest();
+  if (![z, x, y].every(Number.isInteger) || z < 0 || z > RAIL_NATIVE_MAX_ZOOM) return badRequest();
   const max = 2 ** z;
   if (x < 0 || y < 0 || x >= max || y >= max) return badRequest();
 

@@ -13,7 +13,7 @@ import {
   strokeWidthPx,
   metersPerPixelAt,
 } from '../../lib/transit-line/lineHeat';
-import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM } from '../../lib/railTiles';
+import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM, RAIL_NATIVE_MAX_ZOOM } from '../../lib/railTiles';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 // The basemap for this tool: CARTO's light style, so a yellow-to-red heatmap
@@ -82,6 +82,7 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
       railLayerRef.current = L.tileLayer(RAIL_TILE_URL, {
         attribution: RAIL_ATTRIBUTION,
         maxZoom: RAIL_MAX_ZOOM,
+        maxNativeZoom: RAIL_NATIVE_MAX_ZOOM,
         opacity: 0.3,
       }).addTo(map);
 
