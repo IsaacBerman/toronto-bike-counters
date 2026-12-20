@@ -106,7 +106,12 @@ export async function fetchStationsActivity(stationIds, startDate, endDate) {
   } else {
     const raccoonStart = new Date(`${addDays(archiveEnd, 1)}T00:00:00`);
     if (raccoonStart <= endDate) {
-      const recent = await fetchAllStationsActivity(raccoonStart, endDate);
+      // station=all is uncompressed and covers every station (13.7 MB for
+      // 81 days in Dec 2026, growing daily), so small selections ask for
+      // each station on its own in parallel instead.
+      const recent = ids.size <= PER_STATION_LIMIT
+        ? (await Promise.all([...ids].map((id) => fetchRaccoonStation(id, raccoonStart, endDate)))).flat()
+        : await fetchAllStationsActivity(raccoonStart, endDate);
       for (const row of recent) {
         if (ids.has(String(row.station_id))) add(row.datetime.split('T')[0], row.trips);
       }
@@ -117,6 +122,23 @@ export async function fetchStationsActivity(stationIds, startDate, endDate) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, trips]) => ({ datetime: `${date}T00:00:00`, trips, returns: null }));
   return { rows, archiveEnd };
+}
+
+// Above this many stations, one station=all request beats many single ones.
+const PER_STATION_LIMIT = 50;
+
+// One station's bikeraccoon rows for a date range, or [] on failure.
+async function fetchRaccoonStation(stationId, startDate, endDate) {
+  try {
+    const url = `https://api.raccoon.bike/activity?system=bike_share_toronto&feed=station&start=${formatDateForAPI(startDate)}&end=${formatDateForAPI(endDate)}&frequency=d&station=${encodeURIComponent(stationId)}&key=YIOJaaLtLdazfrG7GVwcyAybB2WfpmSaxtCUx6gxLBw`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Failed to fetch station activity');
+    const data = await response.json();
+    return data.data || [];
+  } catch (error) {
+    console.error('Error loading station activity:', error);
+    return [];
+  }
 }
 
 // { start, end, trips } for a station, or null if the archive has no trips
