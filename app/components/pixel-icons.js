@@ -141,7 +141,7 @@ const ICONS = {
   },
 
   bikeCounters: ({ ring, line, rect, px }) => {
-    ring(7.5, 23.5, 7, 2, 'k'); ring(24.5, 23.5, 7, 2, 'k');
+    ring(7.5, 23.5, 7.3, 2, 'k'); ring(24.5, 23.5, 7.3, 2, 'k');
     px(7, 23, 'k'); px(24, 23, 'k');
     // 2px tubes; the bottom bracket sits well forward of the rear hub so the
     // rear triangle stays open.
