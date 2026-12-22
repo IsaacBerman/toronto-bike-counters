@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/basemapTiles';
 import { buildDrawLayer } from './drawLayer';
-import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM, RAIL_NATIVE_MAX_ZOOM } from '../../lib/railTiles';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
+import { addRailLines } from '../../lib/railLines/layer';
 
 // A single reusable Leaflet map for DowntownDefiner. It always shows the
 // city boundary, and layers one more thing on top depending on `mode`:
 //   - 'drawing': click-to-add-point polygon the user is drawing (`points`, `onMapClick`)
 //   - 'static': one fixed polygon to display (`polygon`)
 //   - 'choropleth': a pre-colored GeoJSON grid (`grid`, features carry properties.color)
+// With `slug`, the city's rail lines (if it has a file) are drawn underneath.
 // In any mode, `outline` (a list of [lat, lng] rings) draws the visitor's own
 // shapes as a blue line on top, e.g. their answer over everyone's heatmap.
 // Fit the map to a [minLng, minLat, maxLng, maxLat] frame, but only once the
@@ -24,7 +25,7 @@ function fitToFrame(map, frame, attempt = 0) {
   map.fitBounds([[minLat, minLng], [maxLat, maxLng]]);
 }
 
-export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
+export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
   const mapRef = useRef(null);
   const leafletMapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -96,19 +97,6 @@ export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, 
         attribution: CARTO_ATTRIBUTION,
         subdomains: CARTO_SUBDOMAINS,
         maxZoom: 20,
-      }).addTo(map);
-
-      // Rail overlay (OpenRailwayMap): transparent tiles showing rail/subway/tram
-      // lines — useful orientation when drawing or reading the heatmap. Kept very
-      // light so it reads as faint reference lines (labels fade with it — they're
-      // baked into the raster tiles). Tile layers all live in Leaflet's tilePane,
-      // below the vector overlayPane, so this sits above the basemap but under
-      // the heatmap and drawn polygons in every mode.
-      L.tileLayer(RAIL_TILE_URL, {
-        attribution: RAIL_ATTRIBUTION,
-        maxZoom: RAIL_MAX_ZOOM,
-        maxNativeZoom: RAIL_NATIVE_MAX_ZOOM,
-        opacity: 0.25,
       }).addTo(map);
 
       // The visitor's own outline sits in its own pane above the heatmap
@@ -233,6 +221,16 @@ export default function CityMap({ boundary, bbox, fitBbox, mode, points, areas, 
     group.addTo(map);
     staticLayerRef.current = group;
   }, [mode, staticPoints, staticAreas, mapReady]);
+
+  // Rail lines (app/lib/railLines): faint reference lines under the heatmap
+  // and drawn shapes, for orientation when drawing or reading the results.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = leafletMapRef.current;
+    if (!L || !map || !slug) return undefined;
+    const rail = addRailLines(L, map, slug);
+    return () => rail.remove();
+  }, [slug, mapReady]);
 
   // Your own shapes over the heatmap: a thin blue line with a white casing so
   // it reads on any heat colour, no fill so the heatmap shows through.

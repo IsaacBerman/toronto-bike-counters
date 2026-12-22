@@ -13,7 +13,7 @@ import {
   strokeWidthPx,
   metersPerPixelAt,
 } from '../../lib/transit-line/lineHeat';
-import { RAIL_TILE_URL, RAIL_ATTRIBUTION, RAIL_MAX_ZOOM, RAIL_NATIVE_MAX_ZOOM } from '../../lib/railTiles';
+import { addRailLines } from '../../lib/railLines/layer';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 // The basemap for this tool: CARTO's light style, so a yellow-to-red heatmap
@@ -30,7 +30,7 @@ const LINE_COLOR = '#2563eb';
 //   - 'heat': everyone's lines counted into a heatmap (`lines`), with the
 //     visitor's own line on top when given (`yourLine`). `heatView` picks
 //     what's counted: 'lines' (where lines run) or 'stations' (where they stop).
-export default function LineMap({ boundary, bbox, mode, stations, onMapClick, onStationMove, lines, yourLine, heatLabel, heatView = 'lines', className }) {
+export default function LineMap({ slug, boundary, bbox, mode, stations, onMapClick, onStationMove, lines, yourLine, heatLabel, heatView = 'lines', className }) {
   const mapRef = useRef(null);
   const leafletMapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -79,12 +79,6 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
         subdomains: CARTO_SUBDOMAINS,
         maxZoom: 20,
       }).addTo(map);
-      railLayerRef.current = L.tileLayer(RAIL_TILE_URL, {
-        attribution: RAIL_ATTRIBUTION,
-        maxZoom: RAIL_MAX_ZOOM,
-        maxNativeZoom: RAIL_NATIVE_MAX_ZOOM,
-        opacity: 0.3,
-      }).addTo(map);
 
       // The heatmap sits between the tiles (200) and the vector overlays (400),
       // so the boundary and your own line always draw on top of it.
@@ -114,34 +108,25 @@ export default function LineMap({ boundary, bbox, mode, stations, onMapClick, on
     };
   }, []);
 
-  // The rail overlay keeps its colours while drawing, where telling existing
-  // subway lines from mainline rail matters. On the results map it's tinted
-  // one blue-slate instead: OpenRailwayMap draws mainline rail in orange,
-  // which reads as one more submitted line under the heatmap, and blue is
-  // both the opposite of the heat colours and clearly not the basemap's grey
-  // roads. Zoomed in, where the overlay is mostly streetcar tracks down the
-  // middle of streets, the tint gets stronger so the tracks still stand out.
+  // Rail lines (app/lib/railLines). While drawing they keep their own
+  // colours, where telling existing subway lines from mainline rail matters.
+  // On the results map they're one blue-slate instead, so no rail line reads
+  // as one more submitted line in the heat colours.
   useEffect(() => {
+    const L = leafletRef.current;
     const map = leafletMapRef.current;
-    const rail = railLayerRef.current;
-    if (!map || !rail) return undefined;
-    const tint = 'grayscale(1) sepia(1) hue-rotate(175deg)';
-    function style() {
-      if (mode !== 'heat') {
-        rail.setOpacity(0.3);
-        rail.getContainer().style.filter = '';
-        return;
-      }
-      const close = map.getZoom() >= 13.5;
-      rail.setOpacity(close ? 0.45 : 0.35);
-      rail.getContainer().style.filter = close
-        ? `${tint} saturate(3) brightness(0.65)`
-        : `${tint} saturate(2.2) brightness(0.8)`;
-    }
-    style();
-    map.on('zoomend', style);
-    return () => map.off('zoomend', style);
-  }, [mode, mapReady]);
+    if (!L || !map || !slug) return undefined;
+    const rail = addRailLines(L, map, slug);
+    railLayerRef.current = rail;
+    return () => {
+      rail.remove();
+      railLayerRef.current = null;
+    };
+  }, [slug, mapReady]);
+
+  useEffect(() => {
+    railLayerRef.current?.setLook(mode === 'heat' ? 'tinted' : 'reference');
+  }, [mode, slug, mapReady]);
 
   // Boundary + fit.
   useEffect(() => {

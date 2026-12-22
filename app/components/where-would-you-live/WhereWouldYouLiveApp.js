@@ -700,6 +700,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
               </p>
 
               <CityMap
+                slug={selectedCity.slug}
                 mode="drawing"
                 boundary={selectedCity.boundary}
                 bbox={selectedCity.bbox}
@@ -820,6 +821,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
               </p>
 
               <CityMap
+                slug={selectedCity.slug}
                 mode="zones"
                 boundary={selectedCity.boundary}
                 bbox={selectedCity.bbox}
@@ -897,6 +899,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
                 {grid ? (
                   <div className="relative">
                     <CityMap
+                      slug={selectedCity.slug}
                       mode="choropleth"
                       boundary={selectedCity.boundary}
                       bbox={selectedCity.bbox}
@@ -976,6 +979,7 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
                     </span>
                   </div>
                   <CityMap
+                    slug={selectedCity.slug}
                     mode="zones"
                     boundary={selectedCity.boundary}
                     bbox={selectedCity.bbox}

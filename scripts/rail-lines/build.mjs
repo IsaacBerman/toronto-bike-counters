@@ -1,0 +1,164 @@
+// Builds the rail-line files the city maps draw (app/lib/railLines/layer.js):
+// one small JSON file per city in public/rail-lines/, served as a static file
+// (no function runs to show it), plus the list of cities that have one in
+// app/lib/railLines/cities.js. Lines come from OpenStreetMap via Geofabrik's
+// downloadable extracts, so no live API is involved.
+//
+// Three steps (WORK is any scratch folder; downloads are deleted as they go):
+//   1. node scripts/rail-lines/cities.mjs [--top 100] [slug ...] > WORK/cities.json
+//   2. curl -o WORK/geofabrik-index.json https://download.geofabrik.de/index-v1.json
+//      python3 -m venv osmenv && osmenv/bin/pip install osmium
+//      osmenv/bin/python scripts/rail-lines/extract.py WORK/cities.json WORK
+//   3. node scripts/rail-lines/build.mjs WORK/raw
+// Step 2 skips cities it has already done, so it can be stopped and re-run.
+// Re-run now and then (a city opens a new line) and commit the changed files.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const OUT_DIR = path.join(ROOT, 'public/rail-lines');
+const LIST_FILE = path.join(ROOT, 'app/lib/railLines/cities.js');
+
+// Line simplification tolerance in metres, and coordinate precision (5
+// decimals is about 1 m).
+const TOLERANCE_M = 6;
+const DECIMALS = 5;
+
+const RAW_DIR = process.argv[2];
+if (!RAW_DIR) {
+  console.error('usage: node scripts/rail-lines/build.mjs WORK/raw');
+  process.exit(1);
+}
+
+// Douglas-Peucker on [lng, lat] points, measuring in metres on a local flat
+// projection (fine at city scale).
+function simplify(points) {
+  if (points.length < 3) return points;
+  const lat0 = (points[0][1] * Math.PI) / 180;
+  const mx = 111320 * Math.cos(lat0);
+  const my = 110540;
+  const xy = points.map(([lng, lat]) => [lng * mx, lat * my]);
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, ay] = xy[a];
+    const [bx, by] = xy[b];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    let worst = -1;
+    let worstD = 0;
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = xy[i];
+      let d;
+      if (len2 === 0) d = Math.hypot(px - ax, py - ay);
+      else {
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+        d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      }
+      if (d > worstD) {
+        worstD = d;
+        worst = i;
+      }
+    }
+    if (worst > 0 && worstD > TOLERANCE_M) {
+      keep[worst] = 1;
+      stack.push([a, worst], [worst, b]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+
+// Join ways of the same kind end to end, so a line is a few long polylines
+// instead of hundreds of short pieces (smaller file, cleaner joins).
+function chain(lines) {
+  const key = ([lng, lat]) => `${lng},${lat}`;
+  const byEnd = new Map();
+  const add = (k, line) => {
+    if (!byEnd.has(k)) byEnd.set(k, new Set());
+    byEnd.get(k).add(line);
+  };
+  const remove = (k, line) => byEnd.get(k)?.delete(line);
+  const live = new Set(lines);
+  for (const line of lines) {
+    add(key(line[0]), line);
+    add(key(line[line.length - 1]), line);
+  }
+  const out = [];
+  for (const start of lines) {
+    if (!live.has(start)) continue;
+    live.delete(start);
+    remove(key(start[0]), start);
+    remove(key(start[start.length - 1]), start);
+    let line = start.slice();
+    for (const atEnd of [true, false]) {
+      for (;;) {
+        const end = atEnd ? line[line.length - 1] : line[0];
+        const next = [...(byEnd.get(key(end)) || [])][0];
+        if (!next) break;
+        live.delete(next);
+        remove(key(next[0]), next);
+        remove(key(next[next.length - 1]), next);
+        if (atEnd) {
+          // Orient the piece to start where the line ends.
+          const piece = key(next[0]) === key(end) ? next : next.slice().reverse();
+          line = line.concat(piece.slice(1));
+        } else {
+          // Orient the piece to end where the line starts.
+          const piece = key(next[next.length - 1]) === key(end) ? next : next.slice().reverse();
+          line = piece.slice(0, -1).concat(line);
+        }
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+function build(raw) {
+  const out = {};
+  const f = 10 ** DECIMALS;
+  for (const kind of ['s', 't', 'r']) {
+    out[kind] = chain(raw[kind] || [])
+      .map(simplify)
+      .map((line) => line.flatMap(([lng, lat]) => [Math.round(lng * f) / f, Math.round(lat * f) / f]));
+  }
+  return out;
+}
+
+function writeList() {
+  const slugs = fs
+    .readdirSync(OUT_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => f.slice(0, -5))
+    .sort();
+  fs.mkdirSync(path.dirname(LIST_FILE), { recursive: true });
+  fs.writeFileSync(
+    LIST_FILE,
+    `// Cities with a rail-line file in public/rail-lines/. Generated by
+// scripts/rail-lines/build.mjs; don't edit by hand.
+export const RAIL_LINE_CITIES = new Set(${JSON.stringify(slugs, null, 2)});
+`
+  );
+  return slugs.length;
+}
+
+fs.mkdirSync(OUT_DIR, { recursive: true });
+let totalBytes = 0;
+for (const name of fs.readdirSync(RAW_DIR).filter((n) => n.endsWith('.json')).sort()) {
+  const lines = build(JSON.parse(fs.readFileSync(path.join(RAW_DIR, name), 'utf8')));
+  const json = JSON.stringify(lines);
+  // No active rail in the area (Victoria, BC): no file, so the map doesn't
+  // download an empty one.
+  if (!lines.s.length && !lines.t.length && !lines.r.length) {
+    fs.rmSync(path.join(OUT_DIR, name), { force: true });
+    console.log(`${name.slice(0, -5)}: no lines, skipped`);
+    continue;
+  }
+  fs.writeFileSync(path.join(OUT_DIR, name), json);
+  totalBytes += json.length;
+  console.log(`${name.slice(0, -5)}: ${lines.s.length}/${lines.t.length}/${lines.r.length} lines, ${(json.length / 1024).toFixed(0)} KB`);
+}
+console.log(`${writeList()} cities listed in ${path.relative(ROOT, LIST_FILE)}, ${(totalBytes / 1048576).toFixed(1)} MB in all`);

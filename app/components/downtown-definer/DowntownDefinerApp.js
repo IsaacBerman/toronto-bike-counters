@@ -415,6 +415,7 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                 Tap the map to place points. Drag any point to adjust it. Submit once you have at least 3.
               </p>
               <CityMap
+                slug={selectedCity.slug}
                 mode="drawing"
                 boundary={selectedCity.boundary}
                 bbox={selectedCity.bbox}
@@ -469,6 +470,7 @@ export default function DowntownDefinerApp({ initialCitySlug }) {
                 </p>
                 <div className="relative">
                   <CityMap
+                    slug={selectedCity.slug}
                     mode="choropleth"
                     boundary={selectedCity.boundary}
                     bbox={selectedCity.bbox}

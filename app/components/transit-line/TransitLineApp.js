@@ -475,6 +475,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                 Drag a station to move it.
               </p>
               <LineMap
+                slug={selectedCity.slug}
                 mode="drawing"
                 boundary={selectedCity.boundary}
                 bbox={selectedCity.bbox}
@@ -536,6 +537,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                 live. Only the square is stored, and they&rsquo;re a few kilometres across.
               </p>
               <CityMap
+                slug={selectedCity.slug}
                 mode="zones"
                 boundary={selectedCity.boundary}
                 bbox={selectedCity.bbox}
@@ -628,6 +630,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                 {shownLines.length ? (
                   <div className="relative">
                     <LineMap
+                      slug={selectedCity.slug}
                       mode="heat"
                       boundary={selectedCity.boundary}
                       bbox={selectedCity.bbox}
@@ -700,6 +703,7 @@ export default function TransitLineApp({ initialCitySlug, initialTerm }) {
                     onChange={setZonePaintMode}
                   />
                   <CityMap
+                    slug={selectedCity.slug}
                     mode="zones"
                     boundary={selectedCity.boundary}
                     bbox={selectedCity.bbox}
