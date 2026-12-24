@@ -954,8 +954,18 @@ input[type='range']:not(.ff-root *):focus-visible {
   text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff;
   pointer-events: none;
 }
-/* Downtown's name sits just above its dashed outline's northern edge. */
-.dd-region-label-downtown span {
+/* On the All neighbourhoods map a name opens that neighbourhood. */
+.dd-region-label-link span {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.dd-region-label-link span:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Outline names (Downtown, umbrella neighbourhoods) sit just above the dashed
+   outline's northern edge. */
+.dd-region-label-outline span {
   transform: translate(-50%, -125%);
   font-style: italic;
   letter-spacing: 0.02em;

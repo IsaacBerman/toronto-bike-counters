@@ -1034,6 +1034,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                   bbox={selectedCity.bbox}
                   fitBbox={allRegions.frame}
                   regions={allRegions}
+                  onRegionClick={(slug) => openPlace(slug, 'flip')}
                   className="h-96 lg:h-[36rem] w-full rounded-sm"
                 />
               ) : (

@@ -5,6 +5,7 @@ import { cartoTileUrl, CARTO_ATTRIBUTION, CARTO_SUBDOMAINS } from '../../lib/bas
 import { buildDrawLayer } from './drawLayer';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { addRailLines } from '../../lib/railLines/layer';
+import { DOWNTOWN_SLUG } from '../../lib/downtown-definer/placeNames';
 
 // A single reusable Leaflet map for DowntownDefiner. It always shows the
 // city boundary, and layers one more thing on top depending on `mode`:
@@ -33,8 +34,10 @@ function fitToFrame(map, frame, attempt = 0) {
   map.fitBounds([[minLat, minLng], [maxLat, maxLng]]);
 }
 
-export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, reference, regions, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
+export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, reference, regions, onRegionClick, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
   const mapRef = useRef(null);
+  const onRegionClickRef = useRef(onRegionClick);
+  onRegionClickRef.current = onRegionClick;
   const leafletMapRef = useRef(null);
   const leafletRef = useRef(null);
   const boundaryLayerRef = useRef(null);
@@ -293,34 +296,48 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
     if (!L || !map || mode !== 'regions' || !regions) return undefined;
 
     const overlay = L.imageOverlay(regions.image, regions.bounds, { opacity: 0.55, interactive: false }).addTo(map);
-    // Downtown: a dashed outline over the coloured neighbourhoods.
+    // Downtown and any umbrella neighbourhoods (mostly covered by the ones
+    // inside them): dashed outlines over the coloured areas.
     const downtown = regions.downtown;
-    const downtownLine = downtown
-      ? L.polygon(downtown.loops, {
-          color: '#16150f',
-          weight: 2,
-          dashArray: '6 5',
-          fill: false,
-          interactive: false,
-        }).addTo(map)
-      : null;
+    const outlines = [
+      ...(downtown ? [{ name: 'Downtown', slug: DOWNTOWN_SLUG, loops: downtown.loops, labelAt: downtown.labelAt }] : []),
+      ...(regions.outlines || []),
+    ];
+    const outlineLayer = L.layerGroup().addTo(map);
+    for (const o of outlines) {
+      L.polygon(o.loops, { color: '#16150f', weight: 2, dashArray: '6 5', fill: false, interactive: false }).addTo(outlineLayer);
+    }
     const labelLayer = L.layerGroup().addTo(map);
     const tooltip = L.tooltip({ sticky: true, direction: 'top', offset: [0, -4], opacity: 1 });
+
+    // A neighbourhood's name; clicking it opens that neighbourhood's heatmap.
+    function regionLabel(latlng, name, slug, extraClass = '') {
+      const clickable = !!onRegionClickRef.current;
+      const marker = L.marker(latlng, {
+        icon: L.divIcon({
+          className: `dd-region-label ${clickable ? 'dd-region-label-link' : ''} ${extraClass}`,
+          html: `<span title="${clickable ? `Show the ${escapeHtml(name)} heatmap` : ''}">${escapeHtml(name)}</span>`,
+          iconSize: null,
+        }),
+        interactive: clickable,
+        keyboard: clickable,
+        title: '',
+      }).addTo(labelLayer);
+      if (clickable) marker.on('click', () => onRegionClickRef.current?.(slug));
+    }
 
     function placeLabels() {
       labelLayer.clearLayers();
       const taken = [];
-      // Downtown's name first, on its outline's northern edge, so it's never
-      // the one dropped.
-      if (downtown) {
-        const pt = map.latLngToContainerPoint(downtown.labelAt);
-        const w = 'Downtown'.length * 6.6 + 10;
-        taken.push([pt.x - w / 2, pt.y - 27, pt.x + w / 2, pt.y - 9]);
-        L.marker(downtown.labelAt, {
-          icon: L.divIcon({ className: 'dd-region-label dd-region-label-downtown', html: '<span>Downtown</span>', iconSize: null }),
-          interactive: false,
-          keyboard: false,
-        }).addTo(labelLayer);
+      // Outline names first, on each outline's northern edge, so they're
+      // never the ones dropped.
+      for (const o of outlines) {
+        const pt = map.latLngToContainerPoint(o.labelAt);
+        const w = o.name.length * 6.6 + 10;
+        const box = [pt.x - w / 2, pt.y - 27, pt.x + w / 2, pt.y - 9];
+        if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+        taken.push(box);
+        regionLabel(o.labelAt, o.name, o.slug, 'dd-region-label-outline');
       }
       for (const label of regions.labels) {
         const pt = map.latLngToContainerPoint(label.latlng);
@@ -328,11 +345,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
         const box = [pt.x - w / 2, pt.y - 9, pt.x + w / 2, pt.y + 9];
         if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
         taken.push(box);
-        L.marker(label.latlng, {
-          icon: L.divIcon({ className: 'dd-region-label', html: `<span>${escapeHtml(label.name)}</span>`, iconSize: null }),
-          interactive: false,
-          keyboard: false,
-        }).addTo(labelLayer);
+        regionLabel(label.latlng, label.name, label.slug);
       }
     }
     placeLabels();
@@ -340,15 +353,17 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
 
     function showAt(e) {
       const hit = regions.at(e.latlng.lat, e.latlng.lng);
-      const inDowntown = !!downtown?.inside(e.latlng.lat, e.latlng.lng);
-      if (!hit && !inDowntown) {
+      const within = [...(hit?.within || [])];
+      if (downtown?.inside(e.latlng.lat, e.latlng.lng)) within.push('Downtown');
+      if (!hit?.name && !within.length) {
         if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
         return;
       }
+      const inside = within.length ? ` · in ${within.map(escapeHtml).join(', ')}` : '';
       tooltip.setContent(
-        hit
-          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${inDowntown ? ' · downtown' : ''}`
-          : '<strong>Downtown</strong> · no neighbourhood has a majority here'
+        hit?.name
+          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${inside}`
+          : `<strong>${within.map(escapeHtml).join(', ')}</strong>`
       );
       tooltip.setLatLng(e.latlng);
       if (!map.hasLayer(tooltip)) tooltip.addTo(map);
@@ -367,7 +382,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       map.off('mouseout', hide);
       hide();
       overlay.remove();
-      downtownLine?.remove();
+      outlineLayer.remove();
       labelLayer.remove();
     };
   }, [mode, regions, mapReady]);

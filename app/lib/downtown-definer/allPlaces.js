@@ -1,8 +1,9 @@
 // "All neighbourhoods": one map of a city coloured by which neighbourhood each
-// spot belongs to. A spot goes to the neighbourhood with the highest share of
-// its own drawings covering it, and only when that share is over half, so the
-// map shows each neighbourhood's consensus area and leaves contested or
-// unclaimed ground blank. Client-only: computed from the grids already in the
+// spot belongs to. A neighbourhood's area is the ground inside more than half
+// of its drawings. Where several overlap, the smallest wins, so one inside
+// another (Yonge and Eglinton in Midtown) always shows; a neighbourhood mostly
+// covered by the ones inside it becomes a dashed outline instead (as Downtown
+// always is). Ground no neighbourhood has a majority on stays blank. Client-only: computed from the grids already in the
 // places bundle, so it costs no request.
 
 import { decodeRLE, makeLocalProjector, hexColSpacing, hexRowSpacing, hexCenterXY, rotate, DEG, METERS_PER_DEG_LAT } from './heatmapGrid.js';
@@ -21,6 +22,11 @@ export const ALL_MIN_PLACES = 3;
 // Areas closer than this count as touching for colouring, so two areas split
 // by a thin blank strip still get different colours.
 const NEAR_METERS = 150;
+// Nesting (see computeAllPlaces): a neighbourhood is inside another when this
+// share of its majority area lies within the other's, and the other becomes a
+// dashed outline once the neighbourhoods inside it cover this share of it.
+const CHILD_INSIDE = 0.7;
+const UMBRELLA_COVER = 0.5;
 
 // Lattice offsets within `radius` cells, forward half only (the other half is
 // covered when the scan reaches the other cell).
@@ -112,39 +118,95 @@ export function computeAllPlaces(places, cityBbox) {
   const ny = Math.max(1, Math.ceil(heightM / step));
   const dLng = (maxLng - minLng) / nx;
   const dLat = (maxLat - minLat) / ny;
+  const N = nx * ny;
 
-  const winner = new Int16Array(nx * ny).fill(-1);
-  const share = new Uint8Array(nx * ny);
-  // Row 0 is the northern edge, matching image rows.
+  // Pass 1: every neighbourhood with a majority at each spot (its share of
+  // its own drawings covering the spot is over half), kept as a flat list
+  // per spot, plus each one's majority area and how much each pair overlaps.
+  const start = new Int32Array(N + 1);
+  const who = [];
+  const pct = [];
+  const area = new Array(grids.length).fill(0);
+  const overlap = new Map(); // a * G + b (a < b) -> spots
+  const G = grids.length;
   for (let j = 0; j < ny; j++) {
     const lat = maxLat - (j + 0.5) * dLat;
     for (let i = 0; i < nx; i++) {
       const lng = minLng + (i + 0.5) * dLng;
-      let bestShare = 0.5;
-      let bestK = -1;
-      for (let k = 0; k < grids.length; k++) {
+      const p = j * nx + i;
+      start[p] = who.length;
+      for (let k = 0; k < G; k++) {
         const w = grids[k].window;
         if (lng < w[0] || lng > w[2] || lat < w[1] || lat > w[3]) continue;
         const c = countAt(grids[k], lng, lat);
         if (c <= 0) continue;
         const s = c / grids[k].place.count;
-        if (s > bestShare) {
-          bestShare = s;
-          bestK = k;
+        if (s <= 0.5) continue;
+        who.push(k);
+        pct.push(Math.round(s * 100));
+        area[k]++;
+      }
+      for (let x = start[p]; x < who.length; x++) {
+        for (let y = x + 1; y < who.length; y++) {
+          const a = Math.min(who[x], who[y]);
+          const b = Math.max(who[x], who[y]);
+          overlap.set(a * G + b, (overlap.get(a * G + b) || 0) + 1);
         }
       }
-      if (bestK >= 0) {
-        winner[j * nx + i] = bestK;
-        share[j * nx + i] = Math.round(bestShare * 100);
+    }
+  }
+  start[N] = who.length;
+
+  // Nesting. A neighbourhood is inside another when most of its majority
+  // area (CHILD_INSIDE) lies within the other's and it's the smaller of the
+  // two. A neighbourhood becomes an umbrella, drawn as a dashed outline like
+  // Downtown, once the neighbourhoods inside it cover at least UMBRELLA_COVER
+  // of it; until then it stays a coloured area around them.
+  const children = grids.map(() => []);
+  for (const [key, n] of overlap) {
+    const a = Math.floor(key / G);
+    const b = key % G;
+    const [small, big] = area[a] <= area[b] ? [a, b] : [b, a];
+    if (area[small] && n / area[small] >= CHILD_INSIDE) children[big].push(small);
+  }
+  const covered = new Array(G).fill(0);
+  for (let p = 0; p < N; p++) {
+    for (let x = start[p]; x < start[p + 1]; x++) {
+      const k = who[x];
+      if (!children[k].length) continue;
+      for (let y = start[p]; y < start[p + 1]; y++) {
+        if (y !== x && children[k].includes(who[y])) {
+          covered[k]++;
+          break;
+        }
       }
+    }
+  }
+  const umbrella = grids.map((_, k) => area[k] > 0 && covered[k] / area[k] >= UMBRELLA_COVER);
+
+  // Pass 2: each spot goes to the SMALLEST non-umbrella neighbourhood with a
+  // majority there, so a neighbourhood inside another always shows, and the
+  // bigger one fills the ground around it.
+  const winner = new Int16Array(N).fill(-1);
+  const share = new Uint8Array(N);
+  for (let p = 0; p < N; p++) {
+    let best = -1;
+    for (let x = start[p]; x < start[p + 1]; x++) {
+      const k = who[x];
+      if (umbrella[k]) continue;
+      if (best < 0 || area[k] < area[who[best]]) best = x;
+    }
+    if (best >= 0) {
+      winner[p] = who[best];
+      share[p] = pct[best];
     }
   }
 
   // Which areas touch, then greedy colouring, biggest first, so touching
   // areas never share a colour while 8 colours go round.
-  const size = new Array(grids.length).fill(0);
-  const sumLng = new Array(grids.length).fill(0);
-  const sumLat = new Array(grids.length).fill(0);
+  const size = new Array(G).fill(0);
+  const sumLng = new Array(G).fill(0);
+  const sumLat = new Array(G).fill(0);
   const touches = grids.map(() => new Set());
   const near = nearOffsets(Math.max(1, Math.ceil(NEAR_METERS / step)));
   for (let j = 0; j < ny; j++) {
@@ -166,7 +228,7 @@ export function computeAllPlaces(places, cityBbox) {
       }
     }
   }
-  const colorOf = new Array(grids.length).fill(-1);
+  const colorOf = new Array(G).fill(-1);
   const order = grids.map((_, k) => k).sort((a, b) => size[b] - size[a]);
   for (const k of order) {
     if (!size[k]) continue;
@@ -177,11 +239,33 @@ export function computeAllPlaces(places, cityBbox) {
   }
 
   const labels = [];
-  for (let k = 0; k < grids.length; k++) {
+  for (let k = 0; k < G; k++) {
     if (size[k] < MIN_LABEL_CELLS) continue;
     labels.push({ name: grids[k].place.name, slug: grids[k].place.slug, size: size[k], latlng: [sumLat[k] / size[k], sumLng[k] / size[k]] });
   }
   labels.sort((a, b) => b.size - a.size); // the map drops overlapping names, smallest first
+
+  // Umbrella outlines: the edge of each umbrella's majority area on the
+  // lattice, chained into loops, named on the northern edge.
+  const toLatLng = (i, j) => [maxLat - j * dLat, minLng + i * dLng];
+  const outlines = [];
+  for (let k = 0; k < G; k++) {
+    if (!umbrella[k]) continue;
+    const inK = new Uint8Array(N);
+    for (let p = 0; p < N; p++) {
+      for (let x = start[p]; x < start[p + 1]; x++) {
+        if (who[x] === k) {
+          inK[p] = 1;
+          break;
+        }
+      }
+    }
+    const loops = latticeOutline(inK, nx, ny).map((loop) => loop.map(([i, j]) => toLatLng(i, j)));
+    if (!loops.length) continue;
+    let labelAt = null;
+    for (const loop of loops) for (const ll of loop) if (!labelAt || ll[0] > labelAt[0]) labelAt = ll;
+    outlines.push({ name: grids[k].place.name, slug: grids[k].place.slug, loops, labelAt, inside: inK });
+  }
 
   return {
     nx,
@@ -193,19 +277,63 @@ export function computeAllPlaces(places, cityBbox) {
     names: grids.map((g) => g.place.name),
     slugs: grids.map((g) => g.place.slug),
     labels,
+    outlines: outlines.map((o) => ({ name: o.name, slug: o.slug, loops: o.loops, labelAt: o.labelAt })),
     claimed: size.filter(Boolean).length,
     frame: [minLng, minLat, maxLng, maxLat],
-    // What the map says about a spot, or null where no neighbourhood has a
-    // majority.
+    // What the map says about a spot: the neighbourhood it's coloured as (or
+    // null), and the umbrella neighbourhoods it's inside.
     at(lat, lng) {
       const i = Math.floor((lng - minLng) / dLng);
       const j = Math.floor((maxLat - lat) / dLat);
       if (i < 0 || i >= nx || j < 0 || j >= ny) return null;
-      const k = winner[j * nx + i];
-      if (k < 0) return null;
-      return { name: grids[k].place.name, slug: grids[k].place.slug, pct: share[j * nx + i] };
+      const p = j * nx + i;
+      const within = outlines.filter((o) => o.inside[p]).map((o) => o.name);
+      const k = winner[p];
+      if (k < 0 && !within.length) return null;
+      return k < 0
+        ? { name: null, within }
+        : { name: grids[k].place.name, slug: grids[k].place.slug, pct: share[p], within };
     },
   };
+}
+
+// The outline of the cells set in `mask` (nx by ny), as closed loops of
+// lattice corners [i, j]: every cell edge with the mask on one side only,
+// chained end to end.
+function latticeOutline(mask, nx, ny) {
+  const on = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && mask[j * nx + i] === 1;
+  const next = new Map(); // corner "i,j" -> list of corners it connects to
+  const link = (a, b) => {
+    const ka = `${a[0]},${a[1]}`;
+    if (!next.has(ka)) next.set(ka, []);
+    next.get(ka).push(b);
+  };
+  // Directed edges, cell on the left, so each loop walks one way round.
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      if (!on(i, j)) continue;
+      if (!on(i, j - 1)) link([i, j], [i + 1, j]);
+      if (!on(i + 1, j)) link([i + 1, j], [i + 1, j + 1]);
+      if (!on(i, j + 1)) link([i + 1, j + 1], [i, j + 1]);
+      if (!on(i - 1, j)) link([i, j + 1], [i, j]);
+    }
+  }
+  const loops = [];
+  for (const [startKey, list] of next) {
+    while (list.length) {
+      const loop = [startKey.split(',').map(Number)];
+      let cur = list.pop();
+      let guard = 0;
+      while (`${cur[0]},${cur[1]}` !== startKey && guard++ < 1e6) {
+        loop.push(cur);
+        const out = next.get(`${cur[0]},${cur[1]}`);
+        if (!out?.length) break;
+        cur = out.pop();
+      }
+      if (loop.length > 2) loops.push(loop);
+    }
+  }
+  return loops;
 }
 
 // The coloured areas as an image the size of the lattice, for an image overlay.
