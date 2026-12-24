@@ -970,6 +970,9 @@ input[type='range']:not(.ff-root *):focus-visible {
   font-style: italic;
   letter-spacing: 0.02em;
 }
+.dd-region-label-below span {
+  transform: translate(-50%, 25%);
+}
 
 /* The neighbourhood pop-up inside the "Where is …?" heading: a span with the
    same Mac OS pop-up face as .dd-select, at the heading's size, sized to the

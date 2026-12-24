@@ -1,6 +1,6 @@
 // "All neighbourhoods": one map of a city coloured by which neighbourhood each
 // spot belongs to. A neighbourhood's area is the ground inside more than half
-// of its drawings. Where several overlap, the smallest wins, so one inside
+// of its drawings (or a third, where no neighbourhood has a majority). Where several overlap, the smallest wins, so one inside
 // another (Yonge and Eglinton in Midtown) always shows; a neighbourhood mostly
 // covered by the ones inside it becomes a dashed outline instead (as Downtown
 // always is). Ground no neighbourhood has a majority on stays blank. Client-only: computed from the grids already in the
@@ -27,6 +27,9 @@ const NEAR_METERS = 150;
 // dashed outline once the neighbourhoods inside it cover this share of it.
 const CHILD_INSIDE = 0.7;
 const UMBRELLA_COVER = 0.5;
+// Ground no neighbourhood has a majority on still goes to the one with the
+// highest share there, if that's at least this. Faint, since few agree.
+const FALLBACK_SHARE = 0.33;
 
 // Lattice offsets within `radius` cells, forward half only (the other half is
 // covered when the scan reaches the other cell).
@@ -124,6 +127,9 @@ export function computeAllPlaces(places, cityBbox) {
   // its own drawings covering the spot is over half), kept as a flat list
   // per spot, plus each one's majority area and how much each pair overlaps.
   const start = new Int32Array(N + 1);
+  // The best share at or over FALLBACK_SHARE but not a majority, per spot.
+  const weakK = new Int16Array(N).fill(-1);
+  const weakPct = new Uint8Array(N);
   const who = [];
   const pct = [];
   const area = new Array(grids.length).fill(0);
@@ -141,7 +147,14 @@ export function computeAllPlaces(places, cityBbox) {
         const c = countAt(grids[k], lng, lat);
         if (c <= 0) continue;
         const s = c / grids[k].place.count;
-        if (s <= 0.5) continue;
+        if (s <= 0.5) {
+          const sp = Math.round(s * 100);
+          if (s >= FALLBACK_SHARE && sp > weakPct[p]) {
+            weakK[p] = k;
+            weakPct[p] = sp;
+          }
+          continue;
+        }
         who.push(k);
         pct.push(Math.round(s * 100));
         area[k]++;
@@ -199,6 +212,10 @@ export function computeAllPlaces(places, cityBbox) {
     if (best >= 0) {
       winner[p] = who[best];
       share[p] = pct[best];
+    } else if (start[p] === start[p + 1] && weakK[p] >= 0 && !umbrella[weakK[p]]) {
+      // Nobody has a majority here: the best minority share, if any.
+      winner[p] = weakK[p];
+      share[p] = weakPct[p];
     }
   }
 
@@ -337,8 +354,12 @@ function latticeOutline(mask, nx, ny) {
 }
 
 // The coloured areas as an image the size of the lattice, for an image overlay.
+// Each spot is as solid as its share: a third of the drawings (the lowest
+// that shows, FALLBACK_SHARE) is faint, every drawing is full strength, so a
+// neighbourhood's agreed core reads darker than its contested edges.
+const SHARE_ALPHA_MIN = 0.3;
 export function renderAllPlacesImage(result) {
-  const { nx, ny, winner, colors } = result;
+  const { nx, ny, winner, colors, share } = result;
   const canvas = document.createElement('canvas');
   canvas.width = nx;
   canvas.height = ny;
@@ -354,7 +375,8 @@ export function renderAllPlacesImage(result) {
     image.data[o] = rgb[k][0];
     image.data[o + 1] = rgb[k][1];
     image.data[o + 2] = rgb[k][2];
-    image.data[o + 3] = 255;
+    const t = Math.max(0, Math.min(1, (share[p] - 33) / 67));
+    image.data[o + 3] = Math.round(255 * (SHARE_ALPHA_MIN + (1 - SHARE_ALPHA_MIN) * t));
   }
   ctx.putImageData(image, 0, 0);
   return canvas.toDataURL('image/png');

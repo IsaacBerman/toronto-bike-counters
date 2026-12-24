@@ -7,6 +7,12 @@ import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { addRailLines } from '../../lib/railLines/layer';
 import { DOWNTOWN_SLUG } from '../../lib/downtown-definer/placeNames';
 
+// Dashed outlines on the All neighbourhoods map (Downtown, then umbrella
+// neighbourhoods), each with its name in the same colour. Dark shades that
+// none of the area fills (REGION_COLORS) use, so an outline's name never
+// reads as the name of a coloured area next to it.
+const OUTLINE_COLORS = ['#8b1a4f', '#00626b', '#5b3a00', '#26357a'];
+
 // A single reusable Leaflet map for DowntownDefiner. It always shows the
 // city boundary, and layers one more thing on top depending on `mode`:
 //   - 'drawing': click-to-add-point polygon the user is drawing (`points`, `onMapClick`)
@@ -295,7 +301,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
     const map = leafletMapRef.current;
     if (!L || !map || mode !== 'regions' || !regions) return undefined;
 
-    const overlay = L.imageOverlay(regions.image, regions.bounds, { opacity: 0.55, interactive: false }).addTo(map);
+    const overlay = L.imageOverlay(regions.image, regions.bounds, { opacity: 0.8, interactive: false }).addTo(map);
     // Downtown and any umbrella neighbourhoods (mostly covered by the ones
     // inside them): dashed outlines over the coloured areas.
     const downtown = regions.downtown;
@@ -303,20 +309,23 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       ...(downtown ? [{ name: 'Downtown', slug: DOWNTOWN_SLUG, loops: downtown.loops, labelAt: downtown.labelAt }] : []),
       ...(regions.outlines || []),
     ];
+    outlines.forEach((o, i) => {
+      o.color = OUTLINE_COLORS[i % OUTLINE_COLORS.length];
+    });
     const outlineLayer = L.layerGroup().addTo(map);
     for (const o of outlines) {
-      L.polygon(o.loops, { color: '#16150f', weight: 2, dashArray: '6 5', fill: false, interactive: false }).addTo(outlineLayer);
+      L.polygon(o.loops, { color: o.color, weight: 2.5, dashArray: '6 5', fill: false, interactive: false }).addTo(outlineLayer);
     }
     const labelLayer = L.layerGroup().addTo(map);
     const tooltip = L.tooltip({ sticky: true, direction: 'top', offset: [0, -4], opacity: 1 });
 
     // A neighbourhood's name; clicking it opens that neighbourhood's heatmap.
-    function regionLabel(latlng, name, slug, extraClass = '') {
+    function regionLabel(latlng, name, slug, extraClass = '', color = null) {
       const clickable = !!onRegionClickRef.current;
       const marker = L.marker(latlng, {
         icon: L.divIcon({
           className: `dd-region-label ${clickable ? 'dd-region-label-link' : ''} ${extraClass}`,
-          html: `<span title="${clickable ? `Show the ${escapeHtml(name)} heatmap` : ''}">${escapeHtml(name)}</span>`,
+          html: `<span${color ? ` style="color:${color}"` : ''} title="${clickable ? `Show the ${escapeHtml(name)} heatmap` : ''}">${escapeHtml(name)}</span>`,
           iconSize: null,
         }),
         interactive: clickable,
@@ -331,13 +340,25 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       const taken = [];
       // Outline names first, on each outline's northern edge, so they're
       // never the ones dropped.
+      // Above the outline's northern edge, or below its southern edge when
+      // another name is in the way.
+      const overlaps = (box) => taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
       for (const o of outlines) {
-        const pt = map.latLngToContainerPoint(o.labelAt);
         const w = o.name.length * 6.6 + 10;
-        const box = [pt.x - w / 2, pt.y - 27, pt.x + w / 2, pt.y - 9];
-        if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-        taken.push(box);
-        regionLabel(o.labelAt, o.name, o.slug, 'dd-region-label-outline');
+        let south = null;
+        for (const loop of o.loops) for (const ll of loop) if (!south || ll[0] < south[0]) south = ll;
+        const spots = [
+          [o.labelAt, -27, -9, 'dd-region-label-outline'],
+          [south, 9, 27, 'dd-region-label-outline dd-region-label-below'],
+        ];
+        for (const [latlng, top, bottom, cls] of spots) {
+          const pt = map.latLngToContainerPoint(latlng);
+          const box = [pt.x - w / 2, pt.y + top, pt.x + w / 2, pt.y + bottom];
+          if (overlaps(box)) continue;
+          taken.push(box);
+          regionLabel(latlng, o.name, o.slug, cls, o.color);
+          break;
+        }
       }
       for (const label of regions.labels) {
         const pt = map.latLngToContainerPoint(label.latlng);
