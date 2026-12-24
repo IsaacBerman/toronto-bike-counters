@@ -28,8 +28,12 @@ const NEAR_METERS = 150;
 const CHILD_INSIDE = 0.7;
 const UMBRELLA_COVER = 0.5;
 // Ground no neighbourhood has a majority on still goes to the one with the
-// highest share there, if that's at least this. Faint, since few agree.
+// highest share there, if that's at least this and at least
+// FALLBACK_MIN_DRAWINGS people's drawings cover it. Faint, since few agree.
+// The second rule keeps one person's shape out while a neighbourhood has only
+// two or three drawings (where one drawing is already a third or a half).
 const FALLBACK_SHARE = 0.33;
+const FALLBACK_MIN_DRAWINGS = 2;
 
 // Lattice offsets within `radius` cells, forward half only (the other half is
 // covered when the scan reaches the other cell).
@@ -149,7 +153,7 @@ export function computeAllPlaces(places, cityBbox) {
         const s = c / grids[k].place.count;
         if (s <= 0.5) {
           const sp = Math.round(s * 100);
-          if (s >= FALLBACK_SHARE && sp > weakPct[p]) {
+          if (s >= FALLBACK_SHARE && c >= FALLBACK_MIN_DRAWINGS && sp > weakPct[p]) {
             weakK[p] = k;
             weakPct[p] = sp;
           }

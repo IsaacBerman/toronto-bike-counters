@@ -26,7 +26,7 @@ const BASE_PATH = '/downtown-definer';
 const ALL = '__all';
 const ADD = '__add';
 // Mirrors places-db.js's PENDING_THRESHOLD (not imported: that module is server-only).
-const PENDING_THRESHOLD = 3;
+const PENDING_THRESHOLD = 2;
 
 // Mirrors identity.js's IDENTITY_COOKIE — duplicated as a literal here so
 // this client component never imports the server-only identity module.

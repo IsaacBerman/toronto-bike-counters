@@ -8,7 +8,7 @@ import { getPool, query } from '../db-pool.js';
 // places.status: 'visible' (in the dropdown), 'pending' (added by a visitor,
 // not yet drawn by PENDING_THRESHOLD different people; works by direct link
 // only) or 'hidden' (removed from /admin).
-export const PENDING_THRESHOLD = 3;
+export const PENDING_THRESHOLD = 2;
 
 let tablesReady = null;
 export function ensurePlaceTables() {
