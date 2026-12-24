@@ -131,9 +131,11 @@ export function computeAllPlaces(places, cityBbox) {
   // its own drawings covering the spot is over half), kept as a flat list
   // per spot, plus each one's majority area and how much each pair overlaps.
   const start = new Int32Array(N + 1);
-  // The best share at or over FALLBACK_SHARE but not a majority, per spot.
-  const weakK = new Int16Array(N).fill(-1);
-  const weakPct = new Uint8Array(N);
+  // Shares at or over FALLBACK_SHARE but not a majority, per spot, as a
+  // second flat list.
+  const weakStart = new Int32Array(N + 1);
+  const weakWho = [];
+  const weakPct = [];
   const who = [];
   const pct = [];
   const area = new Array(grids.length).fill(0);
@@ -145,6 +147,7 @@ export function computeAllPlaces(places, cityBbox) {
       const lng = minLng + (i + 0.5) * dLng;
       const p = j * nx + i;
       start[p] = who.length;
+      weakStart[p] = weakWho.length;
       for (let k = 0; k < G; k++) {
         const w = grids[k].window;
         if (lng < w[0] || lng > w[2] || lat < w[1] || lat > w[3]) continue;
@@ -152,10 +155,9 @@ export function computeAllPlaces(places, cityBbox) {
         if (c <= 0) continue;
         const s = c / grids[k].place.count;
         if (s <= 0.5) {
-          const sp = Math.round(s * 100);
-          if (s >= FALLBACK_SHARE && c >= FALLBACK_MIN_DRAWINGS && sp > weakPct[p]) {
-            weakK[p] = k;
-            weakPct[p] = sp;
+          if (s >= FALLBACK_SHARE && c >= FALLBACK_MIN_DRAWINGS) {
+            weakWho.push(k);
+            weakPct.push(Math.round(s * 100));
           }
           continue;
         }
@@ -173,6 +175,7 @@ export function computeAllPlaces(places, cityBbox) {
     }
   }
   start[N] = who.length;
+  weakStart[N] = weakWho.length;
 
   // Nesting. A neighbourhood is inside another when most of its majority
   // area (CHILD_INSIDE) lies within the other's and it's the smaller of the
@@ -216,18 +219,25 @@ export function computeAllPlaces(places, cityBbox) {
     if (best >= 0) {
       winner[p] = who[best];
       share[p] = pct[best];
-    } else if (start[p] === start[p + 1] && weakK[p] >= 0 && !umbrella[weakK[p]]) {
-      // Nobody has a majority here: the best minority share, if any.
-      winner[p] = weakK[p];
-      share[p] = weakPct[p];
+    } else if (start[p] === start[p + 1]) {
+      // Nobody has a majority here: the highest minority share, if any, and
+      // the smaller neighbourhood on a tie.
+      let bw = -1;
+      for (let x = weakStart[p]; x < weakStart[p + 1]; x++) {
+        const k = weakWho[x];
+        if (umbrella[k]) continue;
+        if (bw < 0 || weakPct[x] > weakPct[bw] || (weakPct[x] === weakPct[bw] && area[k] < area[weakWho[bw]])) bw = x;
+      }
+      if (bw >= 0) {
+        winner[p] = weakWho[bw];
+        share[p] = weakPct[bw];
+      }
     }
   }
 
   // Which areas touch, then greedy colouring, biggest first, so touching
   // areas never share a colour while 8 colours go round.
   const size = new Array(G).fill(0);
-  const sumLng = new Array(G).fill(0);
-  const sumLat = new Array(G).fill(0);
   const touches = grids.map(() => new Set());
   const near = nearOffsets(Math.max(1, Math.ceil(NEAR_METERS / step)));
   for (let j = 0; j < ny; j++) {
@@ -235,8 +245,6 @@ export function computeAllPlaces(places, cityBbox) {
       const a = winner[j * nx + i];
       if (a < 0) continue;
       size[a]++;
-      sumLng[a] += minLng + (i + 0.5) * dLng;
-      sumLat[a] += maxLat - (j + 0.5) * dLat;
       for (const [di, dj] of near) {
         const ii = i + di;
         const jj = j + dj;
@@ -259,10 +267,67 @@ export function computeAllPlaces(places, cityBbox) {
     colorOf[k] = c;
   }
 
+  // Each name goes on the spot deepest inside the area it's shown with (the
+  // farthest from any other colour or blank), not its average position, which
+  // for a split or curved area can land off it. Ties go to the more agreed
+  // spot. Depth is a two-pass chamfer distance within each area.
+  const depth = new Float32Array(N);
+  for (let p = 0; p < N; p++) {
+    const k = winner[p];
+    if (k < 0) continue;
+    const i = p % nx;
+    const j = (p - i) / nx;
+    const edge =
+      i === 0 || j === 0 || i === nx - 1 || j === ny - 1 ||
+      winner[p - 1] !== k || winner[p + 1] !== k || winner[p - nx] !== k || winner[p + nx] !== k;
+    depth[p] = edge ? 1 : Infinity;
+  }
+  const relax = (p, q, d) => {
+    if (winner[q] === winner[p] && depth[q] + d < depth[p]) depth[p] = depth[q] + d;
+  };
+  for (let j = 1; j < ny; j++) {
+    for (let i = 1; i < nx - 1; i++) {
+      const p = j * nx + i;
+      if (winner[p] < 0) continue;
+      relax(p, p - 1, 1);
+      relax(p, p - nx, 1);
+      relax(p, p - nx - 1, Math.SQRT2);
+      relax(p, p - nx + 1, Math.SQRT2);
+    }
+  }
+  for (let j = ny - 2; j >= 0; j--) {
+    for (let i = nx - 2; i >= 1; i--) {
+      const p = j * nx + i;
+      if (winner[p] < 0) continue;
+      relax(p, p + 1, 1);
+      relax(p, p + nx, 1);
+      relax(p, p + nx + 1, Math.SQRT2);
+      relax(p, p + nx - 1, Math.SQRT2);
+    }
+  }
+  const bestAt = new Int32Array(G).fill(-1);
+  const bestScore = new Float32Array(G).fill(-1);
+  for (let p = 0; p < N; p++) {
+    const k = winner[p];
+    if (k < 0) continue;
+    const score = depth[p] + share[p] / 1000;
+    if (score > bestScore[k]) {
+      bestScore[k] = score;
+      bestAt[k] = p;
+    }
+  }
+
   const labels = [];
   for (let k = 0; k < G; k++) {
-    if (size[k] < MIN_LABEL_CELLS) continue;
-    labels.push({ name: grids[k].place.name, slug: grids[k].place.slug, size: size[k], latlng: [sumLat[k] / size[k], sumLng[k] / size[k]] });
+    if (size[k] < MIN_LABEL_CELLS || bestAt[k] < 0) continue;
+    const i = bestAt[k] % nx;
+    const j = (bestAt[k] - i) / nx;
+    labels.push({
+      name: grids[k].place.name,
+      slug: grids[k].place.slug,
+      size: size[k],
+      latlng: [maxLat - (j + 0.5) * dLat, minLng + (i + 0.5) * dLng],
+    });
   }
   labels.sort((a, b) => b.size - a.size); // the map drops overlapping names, smallest first
 

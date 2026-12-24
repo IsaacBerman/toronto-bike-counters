@@ -43,15 +43,15 @@ export default function SisterToolLinks({ current, slug, onNewCity }) {
       {/* Above Leaflet's panes and controls (up to z 1000), so the menu isn't
           drawn under the map. */}
       <div className="relative flex" ref={menuRef} style={{ zIndex: 1100 }}>
+        {/* The same pop-up face as the site header's tools menu (.dd-popup). */}
         <button
           type="button"
-          className="dd-btn dd-btn-ghost"
+          className="dd-popup"
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((wasOpen) => !wasOpen)}
         >
           More maps
-          <span aria-hidden="true" style={{ fontSize: '0.6rem' }}>▼</span>
         </button>
         {open && (
           <div role="menu" className="dd-menu absolute left-0 top-full mt-1 max-w-[calc(100vw-2rem)]" style={{ minWidth: '13rem' }}>
