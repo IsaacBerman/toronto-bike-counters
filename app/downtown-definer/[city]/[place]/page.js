@@ -1,6 +1,7 @@
 import SiteHeader from '../../../components/site-header';
 import DowntownDefinerApp from '../../../components/downtown-definer/DowntownDefinerApp';
 import TilePreconnect from '../../../components/downtown-definer/TilePreconnect';
+import { cityDisplayName } from '../../../lib/cityDisplayName';
 import { cityRobots } from '../../../lib/topCities';
 import { getPlaceMeta, INDEX_MIN_DRAWINGS } from '../../../lib/downtown-definer/placeMeta';
 import { ALL_URL_SLUG } from '../../../lib/downtown-definer/placeNames';
@@ -15,7 +16,7 @@ function prettify(slug) {
 
 export async function generateMetadata({ params }) {
   const { city, place } = await params;
-  const cityName = prettify(city);
+  const { short: cityName } = await cityDisplayName(city);
   if (place === ALL_URL_SLUG) {
     const title = `All neighbourhoods in ${cityName}`;
     const description = `One map of ${cityName}'s neighbourhoods, each drawn where most people put it.`;

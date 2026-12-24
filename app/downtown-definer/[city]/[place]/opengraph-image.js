@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { OgBrand, ogFonts, OG_FONT } from '../../../components/og-card';
+import { cityDisplayName } from '../../../lib/cityDisplayName';
 import { getPlaceMeta } from '../../../lib/downtown-definer/placeMeta';
 import { ALL_URL_SLUG } from '../../../lib/downtown-definer/placeNames';
 
@@ -19,9 +20,12 @@ function prettify(slug) {
 export default async function OgImage({ params }) {
   const { city, place } = await params;
   const isAll = place === ALL_URL_SLUG;
-  const meta = isAll ? null : await getPlaceMeta(city, decodeURIComponent(place));
+  const [meta, cityName] = await Promise.all([
+    isAll ? null : getPlaceMeta(city, decodeURIComponent(place)),
+    cityDisplayName(city),
+  ]);
   const name = meta?.name || prettify(place);
-  const question = isAll ? `Where are ${prettify(city)}'s neighbourhoods?` : `Where is ${name}?`;
+  const question = isAll ? `Where are ${cityName.short}'s neighbourhoods?` : `Where is ${name}?`;
   return new ImageResponse(
     (
       <div
@@ -42,7 +46,7 @@ export default async function OgImage({ params }) {
             {question}
           </div>
           <div style={{ display: 'flex', fontSize: '40px', fontWeight: 600, color: '#57554b', marginTop: '20px' }}>
-            {prettify(city)}
+            {cityName.display}
           </div>
         </div>
         <div style={{ display: 'flex', fontSize: '24px', fontWeight: 400, color: '#8a887c' }}>
