@@ -389,8 +389,8 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
       return;
     }
 
-    // A link to the All neighbourhoods map.
-    let allTooSoon = false;
+    // A link to the All neighbourhoods map. Before the city has enough
+    // drawings for it, the link quietly opens downtown instead.
     if (wantedPlace === ALL_URL_SLUG) {
       if (allPlacesAvailable(list)) {
         setPlaces(list);
@@ -401,7 +401,6 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
         return;
       }
       wantedPlace = null;
-      allTooSoon = true;
     }
 
     // A link to a neighbourhood that isn't in the list yet (pending, or added
@@ -435,7 +434,6 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
     setMine(mineNow);
     openPlace(target || DOWNTOWN_SLUG, 'draw', mineNow, list);
     if (wantedPlace && !target) setNotice("That neighbourhood isn't on the list, so here's downtown.");
-    if (allTooSoon) setNotice('The All neighbourhoods map needs a few more neighbourhoods drawn in this city first.');
 
     // First visit to a city: fetch its starting neighbourhood list in the
     // background and merge it in without moving the visitor.
