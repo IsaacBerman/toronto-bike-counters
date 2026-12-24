@@ -247,14 +247,50 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
   );
   const allAvailable = useMemo(() => allPlacesAvailable(places), [places]);
 
+// The address follows the visitor: a move to another city or neighbourhood is
+// a new history entry (so the back button returns to the exact page before),
+// a correction of the current one replaces it, and nothing changes when it's
+// already right. While the back button is being followed, nothing is pushed.
+  const poppingRef = useRef(false);
   function updateUrl(citySlug, slug) {
     if (typeof window === 'undefined') return;
     let path = BASE_PATH;
     if (citySlug) path += `/${citySlug}`;
     if (citySlug && slug === ALL) path += `/${ALL_URL_SLUG}`;
     else if (citySlug && slug && slug !== DOWNTOWN_SLUG && slug !== ADD) path += `/${encodeURIComponent(slug)}`;
-    window.history.replaceState(null, '', path);
+    if (path === window.location.pathname) return;
+    if (poppingRef.current) window.history.replaceState(window.history.state, '', path);
+    else window.history.pushState(window.history.state, '', path);
   }
+
+  // Back and forward: show whatever page the address now names.
+  const onPopRef = useRef(null);
+  onPopRef.current = async () => {
+    const [citySlug, rawPlace] = window.location.pathname.slice(BASE_PATH.length).split('/').filter(Boolean);
+    const placeSlug = rawPlace ? decodeURIComponent(rawPlace) : null;
+    poppingRef.current = true;
+    try {
+      if (!citySlug) {
+        if (selectedCityRef.current) resetToCityPicker();
+      } else if (citySlug !== selectedCityRef.current?.slug) {
+        await loadCityBySlug(citySlug, placeSlug);
+      } else if (placeSlug === ALL_URL_SLUG) {
+        if (allPlacesAvailable(placesRef.current)) {
+          setPlaceSlug(ALL);
+          setPhase('all');
+        } else openPlace(DOWNTOWN_SLUG, 'flip');
+      } else {
+        openPlace(placeSlug || DOWNTOWN_SLUG, 'flip');
+      }
+    } finally {
+      poppingRef.current = false;
+    }
+  };
+  useEffect(() => {
+    const onPop = () => onPopRef.current?.();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   // Merge one place (from /places/one or a fresh fetch) into the list.
   function mergePlace(entry) {

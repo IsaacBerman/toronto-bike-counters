@@ -209,11 +209,39 @@ export default function WhereWouldYouLiveApp({ initialCitySlug }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [phase, activeArea]);
 
+// The address follows the visitor: a move to another city or neighbourhood is
+// a new history entry (so the back button returns to the exact page before),
+// a correction of the current one replaces it, and nothing changes when it's
+// already right. While the back button is being followed, nothing is pushed.
+  const poppingRef = useRef(false);
   function updateUrl(slug) {
-    if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', slug ? `/where-would-you-live/${slug}` : '/where-would-you-live');
-    }
+    if (typeof window === 'undefined') return;
+    const path = slug ? `/where-would-you-live/${slug}` : '/where-would-you-live';
+    if (path === window.location.pathname) return;
+    if (poppingRef.current) window.history.replaceState(window.history.state, '', path);
+    else window.history.pushState(window.history.state, '', path);
   }
+
+  // Back and forward: show whatever city the address now names.
+  const onPopRef = useRef(null);
+  onPopRef.current = async () => {
+    const slug = window.location.pathname.slice('/where-would-you-live'.length).split('/').filter(Boolean)[0] || null;
+    poppingRef.current = true;
+    try {
+      if (!slug) {
+        if (selectedCity) resetToCityPicker();
+      } else if (slug !== selectedCity?.slug) {
+        await loadCityBySlug(slug);
+      }
+    } finally {
+      poppingRef.current = false;
+    }
+  };
+  useEffect(() => {
+    const onPop = () => onPopRef.current?.();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   // A few cities are stored as their small central municipality — right for
   // "where is downtown", wrong for this question. Where a wider boundary has
