@@ -141,7 +141,9 @@ export default function PlacePicker({ label, value, ordered, allAvailable, allKe
 
       {open && (
         <div
-          className="absolute z-[1000] left-0 mt-1 shadow-lg"
+          // Above the "More maps" menu (z 1100), which sits right under the
+          // heading on phones, and above Leaflet's panes and controls (1000).
+          className="absolute z-[1200] left-0 mt-1 shadow-lg"
           style={{
             width: 'min(22rem, calc(100vw - 2rem))',
             background: 'var(--panel)',
