@@ -800,7 +800,8 @@ input[type='range']:not(.ff-root *):focus-visible {
    tighter on phones so "Draw your line", "Try new city" and "More maps" fit
    on one line. */
 .dd-btn-row .dd-btn,
-.dd-btn-row.dd-btn {
+.dd-btn-row.dd-btn,
+.dd-btn-row .dd-popup {
   height: 22px;
   font-size: 0.75rem;
 }
