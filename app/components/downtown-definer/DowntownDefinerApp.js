@@ -926,7 +926,13 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                     {plural(place.count, 'drawing')}
                   </span>
                 </h2>
-                <SisterToolLinks current="downtown" slug={selectedCity.slug} onNewCity={resetToCityPicker} />
+                <SisterToolLinks
+                  current="downtown"
+                  slug={selectedCity.slug}
+                  onNewCity={resetToCityPicker}
+                  allNeighbourhoods={allAvailable}
+                  onAllNeighbourhoods={() => onSelect(ALL)}
+                />
               </div>
 
               {!results.yourPoints && (
@@ -1078,7 +1084,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                     {plural(placesForAll(places).length, 'neighbourhood')} drawn
                   </span>
                 </h2>
-                <SisterToolLinks current="downtown" slug={selectedCity.slug} onNewCity={resetToCityPicker} />
+                <SisterToolLinks current="downtown" slug={selectedCity.slug} onNewCity={resetToCityPicker} allNeighbourhoods={false} />
               </div>
               {allRegions ? (
                 <CityMap

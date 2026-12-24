@@ -15,7 +15,11 @@ const TOOLS = [
   { key: 'subway', path: '/next-subway-line', label: 'Next Subway Line' },
 ];
 
-export default function SisterToolLinks({ current, slug, onNewCity }) {
+// Also offered: the All neighbourhoods map (Define the Neighbourhoods' city
+// overview). Inside that tool, `onAllNeighbourhoods` opens it in place; the
+// other tools link to /downtown-definer/<city>/all. `allNeighbourhoods={false}`
+// leaves it out (on the map itself, or before a city has enough drawings).
+export default function SisterToolLinks({ current, slug, onNewCity, allNeighbourhoods = true, onAllNeighbourhoods }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -55,6 +59,31 @@ export default function SisterToolLinks({ current, slug, onNewCity }) {
         </button>
         {open && (
           <div role="menu" className="dd-menu absolute left-0 top-full mt-1 max-w-[calc(100vw-2rem)]" style={{ minWidth: '13rem' }}>
+            {allNeighbourhoods &&
+              (onAllNeighbourhoods ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onAllNeighbourhoods();
+                  }}
+                  className="dd-menu-item w-full text-left"
+                  style={{ paddingLeft: '0.75rem' }}
+                >
+                  All Neighbourhoods Map
+                </button>
+              ) : (
+                <Link
+                  role="menuitem"
+                  href={`/downtown-definer/${slug}/all`}
+                  onClick={() => setOpen(false)}
+                  className="dd-menu-item"
+                  style={{ paddingLeft: '0.75rem' }}
+                >
+                  All Neighbourhoods Map
+                </Link>
+              ))}
             {TOOLS.filter((t) => t.key !== current).map((t) => (
               <Link
                 key={t.key}
