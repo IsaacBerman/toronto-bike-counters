@@ -27,13 +27,16 @@ export function FacebookIcon() {
   );
 }
 
-export default function ShareButton({ cityName, citySlug, boundary, bbox, yourPoints, grid, submissionCount, score }) {
+export default function ShareButton({ cityName, citySlug, placeName, placeSlug, frame, boundary, bbox, yourPoints, grid, submissionCount, score }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const filesRef = useRef(null);
 
-  const shareUrl = citySlug ? `${BASE_URL}/${citySlug}` : BASE_URL;
-  const text = `Where is downtown ${cityName}? I mapped what I think counts. See how it compares:`;
+  // placeName/placeSlug are set for a neighbourhood; downtown leaves them out.
+  const shareUrl = citySlug ? `${BASE_URL}/${citySlug}${placeSlug ? `/${placeSlug}` : ''}` : BASE_URL;
+  const text = placeName
+    ? `Where is ${placeName}, ${cityName}? I mapped what I think counts. See how it compares:`
+    : `Where is downtown ${cityName}? I mapped what I think counts. See how it compares:`;
   const links = {
     x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`,
     bluesky: `https://bsky.app/intent/compose?text=${encodeURIComponent(`${text} ${shareUrl}`)}`,
@@ -42,8 +45,8 @@ export default function ShareButton({ cityName, citySlug, boundary, bbox, yourPo
 
   async function buildFiles() {
     if (filesRef.current) return filesRef.current;
-    const canvas = await renderShareCard({ cityName, boundary, bbox, yourPoints, grid, submissionCount, score });
-    const file = await canvasToFile(canvas, `${cityName}-downtown.png`);
+    const canvas = await renderShareCard({ cityName, boundary, bbox, frame, yourPoints, grid, submissionCount, score, placeName });
+    const file = await canvasToFile(canvas, `${cityName}-${placeSlug || 'downtown'}.png`);
     filesRef.current = [file];
     return filesRef.current;
   }
@@ -81,7 +84,7 @@ export default function ShareButton({ cityName, citySlug, boundary, bbox, yourPo
     return withImages(async (files) => {
       if (navigator.canShare?.({ files })) {
         try {
-          await navigator.share({ files, title: `${cityName}'s downtown, defined`, text });
+          await navigator.share({ files, title: placeName ? `${placeName}, ${cityName}, defined` : `${cityName}'s downtown, defined`, text });
         } catch (err) {
           if (err?.name !== 'AbortError') throw err;
         }

@@ -41,8 +41,9 @@ export default function PrivacyPage() {
                 own.
               </p>
               <p>
-                The &ldquo;Where is Downtown?&rdquo; tool stores the area you draw so it can be
-                added to the heatmap. Your drawing is saved against a one-way, salted hash of
+                The &ldquo;Define the Neighbourhoods&rdquo; tool stores each area you draw (downtown
+                or a neighbourhood, and the name of any neighbourhood you add) so it can be added
+                to the heatmap. Your drawing is saved against a one-way, salted hash of
                 a randomly generated browser identifier, so you can come back and update your
                 submission, and a separate salted hash of your IP address, which is used to limit
                 spam. Your raw IP address is never stored, and nothing about
@@ -106,14 +107,14 @@ export default function PrivacyPage() {
                 I don&rsquo;t sell your personal information. The data described above passes
                 through the third-party services the site runs on, mainly Google for advertising and
                 Vercel for hosting and analytics, each with its own privacy policy. Anonymous,
-                aggregated data, like the downtown heatmap, is shown publicly on the site.
+                aggregated data, like the downtown and neighbourhood heatmaps, is shown publicly on the site.
               </p>
             </Section>
 
             <Section title="Your choices">
               <p>
                 You can block or delete cookies in your browser settings, and use the opt-out links
-                above for personalized ads. With cookies blocked, the downtown tool won&rsquo;t remember that
+                above for personalized ads. With cookies blocked, the neighbourhoods tool won&rsquo;t remember that
                 you&rsquo;ve already submitted.
               </p>
             </Section>

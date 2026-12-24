@@ -18,7 +18,7 @@ const PAGES = [
   { key: 'building-age', href: '/building-age', label: 'Building Age' },
   { key: 'transform-toronto', href: '/transform-toronto', label: 'Transform Toronto' },
   { key: 'council-boards', href: '/council-boards', label: 'Council Appointments' },
-  { key: 'downtown-definer', href: '/downtown-definer', label: 'Where is Downtown?' },
+  { key: 'downtown-definer', href: '/downtown-definer', label: 'Define the Neighbourhoods' },
   { key: 'where-would-you-live', href: '/where-would-you-live', label: 'Where Would You Live?' },
   { key: 'next-subway-line', href: '/next-subway-line', label: 'Next Subway Line' },
   { key: 'video-counter', href: '/video-counter', label: 'Video Counter' },

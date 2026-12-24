@@ -5,6 +5,7 @@ import {
   intersect,
   booleanPointInPolygon,
   area as turfArea,
+  bboxPolygon as turfBboxPolygon,
 } from '@turf/turf';
 import {
   CELL_SIZE_METERS,
@@ -143,6 +144,9 @@ function minAreaRectAngle(points) {
 // 75k cell cap, and RLE-encoded counts: { params, rle } instead of
 // { params, counts })
 export const HEATMAP_ALGO_VERSION = 5;
+// Same idea for neighbourhood grids (buildPlaceCompactGrid), versioned apart
+// so a change to one never invalidates the other's stored grids.
+export const PLACE_ALGO_VERSION = 1;
 
 // The city's own frame: a local meter projection plus the rotation that aligns
 // with the boundary's minimum-area bounding rectangle, and the extent in that
@@ -203,6 +207,77 @@ export function buildGridSkeleton(boundary, bbox) {
     }
   }
   return { params, counts };
+}
+
+// Skeleton for a neighbourhood grid: a north-up box (`window`, [minLng, minLat,
+// maxLng, maxLat]) with hexes of `cellMeters` spacing, cells outside the city
+// boundary marked -1. Same { params, counts } shape as the city-wide grid, so
+// the client expands both with expandCompactGrid.
+export function buildWindowSkeleton(boundary, window, cellMeters) {
+  const [minLng, minLat, maxLng, maxLat] = window;
+  const lng0 = (minLng + maxLng) / 2;
+  const lat0 = (minLat + maxLat) / 2;
+  const proj = makeLocalProjector(lng0, lat0);
+  const [x1, y1] = proj.toXY(minLng, minLat);
+  const [x2, y2] = proj.toXY(maxLng, maxLat);
+  const r = cellMeters / Math.sqrt(3);
+  const nx = Math.ceil((x2 - x1) / hexColSpacing(r)) + 1;
+  const ny = Math.ceil((y2 - y1) / hexRowSpacing(r)) + 1;
+  const params = { lng0, lat0, angle: 0, r, rMinX: x1, rMinY: y1, nx, ny };
+
+  const boundaryFeature = { type: 'Feature', properties: {}, geometry: boundary };
+  const counts = new Array(nx * ny).fill(-1);
+  for (let iy = 0; iy < ny; iy++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const [hx, hy] = hexCenterXY(r, x1, y1, ix, iy);
+      if (booleanPointInPolygon(proj.toLngLat(hx, hy), boundaryFeature)) counts[iy * nx + ix] = 0;
+    }
+  }
+  return { params, counts };
+}
+
+// Full build of a neighbourhood's compact grid from all its drawings.
+export function buildPlaceCompactGrid(boundary, window, cellMeters, clippedPolygons) {
+  const { params, counts } = buildWindowSkeleton(boundary, window, cellMeters);
+  countInto(params, counts, clippedPolygons);
+  return { params, rle: encodeRLE(counts) };
+}
+
+// A drawing clipped to the city boundary and then to the place's box, or null
+// if nothing is left. Cells outside the box don't exist on that place's grid.
+export function clipPolygonToPlace(points, boundary, window) {
+  const clipped = clipPolygonToBoundary(points, boundary);
+  if (!clipped) return null;
+  try {
+    const box = turfBboxPolygon(window);
+    const inBox = intersect(featureCollection([turfFeature(clipped), box]));
+    if (!inBox || !inBox.geometry || turfArea(inBox) <= 0) return null;
+    return inBox.geometry;
+  } catch (error) {
+    console.error('Error clipping polygon to place box:', error);
+    return null;
+  }
+}
+
+// Adds one vote per drawing to every inside cell whose center it covers.
+function countInto(params, counts, clippedPolygons) {
+  const submissions = clippedPolygons.map((geometry) => ({
+    feature: { type: 'Feature', properties: {}, geometry },
+    bbox: geometryBbox(geometry),
+  }));
+  const cosA = Math.cos(params.angle), sinA = Math.sin(params.angle);
+  const proj = makeLocalProjector(params.lng0, params.lat0);
+  for (let i = 0; i < counts.length; i++) {
+    if (counts[i] < 0) continue;
+    const center = cellCenterFromIndex(params, i, cosA, sinA, proj);
+    let count = 0;
+    for (const s of submissions) {
+      const bb = s.bbox;
+      if (center[0] < bb[0] || center[0] > bb[2] || center[1] < bb[1] || center[1] > bb[3]) continue;
+      if (booleanPointInPolygon(center, s.feature)) count++;
+    }
+    counts[i] = count;
+  }
 }
 
 // Full build of the compact grid { params, counts } from the boundary + all

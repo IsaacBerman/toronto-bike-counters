@@ -937,3 +937,50 @@ input[type='range']:not(.ff-root *):focus-visible {
 .dd-ad:has(ins.adsbygoogle[data-ad-status='unfilled']) {
   display: none;
 }
+
+/* Neighbourhood names on the "All neighbourhoods" map. Plain map text, not
+   chrome: ink with a paper halo so it reads over any area colour. */
+.dd-region-label {
+  background: none;
+  border: none;
+}
+.dd-region-label span {
+  display: block;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff;
+  pointer-events: none;
+}
+/* Downtown's name sits just above its dashed outline's northern edge. */
+.dd-region-label-downtown span {
+  transform: translate(-50%, -125%);
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+
+/* The neighbourhood pop-up inside the "Where is …?" heading: a span with the
+   same Mac OS pop-up face as .dd-select, at the heading's size, sized to the
+   current name. It opens PlacePicker's searchable list. */
+.dd-title-select {
+  position: relative;
+  display: inline-block;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  line-height: 1.1;
+  /* Sized by the heading text, not the shared 30px / 36px control height. */
+  height: auto;
+  padding: 0.04em 2.6rem 0.1em 0.3em;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.dd-title-select:focus-within {
+  outline: 1px dotted var(--ink);
+  outline-offset: 3px;
+}

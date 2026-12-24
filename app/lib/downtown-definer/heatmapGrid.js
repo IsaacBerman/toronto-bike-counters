@@ -20,6 +20,41 @@ export const METERS_PER_DEG_LAT = 111320;
 export const CELL_SIZE_METERS = 200;
 export const MAX_CELLS = 100000;
 
+// Neighbourhood grids ("Define the Neighbourhoods") cover a fixed box around one
+// place instead of the whole city, so their cells can be much finer: as small
+// as the box allows under PLACE_MAX_CELLS, never below PLACE_MIN_CELL_METERS.
+export const PLACE_MAX_CELLS = 15000;
+export const PLACE_MIN_CELL_METERS = 40;
+export const PLACE_MAX_CELL_METERS = 200;
+
+// Hex spacing (meters) for a place box [minLng, minLat, maxLng, maxLat].
+export function placeCellMeters(window) {
+  const [minLng, minLat, maxLng, maxLat] = window;
+  const lat0 = (minLat + maxLat) / 2;
+  const w = (maxLng - minLng) * Math.cos(lat0 * DEG) * METERS_PER_DEG_LAT;
+  const h = (maxLat - minLat) * METERS_PER_DEG_LAT;
+  // One flat-top hex of spacing s covers (sqrt(3)/2)·s² square meters.
+  const s = Math.sqrt((w * h) / ((Math.sqrt(3) / 2) * PLACE_MAX_CELLS));
+  return Math.round(Math.min(PLACE_MAX_CELL_METERS, Math.max(PLACE_MIN_CELL_METERS, s)));
+}
+
+// A box of `halfMeters` around [lng, lat], trimmed to the city's bbox.
+export function placeWindowAround([lng, lat], halfMeters, cityBbox) {
+  const dLat = halfMeters / METERS_PER_DEG_LAT;
+  const dLng = halfMeters / (Math.cos(lat * DEG) * METERS_PER_DEG_LAT);
+  let box = [lng - dLng, lat - dLat, lng + dLng, lat + dLat];
+  if (cityBbox) {
+    box = [
+      Math.max(box[0], cityBbox[0]),
+      Math.max(box[1], cityBbox[1]),
+      Math.min(box[2], cityBbox[2]),
+      Math.min(box[3], cityBbox[3]),
+    ];
+    if (box[0] >= box[2] || box[1] >= box[3]) box = [lng - dLng, lat - dLat, lng + dLng, lat + dLat];
+  }
+  return box.map((n) => Math.round(n * 1e6) / 1e6);
+}
+
 // Run-length encoding for the counts array, as flat [value, runLength, ...]
 // pairs. Grids are dominated by long runs of -1 (outside the city) and 0 (no
 // votes), so this shrinks the stored blob and wire payload several-fold —

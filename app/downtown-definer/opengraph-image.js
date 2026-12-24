@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { OgBrand, ogFonts, OG_FONT } from '../components/og-card';
 
-export const alt = 'Where is Downtown? map tool';
+export const alt = 'Define the Neighbourhoods map tool';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -24,7 +24,7 @@ export default async function OgImage() {
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ fontSize: '104px', fontWeight: 800, color: '#16150f', lineHeight: 1, letterSpacing: '-0.03em' }}>
-            Where is Downtown?
+            Define the Neighbourhoods
           </div>
         </div>
 

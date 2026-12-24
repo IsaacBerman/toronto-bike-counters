@@ -343,9 +343,15 @@ export async function createCanvas(W, H) {
 
 // Single share image. With a user polygon it renders two panels side by side
 // (My downtown | Everyone's downtown); without one it renders just the heatmap.
-export async function renderShareCard({ cityName, boundary, bbox, yourPoints, grid, submissionCount, score }) {
+// `placeName` swaps "downtown" for a neighbourhood ("My Leslieville"), and
+// `frame` ([minLng, minLat, maxLng, maxLat]) frames the panels on that
+// neighbourhood instead of the whole city.
+export async function renderShareCard({ cityName, boundary, bbox, frame, yourPoints, grid, submissionCount, score, placeName }) {
+  const noun = placeName || 'downtown';
   const hasYours = yourPoints && yourPoints.length >= 3;
-  const yourLabel = score != null ? `My downtown · Score: ${score}` : 'My downtown';
+  const yourLabel = score != null ? `My ${noun} · Score: ${score}` : `My ${noun}`;
+  const everyoneLabel = `Everyone's ${noun}`;
+  const panelBbox = frame || bbox;
   const W = hasYours ? 1680 : 1080;
   const H = hasYours ? 1000 : 1080;
   const { canvas, ctx } = await createCanvas(W, H);
@@ -356,25 +362,25 @@ export async function renderShareCard({ cityName, boundary, bbox, yourPoints, gr
   if (hasYours) {
     const panelW = (W - MARGIN * 2 - GAP) / 2;
     await drawPanel(ctx, { x: MARGIN, y: panelTop, w: panelW, h: panelH }, {
-      bbox,
+      bbox: panelBbox,
       boundary,
       points: yourPoints,
       label: yourLabel,
       labelColor: ACCENT,
     });
     await drawPanel(ctx, { x: MARGIN + panelW + GAP, y: panelTop, w: panelW, h: panelH }, {
-      bbox,
+      bbox: panelBbox,
       boundary,
       grid,
-      label: "Everyone's downtown",
+      label: everyoneLabel,
       labelColor: INK,
     });
   } else {
     await drawPanel(ctx, { x: MARGIN, y: panelTop, w: W - MARGIN * 2, h: panelH }, {
-      bbox,
+      bbox: panelBbox,
       boundary,
       grid,
-      label: "Everyone's downtown",
+      label: everyoneLabel,
       labelColor: INK,
     });
   }
@@ -383,9 +389,9 @@ export async function renderShareCard({ cityName, boundary, bbox, yourPoints, gr
     ctx,
     W,
     H,
-    'Where is downtown?',
+    `Where is ${noun}?`,
     cityName,
-    `Based on ${submissionCount} definition${submissionCount === 1 ? '' : 's'}`
+    `Based on ${submissionCount} drawing${submissionCount === 1 ? '' : 's'}`
   );
 
   return canvas;

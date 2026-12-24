@@ -19,6 +19,83 @@ async function ensureLabelColumn(pool) {
   await pool.query('ALTER TABLE cities ADD COLUMN IF NOT EXISTS label TEXT');
 }
 
+// Moves one neighbourhood's drawings into another (same or another city's
+// place), skipping people who drew both, then deletes the source and drops the
+// target's cached grid so the next view rebuilds it from the merged drawings.
+// The source's key and aliases become aliases of the target, so typing the old
+// name later finds the target.
+async function mergePlaceInto(pool, fromPlace, toPlace) {
+  const moved = await pool.query(
+    `UPDATE place_submissions s SET place_id = $1
+     WHERE s.place_id = $2
+       AND NOT EXISTS (SELECT 1 FROM place_submissions t WHERE t.place_id = $1 AND t.submitter_hash = s.submitter_hash)`,
+    [toPlace.id, fromPlace.id]
+  );
+  await pool.query(
+    `UPDATE places SET aliases = (
+       SELECT ARRAY(SELECT DISTINCT unnest(aliases || $2::text[]) EXCEPT SELECT match_key FROM places WHERE id = $1)
+     ) WHERE id = $1`,
+    [toPlace.id, [fromPlace.match_key, ...(fromPlace.aliases || [])]]
+  );
+  await pool.query('DELETE FROM places WHERE id = $1', [fromPlace.id]);
+  await pool.query('DELETE FROM place_heatmap_cache WHERE place_id = $1', [toPlace.id]);
+  return moved.rowCount;
+}
+
+// A city merge carries its neighbourhoods along: a place the target already
+// has (same match key) is merged into it, the rest move over (renamed slug
+// if it clashes). Their grids are dropped, since they were built against the
+// source city's boundary.
+async function mergeCityPlaces(pool, fromCity, toCity) {
+  const result = { placesMerged: 0, placesMoved: 0 };
+  const exists = await pool.query("SELECT to_regclass('places') AS t");
+  if (!exists.rows[0].t) return result;
+  const fromPlaces = await pool.query('SELECT * FROM places WHERE city_id = $1', [fromCity.id]);
+  for (const place of fromPlaces.rows) {
+    const target = await pool.query(
+      'SELECT * FROM places WHERE city_id = $1 AND (match_key = $2 OR $2 = ANY(aliases)) LIMIT 1',
+      [toCity.id, place.match_key]
+    );
+    if (target.rows[0]) {
+      await mergePlaceInto(pool, place, target.rows[0]);
+      result.placesMerged++;
+      continue;
+    }
+    for (let n = 1; n < 10; n++) {
+      const slug = n === 1 ? place.slug : `${place.slug}-${n}`;
+      const clash = await pool.query('SELECT 1 FROM places WHERE city_id = $1 AND slug = $2', [toCity.id, slug]);
+      if (clash.rows.length) continue;
+      await pool.query('UPDATE places SET city_id = $1, slug = $2 WHERE id = $3', [toCity.id, slug, place.id]);
+      result.placesMoved++;
+      break;
+    }
+  }
+  await pool.query(
+    'DELETE FROM place_heatmap_cache WHERE place_id IN (SELECT id FROM places WHERE city_id = $1)',
+    [toCity.id]
+  );
+  return result;
+}
+
+// Neighbourhoods worth a look: everything visitors added, anything hidden or
+// pending, and every place with drawings.
+async function loadPlaces(pool) {
+  const exists = await pool.query("SELECT to_regclass('places') AS t");
+  if (!exists.rows[0].t) return [];
+  const { rows } = await pool.query(
+    `SELECT p.id, c.slug AS city_slug, p.slug, p.name, p.kind, p.status, p.aliases, p.created_at,
+       COUNT(s.id)::int AS drawings
+     FROM places p
+     JOIN cities c ON c.id = p.city_id
+     LEFT JOIN place_submissions s ON s.place_id = p.id
+     GROUP BY p.id, c.slug
+     HAVING p.kind = 'user' OR p.status <> 'visible' OR COUNT(s.id) > 0
+     ORDER BY (p.status = 'pending') DESC, COUNT(s.id) DESC, p.created_at DESC
+     LIMIT 500`
+  );
+  return rows;
+}
+
 export async function GET() {
   const pool = makePool();
   try {
@@ -69,7 +146,12 @@ export async function GET() {
     const ingest = await getIngestHealth(25).catch((error) => ({
       error: String(error.message || error),
     }));
+    const places = await loadPlaces(pool).catch((error) => {
+      console.error('Loading places failed:', error);
+      return [];
+    });
     return NextResponse.json({
+      places,
       cities: cities.rows,
       stats: {
         database_mb: mb(s.db_bytes),
@@ -92,6 +174,49 @@ export async function POST(request) {
   const body = await request.json().catch(() => ({}));
   const pool = makePool();
   try {
+    if (body.action === 'place-status') {
+      if (!body.id || !['visible', 'pending', 'hidden'].includes(body.status)) {
+        return NextResponse.json({ error: 'id and status required' }, { status: 400 });
+      }
+      const { rows } = await pool.query('UPDATE places SET status = $1 WHERE id = $2 RETURNING slug, status', [body.status, body.id]);
+      if (!rows.length) return NextResponse.json({ error: 'place not found' }, { status: 404 });
+      return NextResponse.json({ ok: true, ...rows[0] });
+    }
+
+    if (body.action === 'place-rename') {
+      const name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : '';
+      if (!body.id || !name) return NextResponse.json({ error: 'id and name required' }, { status: 400 });
+      const { rows } = await pool.query('UPDATE places SET name = $1 WHERE id = $2 RETURNING slug, name', [name, body.id]);
+      if (!rows.length) return NextResponse.json({ error: 'place not found' }, { status: 404 });
+      return NextResponse.json({ ok: true, ...rows[0] });
+    }
+
+    if (body.action === 'place-merge') {
+      const { from, to } = body; // place ids; `to` may be given as "<city>/<slug>"
+      const fromRow = await pool.query('SELECT * FROM places WHERE id = $1', [from]);
+      if (!fromRow.rows[0]) return NextResponse.json({ error: 'source place not found' }, { status: 404 });
+      let toRow;
+      if (typeof to === 'string' && to.includes('/')) {
+        const [citySlug, placeSlug] = to.split('/');
+        toRow = await pool.query(
+          'SELECT p.* FROM places p JOIN cities c ON c.id = p.city_id WHERE c.slug = $1 AND p.slug = $2',
+          [citySlug, placeSlug]
+        );
+      } else {
+        toRow = await pool.query('SELECT * FROM places WHERE id = $1', [to]);
+      }
+      if (!toRow.rows[0]) return NextResponse.json({ error: 'target place not found' }, { status: 404 });
+      if (toRow.rows[0].id === fromRow.rows[0].id) return NextResponse.json({ error: 'same place' }, { status: 400 });
+      const moved = await mergePlaceInto(pool, fromRow.rows[0], toRow.rows[0]);
+      return NextResponse.json({ ok: true, moved, into: toRow.rows[0].slug });
+    }
+
+    if (body.action === 'place-delete') {
+      const { rows } = await pool.query('DELETE FROM places WHERE id = $1 RETURNING slug', [body.id]);
+      if (!rows.length) return NextResponse.json({ error: 'place not found' }, { status: 404 });
+      return NextResponse.json({ ok: true, deleted: rows[0].slug });
+    }
+
     if (body.action === 'edit') {
       if (!body.slug) return NextResponse.json({ error: 'slug required' }, { status: 400 });
       await ensureLabelColumn(pool);
@@ -217,9 +342,18 @@ export async function POST(request) {
         console.error('Merging subway lines failed:', error);
       }
 
+      // Neighbourhoods move too, or the delete below would cascade them away.
+      let places = { placesMerged: 0, placesMoved: 0 };
+      try {
+        places = await mergeCityPlaces(pool, fromCity, toCity);
+      } catch (error) {
+        console.error('Merging neighbourhoods failed:', error);
+      }
+
       await pool.query('DELETE FROM cities WHERE id = $1', [fromCity.id]);
       return NextResponse.json({
         ok: true,
+        ...places,
         moved: moved.rowCount,
         movedLive: live.moved,
         zonesRehomed: live.rehomed,

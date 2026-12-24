@@ -3,19 +3,19 @@ import DowntownDefinerApp from '../components/downtown-definer/DowntownDefinerAp
 import TilePreconnect from '../components/downtown-definer/TilePreconnect';
 
 export const metadata = {
-  title: 'Where is Downtown?',
-  description: 'Map tool for drawing your definition of downtown, aggregated into a heatmap of all submissions.',
+  title: 'Define the Neighbourhoods',
+  description: 'Map tool for drawing where you think downtown and each neighbourhood of a city are, aggregated into heatmaps of everyone’s drawings.',
   openGraph: {
-    title: 'Where is Downtown? — Observing the City',
-    description: 'Map tool for drawing your definition of downtown, aggregated into a heatmap of all submissions.',
+    title: 'Define the Neighbourhoods — Observing the City',
+    description: 'Map tool for drawing where you think downtown and each neighbourhood of a city are, aggregated into heatmaps of everyone’s drawings.',
     url: 'https://www.observingthecity.ca/downtown-definer',
     siteName: 'Observing the City',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Where is Downtown? — Observing the City',
-    description: 'Map tool for drawing your definition of downtown, aggregated into a heatmap of all submissions.',
+    title: 'Define the Neighbourhoods — Observing the City',
+    description: 'Map tool for drawing where you think downtown and each neighbourhood of a city are, aggregated into heatmaps of everyone’s drawings.',
   },
 };
 

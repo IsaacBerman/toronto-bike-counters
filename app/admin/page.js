@@ -115,6 +115,117 @@ function IngestPanel({ ingest, cell }) {
   );
 }
 
+// Neighbourhoods ("Define the Neighbourhoods"): what visitors added, what's
+// pending or hidden, and every place with drawings. Hide takes a place out of
+// the dropdown (its link stops working too); merge folds a duplicate into the
+// right one and remembers the old name as an alias.
+function PlacesPanel({ places, busy, act, cell }) {
+  const [filter, setFilter] = useState('');
+  const [names, setNames] = useState({});
+  const [targets, setTargets] = useState({});
+  const f = filter.trim().toLowerCase();
+  const shown = f
+    ? places.filter((p) => p.city_slug.includes(f) || p.name.toLowerCase().includes(f) || p.slug.includes(f))
+    : places;
+  const pending = places.filter((p) => p.status === 'pending').length;
+
+  return (
+    <div className="dd-panel" style={{ padding: '14px', marginBottom: '18px' }}>
+      <p className="dd-kicker" style={{ marginBottom: '8px' }}>
+        Neighbourhoods · {places.length} listed · {pending} pending
+      </p>
+      <input
+        className="dd-input"
+        placeholder="Filter neighbourhoods…"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        style={{ width: '100%', maxWidth: '360px', marginBottom: '10px' }}
+      />
+      <div style={{ overflowX: 'auto', maxHeight: '480px', overflowY: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>
+              {['City', 'Name', 'Slug', 'Kind', 'Status', 'Drawings', 'Merge into (city/slug)', ''].map((h) => (
+                <th key={h} style={{ ...cell, fontWeight: 700 }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((p) => (
+              <tr key={p.id}>
+                <td style={{ ...cell, fontFamily: 'monospace', color: 'var(--ink-2)' }}>{p.city_slug}</td>
+                <td style={cell}>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <input
+                      className="dd-input"
+                      style={{ fontSize: '13px', padding: '4px 8px', width: '170px' }}
+                      value={names[p.id] ?? p.name}
+                      onChange={(e) => setNames((n) => ({ ...n, [p.id]: e.target.value }))}
+                    />
+                    {names[p.id] != null && names[p.id] !== p.name && (
+                      <button className="dd-btn dd-btn-primary" disabled={busy} onClick={() => act({ action: 'place-rename', id: p.id, name: names[p.id] })}>
+                        Save
+                      </button>
+                    )}
+                  </div>
+                  {p.aliases?.length > 0 && (
+                    <div style={{ fontSize: '11px', color: 'var(--ink-3)', marginTop: '2px' }}>also: {p.aliases.join(', ')}</div>
+                  )}
+                </td>
+                <td style={{ ...cell, fontFamily: 'monospace', color: 'var(--ink-2)' }}>
+                  <a href={`/downtown-definer/${p.city_slug}/${p.slug}`} target="_blank" rel="noreferrer">{p.slug}</a>
+                </td>
+                <td style={cell}>{p.kind}</td>
+                <td style={{ ...cell, color: p.status === 'visible' ? 'var(--ink)' : 'var(--accent)' }}>{p.status}</td>
+                <td style={cell}>{p.drawings}</td>
+                <td style={cell}>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <input
+                      className="dd-input"
+                      style={{ fontSize: '13px', padding: '4px 8px', width: '170px' }}
+                      placeholder={`${p.city_slug}/…`}
+                      value={targets[p.id] ?? ''}
+                      onChange={(e) => setTargets((t) => ({ ...t, [p.id]: e.target.value }))}
+                    />
+                    <button
+                      className="dd-btn dd-btn-ghost"
+                      disabled={busy || !(targets[p.id] || '').includes('/')}
+                      onClick={() => act({ action: 'place-merge', from: p.id, to: targets[p.id].trim() }, `Merge "${p.name}" into ${targets[p.id]}?`)}
+                    >
+                      Merge
+                    </button>
+                  </div>
+                </td>
+                <td style={cell}>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    {p.status !== 'visible' && (
+                      <button className="dd-btn dd-btn-ghost" disabled={busy} onClick={() => act({ action: 'place-status', id: p.id, status: 'visible' })}>
+                        Show
+                      </button>
+                    )}
+                    {p.status !== 'hidden' && (
+                      <button className="dd-btn dd-btn-ghost" disabled={busy} onClick={() => act({ action: 'place-status', id: p.id, status: 'hidden' })}>
+                        Hide
+                      </button>
+                    )}
+                    <button
+                      className="dd-btn dd-btn-ghost"
+                      disabled={busy}
+                      onClick={() => act({ action: 'place-delete', id: p.id }, `Delete "${p.name}" and its ${p.drawings} drawing(s)? This cannot be undone.`)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 // Table columns that can be sorted, in display order.
 const SORT_COLUMNS = [
   { key: 'name', label: 'Name (stored)', value: (c) => c.name || '' },
@@ -202,7 +313,7 @@ export default function AdminPage() {
           Admin
         </h1>
         <p style={{ color: 'var(--ink-2)', fontSize: '14px', marginBottom: '20px' }}>
-          Where is Downtown — cities & submissions · slow-zone ingest health
+          Define the Neighbourhoods — cities, neighbourhoods & submissions · slow-zone ingest health
         </p>
 
         {error && <p style={{ color: 'var(--accent)' }}>{error}</p>}
@@ -219,6 +330,8 @@ export default function AdminPage() {
             </div>
 
             <IngestPanel ingest={data.ingest} cell={cell} />
+
+            <PlacesPanel places={data.places || []} busy={busy} act={act} cell={cell} />
 
             <div className="dd-panel" style={{ padding: '14px', marginBottom: '18px' }}>
               <p className="dd-kicker" style={{ marginBottom: '8px' }}>Merge (moves submissions from all three tools, deletes source)</p>

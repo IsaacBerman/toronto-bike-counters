@@ -12,8 +12,16 @@ import { addRailLines } from '../../lib/railLines/layer';
 //   - 'static': one fixed polygon to display (`polygon`)
 //   - 'choropleth': a pre-colored GeoJSON grid (`grid`, features carry properties.color)
 // With `slug`, the city's rail lines (if it has a file) are drawn underneath.
+//   - 'regions': the "All neighbourhoods" map (`regions`, from allPlaces.js): a
+//     coloured image of which neighbourhood each spot belongs to, with names
 // In any mode, `outline` (a list of [lat, lng] rings) draws the visitor's own
-// shapes as a blue line on top, e.g. their answer over everyone's heatmap.
+// shapes as a blue line on top, e.g. their answer over everyone's heatmap, and
+// `reference` (a GeoJSON geometry) draws a dashed dark line, e.g. a city's
+// official boundary for a neighbourhood.
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
 // Fit the map to a [minLng, minLat, maxLng, maxLat] frame, but only once the
 // container actually has a size. Two maps initialising together (the results
 // view) can call fitBounds while flex layout hasn't settled and the container is
@@ -25,7 +33,7 @@ function fitToFrame(map, frame, attempt = 0) {
   map.fitBounds([[minLat, minLng], [maxLat, maxLng]]);
 }
 
-export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
+export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, reference, regions, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
   const mapRef = useRef(null);
   const leafletMapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -35,6 +43,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
   const choroplethLayerRef = useRef(null);
   const outlineLayerRef = useRef(null);
   const outlineRendererRef = useRef(null);
+  const referenceLayerRef = useRef(null);
   const zoneLayerRef = useRef(null);
   const resizeObserverRef = useRef(null);
   const bboxRef = useRef(bbox);
@@ -253,6 +262,115 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
     group.addTo(map);
     outlineLayerRef.current = group;
   }, [outline, mapReady]);
+
+  // Reference line (an official boundary): dashed and dark so it never reads as
+  // the visitor's own blue outline. In the outline pane, above the heatmap.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = leafletMapRef.current;
+    if (!L || !map) return;
+    if (referenceLayerRef.current) {
+      referenceLayerRef.current.remove();
+      referenceLayerRef.current = null;
+    }
+    if (!reference) return;
+    const style = { pane: 'outline', renderer: outlineRendererRef.current, fill: false, interactive: false };
+    const group = L.layerGroup([
+      L.geoJSON(reference, { ...style, style: { color: '#ffffff', weight: 4.5, opacity: 0.9, fill: false } }),
+      L.geoJSON(reference, { ...style, style: { color: '#16150f', weight: 2, dashArray: '6 5', fill: false } }),
+    ]).addTo(map);
+    referenceLayerRef.current = group;
+  }, [reference, mapReady]);
+
+  // "All neighbourhoods": the coloured areas as one image (a lattice with a
+  // pixel per spot, smoothed by the browser when scaled), names on top, and a
+  // tooltip saying whose area a spot is. Names that would overlap at the
+  // current zoom are dropped, biggest areas first, so the map stays legible
+  // zoomed out and fills in as you zoom.
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = leafletMapRef.current;
+    if (!L || !map || mode !== 'regions' || !regions) return undefined;
+
+    const overlay = L.imageOverlay(regions.image, regions.bounds, { opacity: 0.55, interactive: false }).addTo(map);
+    // Downtown: a dashed outline over the coloured neighbourhoods.
+    const downtown = regions.downtown;
+    const downtownLine = downtown
+      ? L.polygon(downtown.loops, {
+          color: '#16150f',
+          weight: 2,
+          dashArray: '6 5',
+          fill: false,
+          interactive: false,
+        }).addTo(map)
+      : null;
+    const labelLayer = L.layerGroup().addTo(map);
+    const tooltip = L.tooltip({ sticky: true, direction: 'top', offset: [0, -4], opacity: 1 });
+
+    function placeLabels() {
+      labelLayer.clearLayers();
+      const taken = [];
+      // Downtown's name first, on its outline's northern edge, so it's never
+      // the one dropped.
+      if (downtown) {
+        const pt = map.latLngToContainerPoint(downtown.labelAt);
+        const w = 'Downtown'.length * 6.6 + 10;
+        taken.push([pt.x - w / 2, pt.y - 27, pt.x + w / 2, pt.y - 9]);
+        L.marker(downtown.labelAt, {
+          icon: L.divIcon({ className: 'dd-region-label dd-region-label-downtown', html: '<span>Downtown</span>', iconSize: null }),
+          interactive: false,
+          keyboard: false,
+        }).addTo(labelLayer);
+      }
+      for (const label of regions.labels) {
+        const pt = map.latLngToContainerPoint(label.latlng);
+        const w = label.name.length * 6.6 + 10;
+        const box = [pt.x - w / 2, pt.y - 9, pt.x + w / 2, pt.y + 9];
+        if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+        taken.push(box);
+        L.marker(label.latlng, {
+          icon: L.divIcon({ className: 'dd-region-label', html: `<span>${escapeHtml(label.name)}</span>`, iconSize: null }),
+          interactive: false,
+          keyboard: false,
+        }).addTo(labelLayer);
+      }
+    }
+    placeLabels();
+    map.on('zoomend', placeLabels);
+
+    function showAt(e) {
+      const hit = regions.at(e.latlng.lat, e.latlng.lng);
+      const inDowntown = !!downtown?.inside(e.latlng.lat, e.latlng.lng);
+      if (!hit && !inDowntown) {
+        if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
+        return;
+      }
+      tooltip.setContent(
+        hit
+          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${inDowntown ? ' · downtown' : ''}`
+          : '<strong>Downtown</strong> · no neighbourhood has a majority here'
+      );
+      tooltip.setLatLng(e.latlng);
+      if (!map.hasLayer(tooltip)) tooltip.addTo(map);
+    }
+    function hide() {
+      if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
+    }
+    map.on('mousemove', showAt);
+    map.on('click', showAt); // a tap on phones
+    map.on('mouseout', hide);
+
+    return () => {
+      map.off('zoomend', placeLabels);
+      map.off('mousemove', showAt);
+      map.off('click', showAt);
+      map.off('mouseout', hide);
+      hide();
+      overlay.remove();
+      downtownLine?.remove();
+      labelLayer.remove();
+    };
+  }, [mode, regions, mapReady]);
 
   // Coarse zone layer: the handful of big squares people pick from ("which part
   // of town do you live in?") and select in the results. Drawn as real polygons

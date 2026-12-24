@@ -15,8 +15,36 @@ const TABLES = {
   transit: 'transit_line_submissions',
 };
 
+// Downtown and every neighbourhood count together for "Define the
+// Neighbourhoods": a city where people draw lots of neighbourhoods is as
+// worth indexing as one with lots of downtowns.
+async function topDowntownSlugs() {
+  try {
+    const { rows } = await getPool().query(
+      `SELECT c.slug FROM cities c
+       JOIN (
+         SELECT city_id FROM submissions
+         UNION ALL
+         SELECT p.city_id FROM place_submissions ps JOIN places p ON p.id = ps.place_id
+       ) s ON s.city_id = c.id
+       GROUP BY c.slug
+       ORDER BY COUNT(*) DESC, c.slug
+       LIMIT $1`,
+      [INDEXED_CITY_LIMIT]
+    );
+    return rows.map((r) => r.slug);
+  } catch {
+    // Neighbourhood tables not created yet: downtown drawings alone.
+    return null;
+  }
+}
+
 const topSlugs = unstable_cache(
   async (tool) => {
+    if (tool === 'downtown') {
+      const slugs = await topDowntownSlugs();
+      if (slugs) return slugs;
+    }
     const { rows } = await getPool().query(
       `SELECT c.slug FROM cities c
        JOIN ${TABLES[tool]} s ON s.city_id = c.id

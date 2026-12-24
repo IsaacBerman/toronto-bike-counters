@@ -10,7 +10,7 @@ import Link from 'next/link';
 // didn't say what the tools were, and full ones took a second row above the
 // map. Names match the site header's menu.
 const TOOLS = [
-  { key: 'downtown', path: '/downtown-definer', label: 'Where is Downtown?' },
+  { key: 'downtown', path: '/downtown-definer', label: 'Define the Neighbourhoods' },
   { key: 'live', path: '/where-would-you-live', label: 'Where Would You Live?' },
   { key: 'subway', path: '/next-subway-line', label: 'Next Subway Line' },
 ];
