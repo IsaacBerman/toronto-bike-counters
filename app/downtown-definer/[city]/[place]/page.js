@@ -3,6 +3,7 @@ import DowntownDefinerApp from '../../../components/downtown-definer/DowntownDef
 import TilePreconnect from '../../../components/downtown-definer/TilePreconnect';
 import { cityRobots } from '../../../lib/topCities';
 import { getPlaceMeta, INDEX_MIN_DRAWINGS } from '../../../lib/downtown-definer/placeMeta';
+import { ALL_URL_SLUG } from '../../../lib/downtown-definer/placeNames';
 
 function prettify(slug) {
   return decodeURIComponent(slug)
@@ -15,6 +16,24 @@ function prettify(slug) {
 export async function generateMetadata({ params }) {
   const { city, place } = await params;
   const cityName = prettify(city);
+  if (place === ALL_URL_SLUG) {
+    const title = `All neighbourhoods in ${cityName}`;
+    const description = `One map of ${cityName}'s neighbourhoods, each drawn where most people put it.`;
+    const cityRobot = await cityRobots('downtown', city);
+    return {
+      title,
+      description,
+      robots: cityRobot || undefined,
+      openGraph: {
+        title: `${title} — Observing the City`,
+        description,
+        url: `https://www.observingthecity.ca/downtown-definer/${city}/${ALL_URL_SLUG}`,
+        siteName: 'Observing the City',
+        type: 'website',
+      },
+      twitter: { card: 'summary_large_image', title: `${title} — Observing the City`, description },
+    };
+  }
   const meta = await getPlaceMeta(city, decodeURIComponent(place));
   const name = meta?.name || prettify(place);
   // Indexable only in the most-used cities, and only once enough people have

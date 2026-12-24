@@ -54,6 +54,9 @@ export function slugifyPlace(raw) {
 }
 
 export const DOWNTOWN_SLUG = 'downtown';
+// The URL segment for the All neighbourhoods map (/downtown-definer/<city>/all),
+// so no neighbourhood can take it.
+export const ALL_URL_SLUG = 'all';
 
 // "Downtown", "Downtown Core" and "Downtown <this city>" all mean the
 // original downtown map, never a second place with the same meaning.
@@ -109,5 +112,6 @@ export function placeNameError(raw, cityName) {
   if (!/\p{L}/u.test(name)) return 'Type a name.';
   if (isDowntownName(name, cityName)) return null; // handled as downtown
   if (isBlockedPlaceName(name)) return "That name can't be added.";
+  if (slugifyPlace(name) === ALL_URL_SLUG) return "That name can't be added.";
   return null;
 }

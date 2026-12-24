@@ -16,6 +16,7 @@ import {
   isDowntownName,
   DOWNTOWN_SLUG,
   PLACE_NAME_MAX,
+  ALL_URL_SLUG,
 } from '../../lib/downtown-definer/placeNames';
 import PlacePicker from './PlacePicker';
 import { computeAllPlaces, renderAllPlacesImage, placesForAll, allPlacesAvailable, downtownOutline } from '../../lib/downtown-definer/allPlaces';
@@ -250,7 +251,8 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
     if (typeof window === 'undefined') return;
     let path = BASE_PATH;
     if (citySlug) path += `/${citySlug}`;
-    if (citySlug && slug && slug !== DOWNTOWN_SLUG && slug !== ALL && slug !== ADD) path += `/${encodeURIComponent(slug)}`;
+    if (citySlug && slug === ALL) path += `/${ALL_URL_SLUG}`;
+    else if (citySlug && slug && slug !== DOWNTOWN_SLUG && slug !== ADD) path += `/${encodeURIComponent(slug)}`;
     window.history.replaceState(null, '', path);
   }
 
@@ -351,6 +353,21 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
       return;
     }
 
+    // A link to the All neighbourhoods map.
+    let allTooSoon = false;
+    if (wantedPlace === ALL_URL_SLUG) {
+      if (allPlacesAvailable(list)) {
+        setPlaces(list);
+        setMine(mineNow);
+        setPlaceSlug(ALL);
+        setPhase('all');
+        updateUrl(city.slug, ALL);
+        return;
+      }
+      wantedPlace = null;
+      allTooSoon = true;
+    }
+
     // A link to a neighbourhood that isn't in the list yet (pending, or added
     // after the cached list was made).
     let target = wantedPlace && list.some((p) => p.slug === wantedPlace) ? wantedPlace : null;
@@ -382,6 +399,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
     setMine(mineNow);
     openPlace(target || DOWNTOWN_SLUG, 'draw', mineNow, list);
     if (wantedPlace && !target) setNotice("That neighbourhood isn't on the list, so here's downtown.");
+    if (allTooSoon) setNotice('The All neighbourhoods map needs a few more neighbourhoods drawn in this city first.');
 
     // First visit to a city: fetch its starting neighbourhood list in the
     // background and merge it in without moving the visitor.
@@ -474,7 +492,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
     if (value === ALL) {
       setPlaceSlug(ALL);
       setPhase('all');
-      updateUrl(selectedCity.slug, null);
+      updateUrl(selectedCity.slug, ALL);
       return;
     }
     openPlace(value, 'flip');
