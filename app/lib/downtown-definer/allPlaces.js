@@ -584,3 +584,89 @@ export function downtownOutline(places) {
     },
   };
 }
+
+// Outlines traced along the lattice (or hex grid) come out as staircases.
+// For drawing, smooth a closed loop of [lat, lng]: take the midpoint of each
+// edge (turns stairs into diagonals), drop points within about a cell of a
+// straight line (Douglas-Peucker), then round the corners (two Chaikin
+// passes). The traced loop itself stays as is for labels and hit tests.
+export function smoothOutlineLoop(loop) {
+  if (!loop || loop.length < 4) return loop;
+  const [lat0, lng0] = loop[0];
+  const kx = Math.cos(lat0 * DEG) * METERS_PER_DEG_LAT;
+  const ky = METERS_PER_DEG_LAT;
+  const pts = loop.map(([lat, lng]) => [(lng - lng0) * kx, (lat - lat0) * ky]);
+  const n = pts.length;
+
+  const lengths = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    lengths.push(Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const step = [...lengths].sort((a, b) => a - b)[Math.floor(n / 2)] || 1;
+
+  let mids = pts.map((a, i) => {
+    const b = pts[(i + 1) % n];
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  });
+
+  // Douglas-Peucker on the closed loop: split it at the point farthest from
+  // the first, simplify each half.
+  const tolerance = step * 1.2;
+  const distToSegment = (p, a, b) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  };
+  const simplify = (line) => {
+    const keep = new Uint8Array(line.length);
+    keep[0] = keep[line.length - 1] = 1;
+    const stack = [[0, line.length - 1]];
+    while (stack.length) {
+      const [s, e] = stack.pop();
+      let far = -1;
+      let farD = tolerance;
+      for (let i = s + 1; i < e; i++) {
+        const d = distToSegment(line[i], line[s], line[e]);
+        if (d > farD) {
+          farD = d;
+          far = i;
+        }
+      }
+      if (far >= 0) {
+        keep[far] = 1;
+        stack.push([s, far], [far, e]);
+      }
+    }
+    return line.filter((_, i) => keep[i]);
+  };
+  let split = 0;
+  let splitD = -1;
+  for (let i = 1; i < mids.length; i++) {
+    const d = Math.hypot(mids[i][0] - mids[0][0], mids[i][1] - mids[0][1]);
+    if (d > splitD) {
+      splitD = d;
+      split = i;
+    }
+  }
+  const simplified = [
+    ...simplify(mids.slice(0, split + 1)).slice(0, -1),
+    ...simplify([...mids.slice(split), mids[0]]).slice(0, -1),
+  ];
+  if (simplified.length >= 4) mids = simplified;
+
+  for (let pass = 0; pass < 2; pass++) {
+    const out = [];
+    for (let i = 0; i < mids.length; i++) {
+      const a = mids[i];
+      const b = mids[(i + 1) % mids.length];
+      out.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]]);
+      out.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+    }
+    mids = out;
+  }
+  return mids.map(([x, y]) => [lat0 + y / ky, lng0 + x / kx]);
+}

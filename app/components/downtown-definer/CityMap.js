@@ -6,6 +6,7 @@ import { buildDrawLayer } from './drawLayer';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { addRailLines } from '../../lib/railLines/layer';
 import { DOWNTOWN_SLUG } from '../../lib/downtown-definer/placeNames';
+import { smoothOutlineLoop } from '../../lib/downtown-definer/allPlaces';
 
 // Dashed outlines on the All neighbourhoods map (Downtown, then umbrella
 // neighbourhoods), each with its name in the same colour. Dark shades that
@@ -314,7 +315,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
     });
     const outlineLayer = L.layerGroup().addTo(map);
     for (const o of outlines) {
-      L.polygon(o.loops, { color: o.color, weight: 2.5, dashArray: '6 5', fill: false, interactive: false }).addTo(outlineLayer);
+      L.polygon(o.loops.map(smoothOutlineLoop), { color: o.color, weight: 2.5, dashArray: '6 5', fill: false, interactive: false }).addTo(outlineLayer);
     }
     const labelLayer = L.layerGroup().addTo(map);
     const tooltip = L.tooltip({ sticky: true, direction: 'top', offset: [0, -4], opacity: 1 });
