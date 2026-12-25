@@ -24,8 +24,10 @@ export const ALL_MIN_PLACES = 3;
 const NEAR_METERS = 150;
 // Nesting (see computeAllPlaces): a neighbourhood is inside another when this
 // share of its majority area lies within the other's, and the other becomes a
-// dashed outline once the neighbourhoods inside it cover this share of it.
+// dashed outline once UMBRELLA_MIN_CHILDREN neighbourhoods sit inside it, or
+// once at least two do and they cover UMBRELLA_COVER of it.
 const CHILD_INSIDE = 0.7;
+const UMBRELLA_MIN_CHILDREN = 3;
 const UMBRELLA_COVER = 0.5;
 // Ground no neighbourhood has a majority on still goes to the one with the
 // highest share there, if that's at least this and at least
@@ -180,8 +182,10 @@ export function computeAllPlaces(places, cityBbox) {
   // Nesting. A neighbourhood is inside another when most of its majority
   // area (CHILD_INSIDE) lies within the other's and it's the smaller of the
   // two. A neighbourhood becomes an umbrella, drawn as a dashed outline like
-  // Downtown, once the neighbourhoods inside it cover at least UMBRELLA_COVER
-  // of it; until then it stays a coloured area around them.
+  // Downtown, once UMBRELLA_MIN_CHILDREN neighbourhoods sit inside it (a big
+  // region like West End can't wait for its parts to fill it), or once two or
+  // more do and they cover UMBRELLA_COVER of it. One neighbourhood inside
+  // another never makes it an umbrella; it stays a coloured area around it.
   const children = grids.map(() => []);
   for (const [key, n] of overlap) {
     const a = Math.floor(key / G);
@@ -202,7 +206,12 @@ export function computeAllPlaces(places, cityBbox) {
       }
     }
   }
-  const umbrella = grids.map((_, k) => area[k] > 0 && covered[k] / area[k] >= UMBRELLA_COVER);
+  const umbrella = grids.map(
+    (_, k) =>
+      area[k] > 0 &&
+      (children[k].length >= UMBRELLA_MIN_CHILDREN ||
+        (children[k].length >= 2 && covered[k] / area[k] >= UMBRELLA_COVER))
+  );
 
   // Pass 2: each spot goes to the SMALLEST non-umbrella neighbourhood with a
   // majority there, so a neighbourhood inside another always shows, and the
