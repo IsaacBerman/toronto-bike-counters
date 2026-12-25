@@ -1035,15 +1035,14 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                   <button className="dd-btn dd-btn-primary" onClick={() => openPlace(nextToDraw.slug, 'draw')}>
                     Next: draw {nounFor(nextToDraw)} →
                   </button>
-                  {allAvailable ? (
+                  {allAvailable && (
                     <button className="dd-btn dd-btn-ghost" onClick={() => onSelect(ALL)}>
                       View All Neighbourhoods
                     </button>
-                  ) : (
-                    <button className="dd-btn dd-btn-ghost" onClick={() => onSelect(ADD)}>
-                      Add a neighbourhood
-                    </button>
                   )}
+                  <button className="dd-btn dd-btn-ghost" onClick={() => onSelect(ADD)}>
+                    Add a neighbourhood
+                  </button>
                 </div>
               )}
 
