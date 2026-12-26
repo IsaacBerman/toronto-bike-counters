@@ -443,7 +443,7 @@ function latticeOutline(mask, nx, ny) {
 const SHARE_ALPHA_MIN = 0.3;
 const SHADE_LIGHT = 0.5;
 const SHADE_MID = 0.6;
-const SHADE_DARK = 0.25;
+const SHADE_DARK = 0.12;
 export function renderAllPlacesImage(result) {
   const { nx, ny, winner, colors, share } = result;
   const canvas = document.createElement('canvas');
