@@ -857,7 +857,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h2 className="dd-title text-lg" style={{ color: 'var(--ink)' }}>
                   {isDowntownPlace && !newPlaceName
-                    ? <>Draw your &ldquo;downtown&rdquo; for {selectedCity.name}</>
+                    ? <>Draw your definition of &ldquo;downtown&rdquo; for {selectedCity.name}</>
                     : <>Draw {drawingName}, {selectedCity.name}</>}
                 </h2>
                 <div className="flex items-center gap-3">
@@ -936,7 +936,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
               {!results.yourPoints && (
                 <div className="flex items-center gap-3 flex-wrap">
                   <button className="dd-btn dd-btn-primary" onClick={() => openPlace(place.slug, 'draw')}>
-                    Draw your {nounFor(place)}
+                    Draw your definition of {nounFor(place)}
                   </button>
                   <span className="text-sm" style={{ color: 'var(--ink-3)' }}>
                     See how yours compares.
@@ -1072,7 +1072,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
               </p>
               {!mine[place.slug] && (
                 <button className="dd-btn dd-btn-primary" onClick={() => openPlace(place.slug, 'draw')}>
-                  Draw your {nounFor(place)}
+                  Draw your definition of {nounFor(place)}
                 </button>
               )}
             </div>
