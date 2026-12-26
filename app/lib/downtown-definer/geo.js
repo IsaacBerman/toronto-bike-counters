@@ -146,7 +146,9 @@ function minAreaRectAngle(points) {
 export const HEATMAP_ALGO_VERSION = 5;
 // Same idea for neighbourhood grids (buildPlaceCompactGrid), versioned apart
 // so a change to one never invalidates the other's stored grids.
-export const PLACE_ALGO_VERSION = 1;
+// (2 = boxes grown to fit every drawing, see placeWindow.js: rebuilding every
+// grid once re-clips drawings that were cut off by the old boxes.)
+export const PLACE_ALGO_VERSION = 2;
 
 // The city's own frame: a local meter projection plus the rotation that aligns
 // with the boundary's minimum-area bounding rectangle, and the extent in that

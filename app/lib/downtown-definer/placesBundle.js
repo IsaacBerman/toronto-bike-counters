@@ -8,6 +8,7 @@ import {
   getSeedRun,
 } from './places-db.js';
 import { DOWNTOWN_SLUG } from './placeNames.js';
+import { fitPlaceWindow } from './placeWindow.js';
 
 // Everything the neighbourhoods page needs for one city in one payload:
 // downtown plus every visible neighbourhood, each with its compact grid. The
@@ -30,21 +31,25 @@ function placeEntry(place, grid) {
 
 // A place's grid from its cache, rebuilt from the drawings when the cache is
 // missing or out of date (the count no longer matches, or the algorithm
-// changed). Places nobody has drawn have no grid.
+// changed). A rebuild first grows the place's box to fit every drawing (see
+// placeWindow.js), so no heatmap is cut off. Places nobody has drawn have no
+// grid. Returns { place, grid }, the place with its current box.
 async function placeGrid(city, place, cache) {
-  if (!place.count) return null;
+  if (!place.count) return { place, grid: null };
   if (cache && cache.submission_count === place.count && cache.algo_version === PLACE_ALGO_VERSION && cache.counts?.params) {
-    return cache.counts;
+    return { place, grid: cache.counts };
   }
+  const fitted = await fitPlaceWindow(city, place);
   const polygons = await getClippedPolygonsForPlace(place.id);
-  const compact = buildPlaceCompactGrid(city.boundary, place.grid_window, place.cell_m, polygons);
+  const compact = buildPlaceCompactGrid(city.boundary, fitted.grid_window, fitted.cell_m, polygons);
   await savePlaceHeatmapCache(place.id, polygons.length, PLACE_ALGO_VERSION, compact);
-  return compact;
+  return { place: fitted, grid: compact };
 }
 
 export async function onePlacePayload(city, place) {
   const caches = await getPlaceHeatmapCaches([place.id]);
-  return placeEntry(place, await placeGrid(city, place, caches.get(place.id)));
+  const built = await placeGrid(city, place, caches.get(place.id));
+  return placeEntry(built.place, built.grid);
 }
 
 // Per-instance cache of whole bundles, reused while no place's count changed.
@@ -69,7 +74,8 @@ export async function buildPlacesBundle(city) {
   const caches = await getPlaceHeatmapCaches(drawn.map((p) => p.id));
   const entries = [];
   for (const place of places) {
-    entries.push(placeEntry(place, await placeGrid(city, place, caches.get(place.id))));
+    const built = await placeGrid(city, place, caches.get(place.id));
+    entries.push(placeEntry(built.place, built.grid));
   }
 
   const payload = {

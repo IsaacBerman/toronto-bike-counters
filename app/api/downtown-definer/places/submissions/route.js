@@ -18,6 +18,7 @@ import {
   PLACE_ALGO_VERSION,
 } from '../../../../lib/downtown-definer/geo';
 import { placeCellMeters, placeWindowAround, METERS_PER_DEG_LAT, DEG } from '../../../../lib/downtown-definer/heatmapGrid';
+import { fitPlaceWindow } from '../../../../lib/downtown-definer/placeWindow';
 import {
   matchKey,
   slugifyPlace,
@@ -150,6 +151,9 @@ export async function POST(request) {
     }
   }
 
+  // Grow the place's box first if this drawing reaches past it, so it isn't
+  // cut off (this re-clips the earlier drawings and drops the cached grid).
+  place = await fitPlaceWindow(city, place, pointsToPolygonGeometry(points));
   const clipped = clipPolygonToPlace(points, city.boundary, place.grid_window);
   if (!clipped) {
     return NextResponse.json(
