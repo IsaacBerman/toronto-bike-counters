@@ -437,7 +437,13 @@ function latticeOutline(mask, nx, ny) {
 // neighbourhood's agreed core reads darker than its contested edges. The fade
 // accelerates as agreement drops (an ease-out curve): 100% to 80% barely
 // changes, 80% to 60% fades more, and below that it falls away quickly.
+// The colour itself shifts too, on the same curve: a light tint of the area's
+// colour (mixed SHADE_LIGHT with white) where few agree, the colour itself at
+// SHADE_MID, and a deeper shade (mixed SHADE_DARK with black) where all agree.
 const SHARE_ALPHA_MIN = 0.3;
+const SHADE_LIGHT = 0.5;
+const SHADE_MID = 0.6;
+const SHADE_DARK = 0.25;
 export function renderAllPlacesImage(result) {
   const { nx, ny, winner, colors, share } = result;
   const canvas = document.createElement('canvas');
@@ -452,11 +458,14 @@ export function renderAllPlacesImage(result) {
     const k = winner[p];
     if (k < 0 || !rgb[k]) continue;
     const o = p * 4;
-    image.data[o] = rgb[k][0];
-    image.data[o + 1] = rgb[k][1];
-    image.data[o + 2] = rgb[k][2];
     const t = Math.max(0, Math.min(1, (share[p] - 33) / 67));
     const eased = 1 - (1 - t) * (1 - t);
+    const light = eased < SHADE_MID ? SHADE_LIGHT * (1 - eased / SHADE_MID) : 0;
+    const dark = eased > SHADE_MID ? (SHADE_DARK * (eased - SHADE_MID)) / (1 - SHADE_MID) : 0;
+    for (let c = 0; c < 3; c++) {
+      const v = rgb[k][c];
+      image.data[o + c] = Math.round((v + (255 - v) * light) * (1 - dark));
+    }
     image.data[o + 3] = Math.round(255 * (SHARE_ALPHA_MIN + (1 - SHARE_ALPHA_MIN) * eased));
   }
   ctx.putImageData(image, 0, 0);
