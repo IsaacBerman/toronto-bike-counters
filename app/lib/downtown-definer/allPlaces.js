@@ -218,9 +218,6 @@ export function computeAllPlaces(places, cityBbox) {
   // bigger one fills the ground around it.
   const winner = new Int16Array(N).fill(-1);
   const share = new Uint8Array(N);
-  // How sure the share is, given how many people drew the winner: the lower
-  // bound of its 95% Wilson interval, in percent (see wilsonLower).
-  const confidence = new Uint8Array(N);
   for (let p = 0; p < N; p++) {
     let best = -1;
     for (let x = start[p]; x < start[p + 1]; x++) {
@@ -231,7 +228,6 @@ export function computeAllPlaces(places, cityBbox) {
     if (best >= 0) {
       winner[p] = who[best];
       share[p] = pct[best];
-      confidence[p] = wilsonLower(pct[best], grids[who[best]].place.count);
     } else if (start[p] === start[p + 1]) {
       // Nobody has a majority here: the highest minority share, if any, and
       // the smaller neighbourhood on a tie.
@@ -244,7 +240,6 @@ export function computeAllPlaces(places, cityBbox) {
       if (bw >= 0) {
         winner[p] = weakWho[bw];
         share[p] = weakPct[bw];
-        confidence[p] = wilsonLower(weakPct[bw], grids[weakWho[bw]].place.count);
       }
     }
   }
@@ -373,7 +368,6 @@ export function computeAllPlaces(places, cityBbox) {
     bounds: [[minLat, minLng], [maxLat, maxLng]],
     winner,
     share,
-    confidence,
     colors: colorOf.map((c) => (c >= 0 ? REGION_COLORS[c] : null)),
     names: grids.map((g) => g.place.name),
     slugs: grids.map((g) => g.place.slug),
@@ -438,18 +432,14 @@ function latticeOutline(mask, nx, ny) {
 }
 
 // The coloured areas as an image the size of the lattice, for an image overlay.
-// Each spot is as solid as we can be sure of its agreement: the Wilson lower
-// bound (confidence) rises with the share AND with how many people drew the
-// neighbourhood, so one person's drawing (100% of 1) reads as tentative while
-// 18 of 19 people agreeing reads as settled. It runs from faint at
-// CONFIDENCE_FAINT to full strength at CONFIDENCE_FULL, on an ease-out curve so
-// the fade accelerates: the top barely changes, the bottom falls away quickly.
-// Nothing goes below SHARE_ALPHA_MIN, so a lone drawing never disappears.
+// Each spot is as solid as its share: a third of the drawings (the lowest
+// that shows, FALLBACK_SHARE) is faint, every drawing is full strength, so a
+// neighbourhood's agreed core reads darker than its contested edges. The fade
+// accelerates as agreement drops (an ease-out curve): 100% to 80% barely
+// changes, 80% to 60% fades more, and below that it falls away quickly.
 const SHARE_ALPHA_MIN = 0.3;
-const CONFIDENCE_FAINT = 10;
-const CONFIDENCE_FULL = 80;
 export function renderAllPlacesImage(result) {
-  const { nx, ny, winner, colors, confidence } = result;
+  const { nx, ny, winner, colors, share } = result;
   const canvas = document.createElement('canvas');
   canvas.width = nx;
   canvas.height = ny;
@@ -465,7 +455,7 @@ export function renderAllPlacesImage(result) {
     image.data[o] = rgb[k][0];
     image.data[o + 1] = rgb[k][1];
     image.data[o + 2] = rgb[k][2];
-    const t = Math.max(0, Math.min(1, (confidence[p] - CONFIDENCE_FAINT) / (CONFIDENCE_FULL - CONFIDENCE_FAINT)));
+    const t = Math.max(0, Math.min(1, (share[p] - 33) / 67));
     const eased = 1 - (1 - t) * (1 - t);
     image.data[o + 3] = Math.round(255 * (SHARE_ALPHA_MIN + (1 - SHARE_ALPHA_MIN) * eased));
   }
@@ -682,16 +672,4 @@ export function smoothOutlineLoop(loop) {
     mids = out;
   }
   return mids.map(([x, y]) => [lat0 + y / ky, lng0 + x / kx]);
-}
-
-// The lower bound of the 95% Wilson score interval for `pct` percent of `n`
-// people, in percent: a cautious estimate of the true agreement that's low
-// when few people drew (100% of 1 gives 21, 100% of 28 gives 88).
-function wilsonLower(pct, n) {
-  if (!n) return 0;
-  const z = 1.96;
-  const p = pct / 100;
-  const z2n = (z * z) / n;
-  const lower = (p + z2n / 2 - z * Math.sqrt((p * (1 - p)) / n + z2n / (4 * n))) / (1 + z2n);
-  return Math.max(0, Math.round(lower * 100));
 }
