@@ -13,6 +13,55 @@ import { smoothOutlineLoop } from '../../lib/downtown-definer/allPlaces';
 // none of the area fills (REGION_COLORS) use, so an outline's name never
 // reads as the name of a coloured area next to it.
 const OUTLINE_COLORS = ['#8b1a4f', '#00626b', '#5b3a00', '#26357a'];
+// Outlines whose lines come within this of each other count as touching, so
+// they get different colours.
+const OUTLINE_NEAR_METERS = 1500;
+
+// Sets o.color on each outline so that touching outlines differ: greedy, the
+// most-connected first, each taking the first colour none of its coloured
+// neighbours has (or, past four mutual neighbours, the one fewest of them use).
+function colourOutlines(outlines) {
+  const pts = outlines.map((o) => {
+    const all = o.loops.flat();
+    const step = Math.max(1, Math.floor(all.length / 400));
+    return all.filter((_, i) => i % step === 0);
+  });
+  const lat0 = pts.flat()[0]?.[0] || 0;
+  const mLat = 111320;
+  const mLng = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  const near2 = OUTLINE_NEAR_METERS * OUTLINE_NEAR_METERS;
+  const touches = (a, b) => {
+    for (const p of pts[a]) {
+      for (const q of pts[b]) {
+        const dy = (p[0] - q[0]) * mLat;
+        const dx = (p[1] - q[1]) * mLng;
+        if (dx * dx + dy * dy < near2) return true;
+      }
+    }
+    return false;
+  };
+  const nbrs = outlines.map(() => []);
+  for (let a = 0; a < outlines.length; a++) {
+    for (let b = a + 1; b < outlines.length; b++) {
+      if (touches(a, b)) {
+        nbrs[a].push(b);
+        nbrs[b].push(a);
+      }
+    }
+  }
+  const order = outlines.map((_, i) => i).sort((a, b) => nbrs[b].length - nbrs[a].length || a - b);
+  const colour = new Array(outlines.length).fill(-1);
+  for (const i of order) {
+    const uses = OUTLINE_COLORS.map(() => 0);
+    for (const n of nbrs[i]) if (colour[n] >= 0) uses[colour[n]]++;
+    let best = 0;
+    for (let c = 1; c < uses.length; c++) if (uses[c] < uses[best]) best = c;
+    colour[i] = best;
+  }
+  outlines.forEach((o, i) => {
+    o.color = OUTLINE_COLORS[colour[i]];
+  });
+}
 
 // A single reusable Leaflet map for DowntownDefiner. It always shows the
 // city boundary, and layers one more thing on top depending on `mode`:
@@ -310,9 +359,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       ...(downtown ? [{ name: 'Downtown', slug: DOWNTOWN_SLUG, loops: downtown.loops, labelAt: downtown.labelAt }] : []),
       ...(regions.outlines || []),
     ];
-    outlines.forEach((o, i) => {
-      o.color = OUTLINE_COLORS[i % OUTLINE_COLORS.length];
-    });
+    colourOutlines(outlines);
     const outlineLayer = L.layerGroup().addTo(map);
     for (const o of outlines) {
       L.polygon(o.loops.map(smoothOutlineLoop), { color: o.color, weight: 2.5, dashArray: '6 5', fill: false, interactive: false }).addTo(outlineLayer);
