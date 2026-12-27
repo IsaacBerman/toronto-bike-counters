@@ -28,14 +28,16 @@ export const PLACE_MIN_CELL_METERS = 40;
 export const PLACE_MAX_CELL_METERS = 200;
 
 // Hex spacing (meters) for a place box [minLng, minLat, maxLng, maxLat].
-export function placeCellMeters(window, maxCells = PLACE_MAX_CELLS) {
+// A box grown to fit its drawings passes maxCellMeters = Infinity: on a big
+// area the hexes just get bigger.
+export function placeCellMeters(window, maxCells = PLACE_MAX_CELLS, maxCellMeters = PLACE_MAX_CELL_METERS) {
   const [minLng, minLat, maxLng, maxLat] = window;
   const lat0 = (minLat + maxLat) / 2;
   const w = (maxLng - minLng) * Math.cos(lat0 * DEG) * METERS_PER_DEG_LAT;
   const h = (maxLat - minLat) * METERS_PER_DEG_LAT;
   // One flat-top hex of spacing s covers (sqrt(3)/2)·s² square meters.
   const s = Math.sqrt((w * h) / ((Math.sqrt(3) / 2) * maxCells));
-  return Math.round(Math.min(PLACE_MAX_CELL_METERS, Math.max(PLACE_MIN_CELL_METERS, s)));
+  return Math.round(Math.min(maxCellMeters, Math.max(PLACE_MIN_CELL_METERS, s)));
 }
 
 // A box of `halfMeters` around [lng, lat], trimmed to the city's bbox.
