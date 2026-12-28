@@ -131,8 +131,14 @@ export function traceRings(ctx, project, rings) {
   }
 }
 
+// Clipped to the panel: when the panel is framed on one neighbourhood, the
+// city boundary runs far outside it, and the even-odd fill (and the outline)
+// would otherwise wash over the neighbouring panel.
 export function drawBoundaryMask(ctx, m, rect, boundary) {
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(rect.x, rect.y, rect.w, rect.h);
+  ctx.clip();
   ctx.beginPath();
   ctx.rect(rect.x, rect.y, rect.w, rect.h);
   for (const rings of polygonRings(boundary)) {
@@ -147,7 +153,6 @@ export function drawBoundaryMask(ctx, m, rect, boundary) {
   }
   ctx.fillStyle = 'rgba(243, 242, 236, 0.72)';
   ctx.fill('evenodd');
-  ctx.restore();
 
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.5;
@@ -155,6 +160,7 @@ export function drawBoundaryMask(ctx, m, rect, boundary) {
     traceRings(ctx, m.project, rings);
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 function drawUserPolygon(ctx, m, rect, points) {
