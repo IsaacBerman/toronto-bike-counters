@@ -78,7 +78,9 @@ async function mergeCityPlaces(pool, fromCity, toCity) {
 }
 
 // Neighbourhoods worth a look: everything visitors added, anything hidden or
-// pending, and every place with drawings.
+// pending, and every place with drawings. No row limit: the admin filter
+// searches only what's loaded, and a limit of 500 hid older places with one
+// drawing (Montreal's "Montreal").
 async function loadPlaces(pool) {
   const exists = await pool.query("SELECT to_regclass('places') AS t");
   if (!exists.rows[0].t) return [];
@@ -90,8 +92,7 @@ async function loadPlaces(pool) {
      LEFT JOIN place_submissions s ON s.place_id = p.id
      GROUP BY p.id, c.slug
      HAVING p.kind = 'user' OR p.status <> 'visible' OR COUNT(s.id) > 0
-     ORDER BY (p.status = 'pending') DESC, COUNT(s.id) DESC, p.created_at DESC
-     LIMIT 500`
+     ORDER BY (p.status = 'pending') DESC, COUNT(s.id) DESC, p.created_at DESC`
   );
   return rows;
 }

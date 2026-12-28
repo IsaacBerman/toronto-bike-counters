@@ -1,12 +1,36 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 
 const CLIENT = 'ca-pub-6437776129058819';
 
 // Pages that never show ads.
 const NO_ADS = ['/admin', '/plow', '/family-feud/admin'];
+
+// Pages that aren't known up front, like the 404 page, render <NoAds /> to
+// keep every ad off while they're shown. AdSense doesn't allow ads on error
+// pages.
+let suppressed = 0;
+const listeners = new Set();
+function setSuppressed(delta) {
+  suppressed += delta;
+  listeners.forEach((l) => l());
+}
+function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function useSuppressed() {
+  return useSyncExternalStore(subscribe, () => suppressed > 0, () => false);
+}
+export function NoAds() {
+  useEffect(() => {
+    setSuppressed(1);
+    return () => setSuppressed(-1);
+  }, []);
+  return null;
+}
 
 // One AdSense unit. The loader script is in app/layout.js.
 // `inline` puts it inside a page's own container, between sections, instead
@@ -28,6 +52,8 @@ function useIsPhone() {
 export default function AdSlot({ slot, format = 'auto', inline = false, skip = [], skipOnPhone = [], phoneOnly = false, label = 'Advertisement' }) {
   const pathname = usePathname() || '/';
   const isPhone = useIsPhone();
+  const noAds = useSuppressed();
+  if (noAds) return null;
   if (NO_ADS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
   if (skip.includes(pathname)) return null;
   if (phoneOnly || skipOnPhone.includes(pathname)) {
@@ -48,7 +74,9 @@ function AdUnit({ slot, format, inline, label }) {
   const placeholder = !live && process.env.NEXT_PUBLIC_AD_PLACEHOLDERS === '1';
 
   useEffect(() => {
-    if (!live) return;
+    // A <NoAds /> page mounted in the same render: its effect has already
+    // run, and this unit is about to be removed, so don't fill it.
+    if (!live || suppressed > 0) return;
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch {
