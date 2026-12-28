@@ -15,7 +15,6 @@ export const REGION_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87b
 
 const MAX_LATTICE_POINTS = 250000;
 const MIN_STEP_METERS = 30;
-const MIN_LABEL_CELLS = 12;
 // "All neighbourhoods" appears once this many places have drawings, Downtown
 // included (see allPlacesAvailable).
 export const ALL_MIN_PLACES = 3;
@@ -328,13 +327,16 @@ export function computeAllPlaces(places, cityBbox) {
 
   const labels = [];
   for (let k = 0; k < G; k++) {
-    if (size[k] < MIN_LABEL_CELLS || bestAt[k] < 0) continue;
+    if (!size[k] || bestAt[k] < 0) continue;
     const i = bestAt[k] % nx;
     const j = (bestAt[k] - i) / nx;
     labels.push({
       name: grids[k].place.name,
       slug: grids[k].place.slug,
       size: size[k],
+      // The map shows a name once its area is big enough on screen at the
+      // current zoom, so small ones (Mirvish Village) appear as you zoom in.
+      areaM2: size[k] * step * step,
       latlng: [maxLat - (j + 0.5) * dLat, minLng + (i + 0.5) * dLng],
     });
   }

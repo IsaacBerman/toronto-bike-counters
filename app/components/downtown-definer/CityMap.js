@@ -16,6 +16,10 @@ const OUTLINE_COLORS = ['#8b1a4f', '#00626b', '#5b3a00', '#26357a'];
 // Outlines whose lines come within this of each other count as touching, so
 // they get different colours.
 const OUTLINE_NEAR_METERS = 1500;
+// "All neighbourhoods": a name shows once its area covers this many square
+// pixels at the current zoom (about 17 × 17), so tiny areas appear as you zoom.
+const MIN_LABEL_PX = 300;
+const EARTH_CIRCUMFERENCE_M = 40075016.686;
 
 // Sets o.color on each outline so that touching outlines differ: greedy, the
 // most-connected first, each taking the first colour none of its coloured
@@ -409,6 +413,9 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
         }
       }
       for (const label of regions.labels) {
+        // Only once the area covers MIN_LABEL_PX square pixels at this zoom.
+        const mPerPx = (EARTH_CIRCUMFERENCE_M * Math.cos((label.latlng[0] * Math.PI) / 180)) / 2 ** (map.getZoom() + 8);
+        if (label.areaM2 / (mPerPx * mPerPx) < MIN_LABEL_PX) continue;
         const pt = map.latLngToContainerPoint(label.latlng);
         const w = label.name.length * 6.6 + 10;
         const box = [pt.x - w / 2, pt.y - 9, pt.x + w / 2, pt.y + 9];
