@@ -1,10 +1,11 @@
 // "All neighbourhoods": one map of a city coloured by which neighbourhood each
 // spot belongs to. A neighbourhood's area is the ground inside more than half
-// of its drawings (or a third, where no neighbourhood has a majority). Where several overlap, the smallest wins, so one inside
-// another (Yonge and Eglinton in Midtown) always shows; a neighbourhood mostly
-// covered by the ones inside it becomes a dashed outline instead (as Downtown
-// always is). Ground no neighbourhood has a majority on stays blank. Client-only: computed from the grids already in the
-// places bundle, so it costs no request.
+// of its drawings (or a third, where no coloured neighbourhood has a
+// majority). Where several overlap, the smallest wins, so one inside another
+// (Yonge and Eglinton in Midtown) always shows; a neighbourhood mostly covered
+// by the ones inside it becomes a dashed outline instead (as Downtown always
+// is). Ground nobody reaches a third on stays blank. Computed from the grids
+// already in the places bundle, so it costs no request.
 
 import { decodeRLE, makeLocalProjector, hexColSpacing, hexRowSpacing, hexCenterXY, rotate, DEG, METERS_PER_DEG_LAT } from './heatmapGrid.js';
 
@@ -28,8 +29,9 @@ const NEAR_METERS = 150;
 const CHILD_INSIDE = 0.7;
 const UMBRELLA_MIN_CHILDREN = 3;
 const UMBRELLA_COVER = 0.5;
-// Ground no neighbourhood has a majority on still goes to the one with the
-// highest share there, if that's at least this and at least
+// Ground no coloured neighbourhood has a majority on (dashed outlines don't
+// count, or the fallback would hardly ever apply: they cover most of a city)
+// still goes to the one with the highest share there, if that's at least this and at least
 // FALLBACK_MIN_DRAWINGS people's drawings cover it. Faint, since few agree.
 // The second rule keeps one person's shape out while a neighbourhood has only
 // two or three drawings (where one drawing is already a third or a half).
@@ -256,8 +258,6 @@ export function computeAllPlaces(places, cityBbox) {
         (children[k].length >= 2 && covered[k] / area[k] >= UMBRELLA_COVER))
   );
 
-  const umbrellas = umbrella.flatMap((u, k) => (u ? [k] : []));
-
   // Pass 2: each spot goes to the SMALLEST non-umbrella neighbourhood with a
   // majority there, so a neighbourhood inside another always shows, and the
   // bigger one fills the ground around it.
@@ -273,9 +273,9 @@ export function computeAllPlaces(places, cityBbox) {
     if (best >= 0) {
       winner[p] = who[best];
       share[p] = pct[best];
-    } else if (start[p] === start[p + 1]) {
-      // Nobody has a majority here: the highest minority share, if any, and
-      // the smaller neighbourhood on a tie.
+    } else {
+      // No coloured neighbourhood has a majority here: the highest minority
+      // share, if any, and the smaller neighbourhood on a tie.
       let bw = -1;
       for (let x = weakStart[p]; x < weakStart[p + 1]; x++) {
         const k = weakWho[x];
@@ -457,17 +457,7 @@ export function computeAllPlaces(places, cityBbox) {
         }
       }
       if (best >= 0) return [best, bestPct];
-      // Like pass 2, the fallback only applies where no neighbourhood, an
-      // umbrella included, has a majority.
-      if (weak >= 0) {
-        for (const k of umbrellas) {
-          const w = grids[k].window;
-          if (lng < w[0] || lng > w[2] || lat < w[1] || lat > w[3]) continue;
-          if (smoothCountAt(grids[k], lng, lat) / grids[k].place.count > 0.5) return null;
-        }
-        return [weak, weakPct];
-      }
-      return null;
+      return weak >= 0 ? [weak, weakPct] : null;
     },
     frame: [minLng, minLat, maxLng, maxLat],
   };
