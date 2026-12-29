@@ -36,6 +36,9 @@ const UMBRELLA_COVER = 0.5;
 // The second rule keeps one person's shape out while a neighbourhood has only
 // two or three drawings (where one drawing is already a third or a half).
 const FALLBACK_SHARE = 0.33;
+// Contested ground (see computeAllPlaces): the other neighbourhood's majority
+// must come from at least this many drawings.
+const CONTESTED_MIN_DRAWINGS = 3;
 const FALLBACK_MIN_DRAWINGS = 2;
 
 // Lattice offsets within `radius` cells, forward half only (the other half is
@@ -410,6 +413,29 @@ export function computeAllPlaces(places, cityBbox) {
     outlines.push({ name: grids[k].place.name, slug: grids[k].place.slug, loops, labelAt, inside: inK });
   }
 
+  // Contested ground: spots where another coloured neighbourhood also has a
+  // majority besides the one shown, from at least CONTESTED_MIN_DRAWINGS
+  // drawings (so one person's shape isn't a dispute), and neither sits inside
+  // the other (that's nesting). The image stripes these in the other one's
+  // colour, fainter the lower its share (the other with the highest share,
+  // if several), so a spot shows both.
+  const nested = (a, b) => children[a].includes(b) || children[b].includes(a);
+  const otherOf = new Int16Array(N).fill(-1);
+  const otherShare = new Uint8Array(N);
+  for (let p = 0; p < N; p++) {
+    const a = winner[p];
+    if (a < 0 || start[p + 1] - start[p] < 2) continue;
+    for (let x = start[p]; x < start[p + 1]; x++) {
+      const b = who[x];
+      if (b === a || umbrella[b] || nested(a, b)) continue;
+      if (Math.round((pct[x] / 100) * grids[b].place.count) < CONTESTED_MIN_DRAWINGS) continue;
+      if (otherOf[p] < 0 || pct[x] > otherShare[p]) {
+        otherOf[p] = b;
+        otherShare[p] = pct[x];
+      }
+    }
+  }
+
   return {
     nx,
     ny,
@@ -422,6 +448,10 @@ export function computeAllPlaces(places, cityBbox) {
     labels,
     outlines: outlines.map((o) => ({ name: o.name, slug: o.slug, loops: o.loops, labelAt: o.labelAt, inside: o.inside })),
     claimed: size.filter(Boolean).length,
+    otherOf,
+    otherShare,
+    // Slugs of the neighbourhoods drawn as dashed outlines.
+    umbrellaSlugs: grids.filter((_, k) => umbrella[k]).map((g) => g.place.slug),
     // Neighbourhood k's share (%) at a point, read smoothly.
     shareAt(k, lng, lat) {
       return (smoothCountAt(grids[k], lng, lat) / grids[k].place.count) * 100;
@@ -430,12 +460,14 @@ export function computeAllPlaces(places, cityBbox) {
     // drawing the edges of the areas finer than the lattice (see
     // allPlacesPixels). Only the neighbourhoods in `candidates` (indexes;
     // the renderer passes the ones that win the lattice spots around the
-    // point) take part, which keeps it fast. Returns [index, share %] or null.
+    // point) take part, which keeps it fast. Returns [index, share %, the
+    // contesting neighbourhood's index or -1, its share %] or null.
     winnerAt(lng, lat, candidates) {
       let best = -1;
       let bestPct = 0;
       let weak = -1;
       let weakPct = 0;
+      const major = []; // [k, share %, count] of every majority here
       for (const k of candidates) {
         if (umbrella[k]) continue;
         const w = grids[k].window;
@@ -444,6 +476,7 @@ export function computeAllPlaces(places, cityBbox) {
         if (c <= 0) continue;
         const s = c / grids[k].place.count;
         if (s > 0.5) {
+          major.push([k, s * 100, c]);
           if (best < 0 || area[k] < area[best]) {
             best = k;
             bestPct = s * 100;
@@ -456,8 +489,18 @@ export function computeAllPlaces(places, cityBbox) {
           }
         }
       }
-      if (best >= 0) return [best, bestPct];
-      return weak >= 0 ? [weak, weakPct] : null;
+      if (best < 0) return weak >= 0 ? [weak, weakPct, -1, 0] : null;
+      // The contest, as in otherOf above.
+      let other = -1;
+      let otherPct = 0;
+      for (const [k, sp, c] of major) {
+        if (k === best || nested(best, k) || c < CONTESTED_MIN_DRAWINGS - 0.5) continue;
+        if (other < 0 || sp > otherPct) {
+          other = k;
+          otherPct = sp;
+        }
+      }
+      return [best, bestPct, other, otherPct];
     },
     frame: [minLng, minLat, maxLng, maxLat],
   };
@@ -470,6 +513,46 @@ export function allPlacesData(result) {
   delete plain.winnerAt;
   delete plain.shareAt;
   return plain;
+}
+
+// Reads the neighbourhoods' own grids on the main thread, for the map's
+// tooltip and hover contours: every drawn neighbourhood's share at a point,
+// and the contour of a neighbourhood at a count (the edge of the hexes at
+// least that many of its drawings cover, smoothed). Grids are decoded on
+// first use and contours cached.
+export function makePlaceSampler(places) {
+  let grids = null;
+  let bySlug = null;
+  const contours = new Map();
+  const ready = () => {
+    if (grids) return;
+    grids = placesForAll(places).map(prepare);
+    bySlug = new Map(grids.map((g) => [g.place.slug, g]));
+  };
+  return {
+    // [{ name, slug, pct, count }], highest share first.
+    sharesAt(lat, lng) {
+      ready();
+      const out = [];
+      for (const g of grids) {
+        const w = g.window;
+        if (lng < w[0] || lng > w[2] || lat < w[1] || lat > w[3]) continue;
+        const c = countAt(g, lng, lat);
+        if (c > 0) out.push({ name: g.place.name, slug: g.place.slug, pct: Math.round((c / g.place.count) * 100), count: c });
+      }
+      return out.sort((a, b) => b.pct - a.pct);
+    },
+    contour(slug, minCount) {
+      ready();
+      const key = `${slug}|${minCount}`;
+      if (!contours.has(key)) {
+        const g = bySlug.get(slug);
+        const loops = g ? hexOutlineLoops(g.params, g.counts, (i) => g.counts[i] >= minCount) : [];
+        contours.set(key, loops.map(smoothOutlineLoop));
+      }
+      return contours.get(key);
+    },
+  };
 }
 
 // What the map says about a spot: the neighbourhood it's coloured as (or
@@ -549,6 +632,22 @@ const SHADE_DARK = 0.25;
 // plain lattice image (refine = false) and swaps in the refined one when it's
 // ready.
 const REFINE = 4;
+// Contested ground in the refined image: a diagonal stripe STRIPE_WIDTH fine
+// pixels wide every STRIPE_EVERY, in the other neighbourhood's colour, mixed
+// in from STRIPE_MIN_MIX (a bare majority) to STRIPE_MAX_MIX (all its
+// drawings). The stripes are part of the image, so they line up exactly
+// with the colours and scale with the map.
+const STRIPE_EVERY = 4;
+const STRIPE_WIDTH = 1;
+const STRIPE_MIN_MIX = 0.35;
+const STRIPE_MAX_MIX = 0.75;
+function stripeRGBA(rgb, otherPct, out, o) {
+  const t = Math.max(0, Math.min(1, (otherPct - 50) / 50));
+  const mix = STRIPE_MIN_MIX + (STRIPE_MAX_MIX - STRIPE_MIN_MIX) * t;
+  for (let c = 0; c < 3; c++) out[o + c] = Math.round(out[o + c] + (rgb[c] - out[o + c]) * mix);
+  out[o + 3] = Math.max(out[o + 3], Math.round(255 * (SHARE_ALPHA_MIN + (1 - SHARE_ALPHA_MIN) * mix)));
+}
+const onStripe = (fx, fy) => (fx + fy) % STRIPE_EVERY < STRIPE_WIDTH;
 function shadeRGBA(rgb, pct, out, o) {
   const t = Math.max(0, Math.min(1, (pct - 33) / 67));
   const light = t < SHADE_MID ? SHADE_LIGHT * (1 - t / SHADE_MID) : 0;
@@ -562,7 +661,7 @@ function shadeRGBA(rgb, pct, out, o) {
 // The image's pixels ({ width, height, data: RGBA }), lattice-sized when
 // refine is false. No DOM, so it runs in the worker (allPlaces.worker.js).
 export function allPlacesPixels(result, refine = true) {
-  const { nx, ny, winner, colors, share, bounds, winnerAt, shareAt } = result;
+  const { nx, ny, winner, colors, share, bounds, winnerAt, shareAt, otherOf, otherShare } = result;
   const F = refine && winnerAt ? REFINE : 1;
   const W = nx * F;
   const H = ny * F;
@@ -586,9 +685,11 @@ export function allPlacesPixels(result, refine = true) {
             const ii = i + di;
             const jj = j + dj;
             if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
-            const n = winner[jj * nx + ii];
-            if (n !== k) edge = true;
+            const q = jj * nx + ii;
+            const n = winner[q];
+            if (n !== k || otherOf[q] !== otherOf[p]) edge = true;
             if (n >= 0 && !candidates.includes(n)) candidates.push(n);
+            if (otherOf[q] >= 0 && !candidates.includes(otherOf[q])) candidates.push(otherOf[q]);
           }
         }
       }
@@ -604,7 +705,9 @@ export function allPlacesPixels(result, refine = true) {
           for (let x = 0; x < F; x++) {
             const fx = i * F + x;
             const lng = minLng + (fx + 0.5) * fLng;
-            shadeRGBA(rgb[k], shareAt(k, lng, lat), data, (fy * W + fx) * 4);
+            const o = (fy * W + fx) * 4;
+            shadeRGBA(rgb[k], shareAt(k, lng, lat), data, o);
+            if (otherOf[p] >= 0 && rgb[otherOf[p]] && onStripe(fx, fy)) stripeRGBA(rgb[otherOf[p]], otherShare[p], data, o);
           }
         }
         continue;
@@ -616,7 +719,9 @@ export function allPlacesPixels(result, refine = true) {
           const fx = i * F + x;
           const hit = winnerAt(minLng + (fx + 0.5) * fLng, lat, candidates);
           if (!hit || !rgb[hit[0]]) continue;
-          shadeRGBA(rgb[hit[0]], hit[1], data, (fy * W + fx) * 4);
+          const o = (fy * W + fx) * 4;
+          shadeRGBA(rgb[hit[0]], hit[1], data, o);
+          if (hit[2] >= 0 && rgb[hit[2]] && onStripe(fx, fy)) stripeRGBA(rgb[hit[2]], hit[3], data, o);
         }
       }
     }
@@ -624,35 +729,22 @@ export function allPlacesPixels(result, refine = true) {
   return { width: W, height: H, data };
 }
 
-// Downtown, drawn over the map as an outline rather than coloured in: it
-// overlaps the neighbourhoods inside it, so it can't take part in the
-// one-neighbourhood-per-spot contest above. The outline is the edge of the
-// spots inside more than half of the downtown drawings. Downtown's grid is the
-// city-wide one, which may be rotated, so it's read with its angle here.
-//
-// Returns { loops: [[[lat, lng], ...], ...], labelAt: [lat, lng], bounds,
-// inside(lat, lng) } or null when downtown has no drawings or no majority.
-const HEX_VERTEX_ANGLES = [0, 1, 2, 3, 4, 5].map((k) => (k * Math.PI) / 3);
-export function downtownOutline(places) {
-  const downtown = places.find((p) => p.kind === 'downtown');
-  if (!downtown?.count || !downtown.grid?.params) return null;
-  const { params } = downtown.grid;
-  const counts = downtown.grid.counts || decodeRLE(downtown.grid.rle);
-  const { r, rMinX, rMinY, nx, ny, angle = 0, lng0, lat0 } = params;
+// The outline of the hex cells passing test(index), as closed loops of
+// [lat, lng] along the hex edges. Works on rotated grids (the city-wide one).
+function hexOutlineLoops(params, counts, test) {
+  const { r, rMinX, rMinY, nx, angle = 0, lng0, lat0 } = params;
   const cosA = Math.cos(angle);
   const sinA = Math.sin(angle);
   const proj = makeLocalProjector(lng0, lat0);
-  const half = downtown.count / 2;
-  const inMajority = (i) => counts[i] > half;
 
-  // Every hex edge of the majority cells; an edge two of them share is
+  // Every hex edge of the cells that pass; an edge two of them share is
   // inside the area, so only edges seen once are the outline. Vertices are
   // keyed in the unrotated grid frame, where shared corners match exactly.
   const key = (x, y) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
   const edges = new Map();
   const points = new Map();
   for (let i = 0; i < counts.length; i++) {
-    if (!inMajority(i)) continue;
+    if (!test(i)) continue;
     const [hx, hy] = hexCenterXY(r, rMinX, rMinY, i % nx, Math.floor(i / nx));
     const corners = HEX_VERTEX_ANGLES.map((a) => {
       const x = hx + r * Math.cos(a);
@@ -669,7 +761,7 @@ export function downtownOutline(places) {
     }
   }
   const outline = [...edges.values()].filter(Boolean);
-  if (!outline.length) return null;
+  if (!outline.length) return [];
 
   // Chain the edges into closed loops.
   const from = new Map();
@@ -704,6 +796,31 @@ export function downtownOutline(places) {
     }
     loops.push(loop.map(toLatLng));
   }
+  return loops;
+}
+
+// Downtown, drawn over the map as an outline rather than coloured in: it
+// overlaps the neighbourhoods inside it, so it can't take part in the
+// one-neighbourhood-per-spot contest above. The outline is the edge of the
+// spots inside more than half of the downtown drawings. Downtown's grid is the
+// city-wide one, which may be rotated, so it's read with its angle here.
+//
+// Returns { loops: [[[lat, lng], ...], ...], labelAt: [lat, lng], bounds,
+// inside(lat, lng) } or null when downtown has no drawings or no majority.
+const HEX_VERTEX_ANGLES = [0, 1, 2, 3, 4, 5].map((k) => (k * Math.PI) / 3);
+export function downtownOutline(places) {
+  const downtown = places.find((p) => p.kind === 'downtown');
+  if (!downtown?.count || !downtown.grid?.params) return null;
+  const { params } = downtown.grid;
+  const counts = downtown.grid.counts || decodeRLE(downtown.grid.rle);
+  const { r, rMinX, rMinY, nx, ny, angle = 0, lng0, lat0 } = params;
+  const cosA = Math.cos(angle);
+  const sinA = Math.sin(angle);
+  const proj = makeLocalProjector(lng0, lat0);
+  const half = downtown.count / 2;
+  const inMajority = (i) => counts[i] > half;
+  const loops = hexOutlineLoops(params, counts, inMajority);
+  if (!loops.length) return null;
 
   let minLat = Infinity, minLng = Infinity, maxLat = -Infinity, maxLng = -Infinity;
   let labelAt = null;

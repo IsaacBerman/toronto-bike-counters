@@ -19,6 +19,9 @@ const OUTLINE_NEAR_METERS = 1500;
 // "All neighbourhoods": a name shows once its area covers this many square
 // pixels at the current zoom (about 17 × 17), so tiny areas appear as you zoom.
 const MIN_LABEL_PX = 300;
+// The tooltip lists up to two other neighbourhoods at a spot with at least
+// this share of their drawings.
+const RUNNER_UP_MIN_PCT = 33;
 // A separate loop of an outline gets its name once it is this wide on screen.
 const MIN_LOOP_LABEL_PX = 60;
 const EARTH_CIRCUMFERENCE_M = 40075016.686;
@@ -373,15 +376,22 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       ...(regions.outlines || []),
     ];
     colourOutlines(outlines);
+
     const outlineLayer = L.layerGroup().addTo(map);
+    const outlineStyle = (o) => ({ color: o.color, weight: 2.5, dashArray: '6 5', fill: false, interactive: false });
     for (const o of outlines) {
-      L.polygon(o.loops.map(smoothOutlineLoop), { color: o.color, weight: 2.5, dashArray: '6 5', fill: false, interactive: false }).addTo(outlineLayer);
+      o.polygon = L.polygon(o.loops.map(smoothOutlineLoop), outlineStyle(o)).addTo(outlineLayer);
+    }
+    // Hovering an outline's name shows all of its loops, solid and thicker.
+    function highlightOutline(o, on) {
+      o.polygon.setStyle(on ? { weight: 4.5, dashArray: null } : outlineStyle(o));
+      if (on) o.polygon.bringToFront();
     }
     const labelLayer = L.layerGroup().addTo(map);
     const tooltip = L.tooltip({ sticky: true, direction: 'top', offset: [0, -4], opacity: 1 });
 
     // A neighbourhood's name; clicking it opens that neighbourhood's heatmap.
-    function regionLabel(latlng, name, slug, extraClass = '', color = null) {
+    function regionLabel(latlng, name, slug, extraClass = '', color = null, outline = null) {
       const clickable = !!onRegionClickRef.current;
       const marker = L.marker(latlng, {
         icon: L.divIcon({
@@ -394,6 +404,10 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
         title: '',
       }).addTo(labelLayer);
       if (clickable) marker.on('click', () => onRegionClickRef.current?.(slug));
+      if (outline) {
+        marker.on('mouseover', () => highlightOutline(outline, true));
+        marker.on('mouseout', () => highlightOutline(outline, false));
+      }
     }
 
     function placeLabels() {
@@ -431,7 +445,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
             const box = [pt.x - w / 2, pt.y + top, pt.x + w / 2, pt.y + bottom];
             if (overlaps(box)) continue;
             taken.push(box);
-            regionLabel(latlng, o.name, o.slug, cls, o.color);
+            regionLabel(latlng, o.name, o.slug, cls, o.color, o);
             break;
           }
         }
@@ -451,36 +465,81 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
     placeLabels();
     map.on('zoomend', placeLabels);
 
-    function showAt(e) {
-      const hit = regionAt(regions, e.latlng.lat, e.latlng.lng);
+    // Hover (or tap) a spot: a tooltip with the neighbourhood it's coloured
+    // as, the next highest shares there, and the dashed outlines it's in, and
+    // that neighbourhood's whole contour at this spot's count (every hex at
+    // least as many of its drawings cover), like the heatmap. A click pins
+    // them until the next click.
+    const umbrellaSlugs = new Set(regions.umbrellaSlugs || []);
+    const contourLayer = L.layerGroup().addTo(map);
+    let contourKey = null;
+    let pinned = false;
+    function showContour(slug, count) {
+      const key = slug && count ? `${slug}|${count}` : null;
+      if (key === contourKey) return;
+      contourKey = key;
+      contourLayer.clearLayers();
+      if (!key || !regions.sampler) return;
+      const loops = regions.sampler.contour(slug, count);
+      if (!loops.length) return;
+      L.polygon(loops, { color: '#16150f', weight: 4.5, opacity: 0.55, fill: false, interactive: false }).addTo(contourLayer);
+      L.polygon(loops, { color: '#ffffff', weight: 2, fill: false, interactive: false }).addTo(contourLayer);
+    }
+    function showAt(latlng) {
+      const hit = regionAt(regions, latlng.lat, latlng.lng);
       const within = [...(hit?.within || [])];
-      if (downtown?.inside(e.latlng.lat, e.latlng.lng)) within.push('Downtown');
+      if (downtown?.inside(latlng.lat, latlng.lng)) within.push('Downtown');
       if (!hit?.name && !within.length) {
-        if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
-        return;
+        hide();
+        return false;
       }
+      const shares = hit?.name && regions.sampler ? regions.sampler.sharesAt(latlng.lat, latlng.lng) : [];
+      const own = shares.find((x) => x.slug === hit?.slug);
+      const next = shares
+        .filter((x) => x.slug !== hit?.slug && !umbrellaSlugs.has(x.slug) && x.pct >= RUNNER_UP_MIN_PCT)
+        .slice(0, 2);
+      const nextText = next.length ? ` · next: ${next.map((x) => `${escapeHtml(x.name)} ${x.pct}%`).join(', ')}` : '';
       const inside = within.length ? ` · in ${within.map(escapeHtml).join(', ')}` : '';
       tooltip.setContent(
         hit?.name
-          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${inside}`
+          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${nextText}${inside}`
           : `<strong>${within.map(escapeHtml).join(', ')}</strong>`
       );
-      tooltip.setLatLng(e.latlng);
+      tooltip.setLatLng(latlng);
       if (!map.hasLayer(tooltip)) tooltip.addTo(map);
+      showContour(hit?.name ? hit.slug : null, own?.count);
+      return true;
     }
     function hide() {
       if (map.hasLayer(tooltip)) map.removeLayer(tooltip);
+      showContour(null);
     }
-    map.on('mousemove', showAt);
-    map.on('click', showAt); // a tap on phones
-    map.on('mouseout', hide);
+    function onMove(e) {
+      if (!pinned) showAt(e.latlng);
+    }
+    function onClick(e) {
+      // A click while pinned lets go (and shows the new spot, unpinned).
+      if (pinned) {
+        pinned = false;
+        showAt(e.latlng);
+        return;
+      }
+      pinned = showAt(e.latlng);
+    }
+    function onOut() {
+      if (!pinned) hide();
+    }
+    map.on('mousemove', onMove);
+    map.on('click', onClick); // a tap on phones
+    map.on('mouseout', onOut);
 
     return () => {
       map.off('zoomend', placeLabels);
-      map.off('mousemove', showAt);
-      map.off('click', showAt);
-      map.off('mouseout', hide);
+      map.off('mousemove', onMove);
+      map.off('click', onClick);
+      map.off('mouseout', onOut);
       hide();
+      contourLayer.remove();
       regionsOverlayRef.current = null;
       overlay.remove();
       outlineLayer.remove();

@@ -19,7 +19,7 @@ import {
   ALL_URL_SLUG,
 } from '../../lib/downtown-definer/placeNames';
 import PlacePicker from './PlacePicker';
-import { placesForAll, allPlacesAvailable, downtownOutline } from '../../lib/downtown-definer/allPlaces';
+import { placesForAll, allPlacesAvailable, downtownOutline, makePlaceSampler } from '../../lib/downtown-definer/allPlaces';
 import { computeAllPlacesInBackground } from '../../lib/downtown-definer/allPlacesClient';
 
 const TOOL_NAME = 'Define the Neighbourhoods';
@@ -713,7 +713,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
               Math.max(result.frame[3], downtown.bounds[3]),
             ]
           : result.frame;
-        const entry = { places, key: allKey, regions: { ...result, frame, downtown }, image: result.image, refined: false };
+        const entry = { places, key: allKey, regions: { ...result, frame, downtown, sampler: makePlaceSampler(places) }, image: result.image, refined: false };
         byCity.set(allKey, entry);
         setAllRegionsState(entry);
       },
