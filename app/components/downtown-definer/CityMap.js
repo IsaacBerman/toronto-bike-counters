@@ -6,7 +6,7 @@ import { buildDrawLayer } from './drawLayer';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { addRailLines } from '../../lib/railLines/layer';
 import { DOWNTOWN_SLUG } from '../../lib/downtown-definer/placeNames';
-import { smoothOutlineLoop, regionAt } from '../../lib/downtown-definer/allPlaces';
+import { smoothOutlineLoop, regionAt, areaOutline } from '../../lib/downtown-definer/allPlaces';
 
 // Dashed outlines on the All neighbourhoods map (Downtown, then umbrella
 // neighbourhoods), each with its name in the same colour. Dark shades that
@@ -467,20 +467,18 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
 
     // Hover (or tap) a spot: a tooltip with the neighbourhood it's coloured
     // as, the next highest shares there, and the dashed outlines it's in, and
-    // that neighbourhood's whole contour at this spot's count (every hex at
-    // least as many of its drawings cover), like the heatmap. A click pins
-    // them until the next click.
+    // an outline round all the ground that neighbourhood is coloured on. A
+    // click pins them until the next click.
     const umbrellaSlugs = new Set(regions.umbrellaSlugs || []);
     const contourLayer = L.layerGroup().addTo(map);
     let contourKey = null;
     let pinned = false;
-    function showContour(slug, count) {
-      const key = slug && count ? `${slug}|${count}` : null;
-      if (key === contourKey) return;
-      contourKey = key;
+    function showContour(slug) {
+      if (slug === contourKey) return;
+      contourKey = slug;
       contourLayer.clearLayers();
-      if (!key || !regions.sampler) return;
-      const loops = regions.sampler.contour(slug, count);
+      if (!slug) return;
+      const loops = areaOutline(regions, slug);
       if (!loops.length) return;
       L.polygon(loops, { color: '#16150f', weight: 4.5, opacity: 0.55, fill: false, interactive: false }).addTo(contourLayer);
       L.polygon(loops, { color: '#ffffff', weight: 2, fill: false, interactive: false }).addTo(contourLayer);
@@ -494,7 +492,6 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
         return false;
       }
       const shares = hit?.name && regions.sampler ? regions.sampler.sharesAt(latlng.lat, latlng.lng) : [];
-      const own = shares.find((x) => x.slug === hit?.slug);
       const next = shares
         .filter((x) => x.slug !== hit?.slug && !umbrellaSlugs.has(x.slug) && x.pct >= RUNNER_UP_MIN_PCT)
         .slice(0, 2);
@@ -507,7 +504,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       );
       tooltip.setLatLng(latlng);
       if (!map.hasLayer(tooltip)) tooltip.addTo(map);
-      showContour(hit?.name ? hit.slug : null, own?.count);
+      showContour(hit?.name ? hit.slug : null);
       return true;
     }
     function hide() {

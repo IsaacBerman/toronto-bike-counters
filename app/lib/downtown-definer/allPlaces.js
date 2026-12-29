@@ -516,18 +516,13 @@ export function allPlacesData(result) {
 }
 
 // Reads the neighbourhoods' own grids on the main thread, for the map's
-// tooltip and hover contours: every drawn neighbourhood's share at a point,
-// and the contour of a neighbourhood at a count (the edge of the hexes at
-// least that many of its drawings cover, smoothed). Grids are decoded on
-// first use and contours cached.
+// tooltip: every drawn neighbourhood's share at a point. Grids are decoded
+// on first use.
 export function makePlaceSampler(places) {
   let grids = null;
-  let bySlug = null;
-  const contours = new Map();
   const ready = () => {
     if (grids) return;
     grids = placesForAll(places).map(prepare);
-    bySlug = new Map(grids.map((g) => [g.place.slug, g]));
   };
   return {
     // [{ name, slug, pct, count }], highest share first.
@@ -542,17 +537,27 @@ export function makePlaceSampler(places) {
       }
       return out.sort((a, b) => b.pct - a.pct);
     },
-    contour(slug, minCount) {
-      ready();
-      const key = `${slug}|${minCount}`;
-      if (!contours.has(key)) {
-        const g = bySlug.get(slug);
-        const loops = g ? hexOutlineLoops(g.params, g.counts, (i) => g.counts[i] >= minCount) : [];
-        contours.set(key, loops.map(smoothOutlineLoop));
-      }
-      return contours.get(key);
-    },
   };
+}
+
+// The edge of the ground a neighbourhood is coloured on, as smoothed loops
+// of [lat, lng], for highlighting it on hover. Cached on the regions object.
+export function areaOutline(regions, slug) {
+  if (!regions.areaOutlines) regions.areaOutlines = new Map();
+  if (!regions.areaOutlines.has(slug)) {
+    const { nx, ny, bounds, winner, slugs } = regions;
+    const k = slugs.indexOf(slug);
+    const mask = new Uint8Array(nx * ny);
+    for (let p = 0; p < mask.length; p++) if (winner[p] === k) mask[p] = 1;
+    const [[minLat, minLng], [maxLat, maxLng]] = bounds;
+    const dLat = (maxLat - minLat) / ny;
+    const dLng = (maxLng - minLng) / nx;
+    const loops = k < 0 ? [] : latticeOutline(mask, nx, ny)
+      .filter((loop) => loop.length > 4)
+      .map((loop) => smoothOutlineLoop(loop.map(([i, j]) => [maxLat - j * dLat, minLng + i * dLng])));
+    regions.areaOutlines.set(slug, loops);
+  }
+  return regions.areaOutlines.get(slug);
 }
 
 // What the map says about a spot: the neighbourhood it's coloured as (or
