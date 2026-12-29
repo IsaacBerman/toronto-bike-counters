@@ -19,7 +19,8 @@ import {
   ALL_URL_SLUG,
 } from '../../lib/downtown-definer/placeNames';
 import PlacePicker from './PlacePicker';
-import { computeAllPlaces, renderAllPlacesImage, placesForAll, allPlacesAvailable, downtownOutline } from '../../lib/downtown-definer/allPlaces';
+import { placesForAll, allPlacesAvailable, downtownOutline } from '../../lib/downtown-definer/allPlaces';
+import { computeAllPlacesInBackground } from '../../lib/downtown-definer/allPlacesClient';
 
 const TOOL_NAME = 'Define the Neighbourhoods';
 const BASE_PATH = '/downtown-definer';
@@ -677,23 +678,56 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
     return entry;
   }, [phase, place, mine]);
 
-  // The "All neighbourhoods" map, computed only while it's on screen.
-  const allRegions = useMemo(() => {
-    if (phase !== 'all' || !selectedCity) return null;
-    const result = computeAllPlaces(places, selectedCity.bbox);
-    if (!result) return null;
-    const downtown = downtownOutline(places);
-    // Frame the neighbourhoods and the downtown outline together.
-    const frame = downtown
-      ? [
-          Math.min(result.frame[0], downtown.bounds[0]),
-          Math.min(result.frame[1], downtown.bounds[1]),
-          Math.max(result.frame[2], downtown.bounds[2]),
-          Math.max(result.frame[3], downtown.bounds[3]),
-        ]
-      : result.frame;
-    return { ...result, frame, downtown, image: renderAllPlacesImage(result, false) };
-  }, [phase, places, selectedCity]);
+  // The "All neighbourhoods" map, computed only while it's on screen, in a
+  // web worker so the page never blocks on it. The quick image comes with the
+  // areas; the refined one (allRegionsImage) replaces it when ready. Results
+  // are kept per places list and city, so coming back doesn't redo them.
+  const [allRegionsState, setAllRegionsState] = useState(null);
+  const allRegionsCache = useRef(new WeakMap());
+  const allKey = selectedCity?.slug;
+  useEffect(() => {
+    if (phase !== 'all' || !selectedCity) return undefined;
+    const byCity = allRegionsCache.current.get(places) || new Map();
+    allRegionsCache.current.set(places, byCity);
+    const cached = byCity.get(allKey);
+    if (cached?.refined) {
+      setAllRegionsState(cached);
+      return undefined;
+    }
+    setAllRegionsState(cached || null);
+    return computeAllPlacesInBackground(places, selectedCity.bbox, {
+      onResult(result) {
+        if (!result) {
+          const entry = { places, key: allKey, regions: null, refined: true };
+          byCity.set(allKey, entry);
+          setAllRegionsState(entry);
+          return;
+        }
+        const downtown = downtownOutline(places);
+        // Frame the neighbourhoods and the downtown outline together.
+        const frame = downtown
+          ? [
+              Math.min(result.frame[0], downtown.bounds[0]),
+              Math.min(result.frame[1], downtown.bounds[1]),
+              Math.max(result.frame[2], downtown.bounds[2]),
+              Math.max(result.frame[3], downtown.bounds[3]),
+            ]
+          : result.frame;
+        const entry = { places, key: allKey, regions: { ...result, frame, downtown }, image: result.image, refined: false };
+        byCity.set(allKey, entry);
+        setAllRegionsState(entry);
+      },
+      onRefined(image) {
+        const entry = { ...byCity.get(allKey), image, refined: true };
+        byCity.set(allKey, entry);
+        setAllRegionsState(entry);
+      },
+    });
+  }, [phase, places, selectedCity, allKey]);
+  const allCurrent = allRegionsState && allRegionsState.places === places && allRegionsState.key === allKey;
+  const allRegions = allCurrent ? allRegionsState.regions : null;
+  const allRegionsImage = allCurrent ? allRegionsState.image : null;
+  const allRegionsPending = phase === 'all' && !allCurrent;
 
   // The official boundary is fetched (and shown) only after this browser has
   // drawn the place.
@@ -1089,7 +1123,11 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                 </h2>
                 <SisterToolLinks current="downtown" slug={selectedCity.slug} onNewCity={resetToCityPicker} allNeighbourhoods={false} />
               </div>
-              {allRegions ? (
+              {allRegionsPending ? (
+                <div className="h-96 lg:h-[36rem] w-full rounded-sm flex items-center justify-center text-sm" style={{ color: 'var(--ink-3)' }} aria-busy="true">
+                  Drawing the map…
+                </div>
+              ) : allRegions ? (
                 <CityMap
                   slug={selectedCity.slug}
                   mode="regions"
@@ -1097,6 +1135,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                   bbox={selectedCity.bbox}
                   fitBbox={allRegions.frame}
                   regions={allRegions}
+                  regionsImage={allRegionsImage}
                   onRegionClick={(slug) => openPlace(slug, 'flip')}
                   className="h-96 lg:h-[36rem] w-full rounded-sm"
                 />

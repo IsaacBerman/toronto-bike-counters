@@ -6,11 +6,7 @@ import { buildDrawLayer } from './drawLayer';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { addRailLines } from '../../lib/railLines/layer';
 import { DOWNTOWN_SLUG } from '../../lib/downtown-definer/placeNames';
-import { smoothOutlineLoop, renderAllPlacesImage } from '../../lib/downtown-definer/allPlaces';
-
-// Refined "All neighbourhoods" images, kept per regions object so coming
-// back to the map doesn't redo the work.
-const refinedImages = new WeakMap();
+import { smoothOutlineLoop, regionAt } from '../../lib/downtown-definer/allPlaces';
 
 // Dashed outlines on the All neighbourhoods map (Downtown, then umbrella
 // neighbourhoods), each with its name in the same colour. Dark shades that
@@ -23,6 +19,8 @@ const OUTLINE_NEAR_METERS = 1500;
 // "All neighbourhoods": a name shows once its area covers this many square
 // pixels at the current zoom (about 17 × 17), so tiny areas appear as you zoom.
 const MIN_LABEL_PX = 300;
+// A separate loop of an outline gets its name once it is this wide on screen.
+const MIN_LOOP_LABEL_PX = 60;
 const EARTH_CIRCUMFERENCE_M = 40075016.686;
 
 // Sets o.color on each outline so that touching outlines differ: greedy, the
@@ -98,9 +96,14 @@ function fitToFrame(map, frame, attempt = 0) {
   map.fitBounds([[minLat, minLng], [maxLat, maxLng]]);
 }
 
-export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, reference, regions, onRegionClick, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
+export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, areas, activeAreaIndex = 0, onMapClick, onVertexMove, onAreaVertexMove, staticPoints, staticAreas, outline, reference, regions, regionsImage, onRegionClick, grid, cellTooltip, zones, selectedZoneIds, onZoneClick, zoneAt, onZonePaint, zonePaintActive, className }) {
   const mapRef = useRef(null);
   const onRegionClickRef = useRef(onRegionClick);
+  // "All neighbourhoods": the latest image for the areas (the refined one
+  // replaces the quick one) and the overlay showing it.
+  const regionsImageRef = useRef(regionsImage);
+  regionsImageRef.current = regionsImage;
+  const regionsOverlayRef = useRef(null);
   onRegionClickRef.current = onRegionClick;
   const leafletMapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -350,7 +353,8 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
   }, [reference, mapReady]);
 
   // "All neighbourhoods": the coloured areas as one image (a lattice with a
-  // pixel per spot, then redrawn with finer edges; see renderAllPlacesImage), names on top, and a
+  // pixel per spot, swapped for one with finer edges when regionsImage
+  // arrives; see allPlacesPixels), names on top, and a
   // tooltip saying whose area a spot is. Names that would overlap at the
   // current zoom are dropped, biggest areas first, so the map stays legible
   // zoomed out and fills in as you zoom.
@@ -359,20 +363,8 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
     const map = leafletMapRef.current;
     if (!L || !map || mode !== 'regions' || !regions) return undefined;
 
-    const refined = refinedImages.get(regions);
-    const overlay = L.imageOverlay(refined || regions.image, regions.bounds, { opacity: 0.8, interactive: false }).addTo(map);
-    // The quick lattice image shows first; the one with finer edges (slower to
-    // draw) replaces it once the map has painted.
-    let refineTimer = null;
-    const refineFrame = refined
-      ? null
-      : requestAnimationFrame(() => {
-          refineTimer = setTimeout(() => {
-            const image = renderAllPlacesImage(regions);
-            refinedImages.set(regions, image);
-            overlay.setUrl(image);
-          }, 0);
-        });
+    const overlay = L.imageOverlay(regionsImageRef.current || regions.image, regions.bounds, { opacity: 0.8, interactive: false }).addTo(map);
+    regionsOverlayRef.current = overlay;
     // Downtown and any umbrella neighbourhoods (mostly covered by the ones
     // inside them): dashed outlines over the coloured areas.
     const downtown = regions.downtown;
@@ -412,21 +404,36 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       // Above the outline's northern edge, or below its southern edge when
       // another name is in the way.
       const overlaps = (box) => taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+      // Every separate loop gets the name, so a stray piece of an outline
+      // (North Toronto at Yonge and Eglinton) isn't mistaken for the area
+      // inside it. Loops too small to hold a name stay unnamed.
       for (const o of outlines) {
         const w = o.name.length * 6.6 + 10;
-        let south = null;
-        for (const loop of o.loops) for (const ll of loop) if (!south || ll[0] < south[0]) south = ll;
-        const spots = [
-          [o.labelAt, -27, -9, 'dd-region-label-outline'],
-          [south, 9, 27, 'dd-region-label-outline dd-region-label-below'],
-        ];
-        for (const [latlng, top, bottom, cls] of spots) {
-          const pt = map.latLngToContainerPoint(latlng);
-          const box = [pt.x - w / 2, pt.y + top, pt.x + w / 2, pt.y + bottom];
-          if (overlaps(box)) continue;
-          taken.push(box);
-          regionLabel(latlng, o.name, o.slug, cls, o.color);
-          break;
+        for (const loop of o.loops) {
+          let north = null;
+          let south = null;
+          let west = Infinity;
+          let east = -Infinity;
+          for (const ll of loop) {
+            if (!north || ll[0] > north[0]) north = ll;
+            if (!south || ll[0] < south[0]) south = ll;
+            west = Math.min(west, ll[1]);
+            east = Math.max(east, ll[1]);
+          }
+          const span = map.latLngToContainerPoint([north[0], east]).x - map.latLngToContainerPoint([north[0], west]).x;
+          if (o.loops.length > 1 && span < MIN_LOOP_LABEL_PX) continue;
+          const spots = [
+            [north, -27, -9, 'dd-region-label-outline'],
+            [south, 9, 27, 'dd-region-label-outline dd-region-label-below'],
+          ];
+          for (const [latlng, top, bottom, cls] of spots) {
+            const pt = map.latLngToContainerPoint(latlng);
+            const box = [pt.x - w / 2, pt.y + top, pt.x + w / 2, pt.y + bottom];
+            if (overlaps(box)) continue;
+            taken.push(box);
+            regionLabel(latlng, o.name, o.slug, cls, o.color);
+            break;
+          }
         }
       }
       for (const label of regions.labels) {
@@ -445,7 +452,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
     map.on('zoomend', placeLabels);
 
     function showAt(e) {
-      const hit = regions.at(e.latlng.lat, e.latlng.lng);
+      const hit = regionAt(regions, e.latlng.lat, e.latlng.lng);
       const within = [...(hit?.within || [])];
       if (downtown?.inside(e.latlng.lat, e.latlng.lng)) within.push('Downtown');
       if (!hit?.name && !within.length) {
@@ -474,13 +481,16 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       map.off('click', showAt);
       map.off('mouseout', hide);
       hide();
-      if (refineFrame) cancelAnimationFrame(refineFrame);
-      clearTimeout(refineTimer);
+      regionsOverlayRef.current = null;
       overlay.remove();
       outlineLayer.remove();
       labelLayer.remove();
     };
   }, [mode, regions, mapReady]);
+
+  useEffect(() => {
+    if (regionsImage) regionsOverlayRef.current?.setUrl(regionsImage);
+  }, [regionsImage]);
 
   // Coarse zone layer: the handful of big squares people pick from ("which part
   // of town do you live in?") and select in the results. Drawn as real polygons

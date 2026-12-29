@@ -420,11 +420,15 @@ export function computeAllPlaces(places, cityBbox) {
     names: grids.map((g) => g.place.name),
     slugs: grids.map((g) => g.place.slug),
     labels,
-    outlines: outlines.map((o) => ({ name: o.name, slug: o.slug, loops: o.loops, labelAt: o.labelAt })),
+    outlines: outlines.map((o) => ({ name: o.name, slug: o.slug, loops: o.loops, labelAt: o.labelAt, inside: o.inside })),
     claimed: size.filter(Boolean).length,
+    // Neighbourhood k's share (%) at a point, read smoothly.
+    shareAt(k, lng, lat) {
+      return (smoothCountAt(grids[k], lng, lat) / grids[k].place.count) * 100;
+    },
     // The same contest as pass 2 at any point, on smoothly read counts, for
     // drawing the edges of the areas finer than the lattice (see
-    // renderAllPlacesImage). Only the neighbourhoods in `candidates` (indexes;
+    // allPlacesPixels). Only the neighbourhoods in `candidates` (indexes;
     // the renderer passes the ones that win the lattice spots around the
     // point) take part, which keeps it fast. Returns [index, share %] or null.
     winnerAt(lng, lat, candidates) {
@@ -442,10 +446,10 @@ export function computeAllPlaces(places, cityBbox) {
         if (s > 0.5) {
           if (best < 0 || area[k] < area[best]) {
             best = k;
-            bestPct = Math.round(s * 100);
+            bestPct = s * 100;
           }
         } else if (s >= FALLBACK_SHARE && c >= FALLBACK_MIN_DRAWINGS) {
-          const sp = Math.round(s * 100);
+          const sp = s * 100;
           if (weak < 0 || sp > weakPct || (sp === weakPct && area[k] < area[weak])) {
             weak = k;
             weakPct = sp;
@@ -466,21 +470,32 @@ export function computeAllPlaces(places, cityBbox) {
       return null;
     },
     frame: [minLng, minLat, maxLng, maxLat],
-    // What the map says about a spot: the neighbourhood it's coloured as (or
-    // null), and the umbrella neighbourhoods it's inside.
-    at(lat, lng) {
-      const i = Math.floor((lng - minLng) / dLng);
-      const j = Math.floor((maxLat - lat) / dLat);
-      if (i < 0 || i >= nx || j < 0 || j >= ny) return null;
-      const p = j * nx + i;
-      const within = outlines.filter((o) => o.inside[p]).map((o) => o.name);
-      const k = winner[p];
-      if (k < 0 && !within.length) return null;
-      return k < 0
-        ? { name: null, within }
-        : { name: grids[k].place.name, slug: grids[k].place.slug, pct: share[p], within };
-    },
   };
+}
+
+// The result without its methods (winnerAt, shareAt), which can't be sent
+// from a worker and are only needed to draw the image.
+export function allPlacesData(result) {
+  const plain = { ...result };
+  delete plain.winnerAt;
+  delete plain.shareAt;
+  return plain;
+}
+
+// What the map says about a spot: the neighbourhood it's coloured as (or
+// null), and the umbrella neighbourhoods it's inside. A plain function of the
+// result's data (not a method), so it works on a result sent from a worker.
+export function regionAt(regions, lat, lng) {
+  const { nx, ny, bounds, winner, share, names, slugs, outlines } = regions;
+  const [[minLat, minLng], [maxLat, maxLng]] = bounds;
+  const i = Math.floor(((lng - minLng) / (maxLng - minLng)) * nx);
+  const j = Math.floor(((maxLat - lat) / (maxLat - minLat)) * ny);
+  if (i < 0 || i >= nx || j < 0 || j >= ny) return null;
+  const p = j * nx + i;
+  const within = outlines.filter((o) => o.inside[p]).map((o) => o.name);
+  const k = winner[p];
+  if (k < 0 && !within.length) return null;
+  return k < 0 ? { name: null, within } : { name: names[k], slug: slugs[k], pct: share[p], within };
 }
 
 // The outline of the cells set in `mask` (nx by ny), as closed loops of
@@ -522,49 +537,46 @@ function latticeOutline(mask, nx, ny) {
   return loops;
 }
 
-// The coloured areas as an image the size of the lattice, for an image overlay.
-// Each spot is as solid as its share: a third of the drawings (the lowest
-// that shows, FALLBACK_SHARE) is faint, every drawing is full strength, so a
-// neighbourhood's agreed core reads darker than its contested edges. The fade
-// accelerates as agreement drops (an ease-out curve): 100% to 80% barely
-// changes, 80% to 60% fades more, and below that it falls away quickly.
-// The colour itself shifts too, on the same curve: a light tint of the area's
-// colour (mixed SHADE_LIGHT with white) where few agree, the colour itself at
-// SHADE_MID, and a deeper shade (mixed SHADE_DARK with black) where all agree.
-const SHARE_ALPHA_MIN = 0.3;
-const SHADE_LIGHT = 0.5;
-const SHADE_MID = 0.6;
-const SHADE_DARK = 0.12;
-// The image is drawn REFINE times finer than the lattice. Spots whose
-// neighbours all have the same colour copy the lattice; the rest, along the
-// edges of the areas, are worked out again at each fine pixel with
-// result.winnerAt, so an edge drawn as a straight line stays straight instead
-// of a blurry staircase of lattice cells. That takes a few hundred
-// milliseconds on a phone, so the map first shows the plain lattice image
-// (refine = false) and swaps in the refined one once it's on screen.
+// The coloured areas as an image, for an image overlay. Each spot is as
+// solid as its share: a third of the drawings (the lowest that shows,
+// FALLBACK_SHARE) is faint, every drawing is full strength, evenly in
+// between, so a neighbourhood's agreed core reads darker than its contested
+// edges the way its heatmap does. The colour shifts too: a light tint of the
+// area's colour (mixed SHADE_LIGHT with white) where few agree, the colour
+// itself at SHADE_MID of the way up, and a deeper shade (mixed SHADE_DARK
+// with black) where all agree.
+const SHARE_ALPHA_MIN = 0.25;
+const SHADE_LIGHT = 0.65;
+const SHADE_MID = 0.5;
+const SHADE_DARK = 0.25;
+// The image is drawn REFINE times finer than the lattice, every pixel shaded
+// by its neighbourhood's share read smoothly between hex centers
+// (result.shareAt), so the shading is a gradient rather than lattice blocks.
+// Spots whose neighbours all have the same colour keep the lattice's
+// neighbourhood; along the edges of the areas each fine pixel's neighbourhood
+// is worked out again (result.winnerAt), so an edge drawn as a straight line
+// stays straight. That takes a moment on a phone, so the map first shows the
+// plain lattice image (refine = false) and swaps in the refined one when it's
+// ready.
 const REFINE = 4;
 function shadeRGBA(rgb, pct, out, o) {
   const t = Math.max(0, Math.min(1, (pct - 33) / 67));
-  const eased = 1 - (1 - t) * (1 - t);
-  const light = eased < SHADE_MID ? SHADE_LIGHT * (1 - eased / SHADE_MID) : 0;
-  const dark = eased > SHADE_MID ? (SHADE_DARK * (eased - SHADE_MID)) / (1 - SHADE_MID) : 0;
+  const light = t < SHADE_MID ? SHADE_LIGHT * (1 - t / SHADE_MID) : 0;
+  const dark = t > SHADE_MID ? (SHADE_DARK * (t - SHADE_MID)) / (1 - SHADE_MID) : 0;
   for (let c = 0; c < 3; c++) {
     const v = rgb[c];
     out[o + c] = Math.round((v + (255 - v) * light) * (1 - dark));
   }
-  out[o + 3] = Math.round(255 * (SHARE_ALPHA_MIN + (1 - SHARE_ALPHA_MIN) * eased));
+  out[o + 3] = Math.round(255 * (SHARE_ALPHA_MIN + (1 - SHARE_ALPHA_MIN) * t));
 }
-export function renderAllPlacesImage(result, refine = true) {
-  const { nx, ny, winner, colors, share, bounds, winnerAt } = result;
+// The image's pixels ({ width, height, data: RGBA }), lattice-sized when
+// refine is false. No DOM, so it runs in the worker (allPlaces.worker.js).
+export function allPlacesPixels(result, refine = true) {
+  const { nx, ny, winner, colors, share, bounds, winnerAt, shareAt } = result;
   const F = refine && winnerAt ? REFINE : 1;
   const W = nx * F;
   const H = ny * F;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(W, H);
-  const data = image.data;
+  const data = new Uint8ClampedArray(W * H * 4);
   const rgb = colors.map((hex) =>
     hex ? [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)] : null
   );
@@ -592,12 +604,17 @@ export function renderAllPlacesImage(result, refine = true) {
       }
       if (!edge) {
         if (k < 0 || !rgb[k]) continue;
-        const o0 = ((j * F) * W + i * F) * 4;
-        shadeRGBA(rgb[k], share[p], data, o0);
+        if (F === 1) {
+          shadeRGBA(rgb[k], share[p], data, p * 4);
+          continue;
+        }
         for (let y = 0; y < F; y++) {
+          const fy = j * F + y;
+          const lat = maxLat - (fy + 0.5) * fLat;
           for (let x = 0; x < F; x++) {
-            const o = ((j * F + y) * W + i * F + x) * 4;
-            if (o !== o0) data.set(data.subarray(o0, o0 + 4), o);
+            const fx = i * F + x;
+            const lng = minLng + (fx + 0.5) * fLng;
+            shadeRGBA(rgb[k], shareAt(k, lng, lat), data, (fy * W + fx) * 4);
           }
         }
         continue;
@@ -614,8 +631,7 @@ export function renderAllPlacesImage(result, refine = true) {
       }
     }
   }
-  ctx.putImageData(image, 0, 0);
-  return canvas.toDataURL('image/png');
+  return { width: W, height: H, data };
 }
 
 // Downtown, drawn over the map as an outline rather than coloured in: it
