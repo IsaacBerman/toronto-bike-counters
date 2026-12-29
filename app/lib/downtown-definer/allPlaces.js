@@ -541,20 +541,54 @@ export function makePlaceSampler(places) {
 }
 
 // The edge of the ground a neighbourhood is coloured on, as smoothed loops
-// of [lat, lng], for highlighting it on hover. Cached on the regions object.
+// of [lat, lng], for highlighting it on hover. Traced on the refined image's
+// pixels (regions.fine, set once it's drawn) so it follows the colours
+// exactly, else on the lattice. Only the box around the neighbourhood's
+// lattice spots is scanned. Cached on the regions object (cleared when the
+// refined pixels arrive).
 export function areaOutline(regions, slug) {
   if (!regions.areaOutlines) regions.areaOutlines = new Map();
   if (!regions.areaOutlines.has(slug)) {
-    const { nx, ny, bounds, winner, slugs } = regions;
+    const { nx, ny, bounds, winner, slugs, fine } = regions;
     const k = slugs.indexOf(slug);
-    const mask = new Uint8Array(nx * ny);
-    for (let p = 0; p < mask.length; p++) if (winner[p] === k) mask[p] = 1;
-    const [[minLat, minLng], [maxLat, maxLng]] = bounds;
-    const dLat = (maxLat - minLat) / ny;
-    const dLng = (maxLng - minLng) / nx;
-    const loops = k < 0 ? [] : latticeOutline(mask, nx, ny)
-      .filter((loop) => loop.length > 4)
-      .map((loop) => smoothOutlineLoop(loop.map(([i, j]) => [maxLat - j * dLat, minLng + i * dLng])));
+    let loops = [];
+    if (k >= 0) {
+      let i0 = nx, i1 = -1, j0 = ny, j1 = -1;
+      for (let p = 0; p < winner.length; p++) {
+        if (winner[p] !== k) continue;
+        const i = p % nx;
+        const j = (p - i) / nx;
+        if (i < i0) i0 = i;
+        if (i > i1) i1 = i;
+        if (j < j0) j0 = j;
+        if (j > j1) j1 = j;
+      }
+      if (i1 >= 0) {
+        const F = fine ? fine.width / nx : 1;
+        const W = nx * F;
+        const H = ny * F;
+        const grid = fine ? fine.winner : winner;
+        // The box, a lattice spot wider each side (refined edges can reach
+        // past the lattice's).
+        const x0 = Math.max(0, (i0 - 1) * F);
+        const y0 = Math.max(0, (j0 - 1) * F);
+        const x1 = Math.min(W, (i1 + 2) * F);
+        const y1 = Math.min(H, (j1 + 2) * F);
+        const bw = x1 - x0;
+        const bh = y1 - y0;
+        const mask = new Uint8Array(bw * bh);
+        for (let y = 0; y < bh; y++) {
+          for (let x = 0; x < bw; x++) if (grid[(y0 + y) * W + x0 + x] === k) mask[y * bw + x] = 1;
+        }
+        const [[minLat, minLng], [maxLat, maxLng]] = bounds;
+        const dLat = (maxLat - minLat) / H;
+        const dLng = (maxLng - minLng) / W;
+        // Drop specks under a lattice spot's worth of pixels around.
+        loops = latticeOutline(mask, bw, bh)
+          .filter((loop) => loop.length > 4 * F)
+          .map((loop) => smoothOutlineLoop(loop.map(([i, j]) => [maxLat - (y0 + j) * dLat, minLng + (x0 + i) * dLng])));
+      }
+    }
     regions.areaOutlines.set(slug, loops);
   }
   return regions.areaOutlines.get(slug);
@@ -671,6 +705,9 @@ export function allPlacesPixels(result, refine = true) {
   const W = nx * F;
   const H = ny * F;
   const data = new Uint8ClampedArray(W * H * 4);
+  // Which neighbourhood each refined pixel shows, for tracing hover outlines
+  // that match the image (areaOutline).
+  const fineWinner = F > 1 ? new Int16Array(W * H).fill(-1) : null;
   const rgb = colors.map((hex) =>
     hex ? [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)] : null
   );
@@ -711,6 +748,7 @@ export function allPlacesPixels(result, refine = true) {
             const fx = i * F + x;
             const lng = minLng + (fx + 0.5) * fLng;
             const o = (fy * W + fx) * 4;
+            fineWinner[fy * W + fx] = k;
             shadeRGBA(rgb[k], shareAt(k, lng, lat), data, o);
             if (otherOf[p] >= 0 && rgb[otherOf[p]] && onStripe(fx, fy)) stripeRGBA(rgb[otherOf[p]], otherShare[p], data, o);
           }
@@ -724,6 +762,7 @@ export function allPlacesPixels(result, refine = true) {
           const fx = i * F + x;
           const hit = winnerAt(minLng + (fx + 0.5) * fLng, lat, candidates);
           if (!hit || !rgb[hit[0]]) continue;
+          fineWinner[fy * W + fx] = hit[0];
           const o = (fy * W + fx) * 4;
           shadeRGBA(rgb[hit[0]], hit[1], data, o);
           if (hit[2] >= 0 && rgb[hit[2]] && onStripe(fx, fy)) stripeRGBA(rgb[hit[2]], hit[3], data, o);
@@ -731,7 +770,7 @@ export function allPlacesPixels(result, refine = true) {
       }
     }
   }
-  return { width: W, height: H, data };
+  return { width: W, height: H, data, winner: fineWinner };
 }
 
 // The outline of the hex cells passing test(index), as closed loops of
@@ -873,9 +912,13 @@ export function downtownOutline(places) {
 
 // Outlines traced along the lattice (or hex grid) come out as staircases.
 // For drawing, smooth a closed loop of [lat, lng]: take the midpoint of each
-// edge (turns stairs into diagonals), drop points within about a cell of a
-// straight line (Douglas-Peucker), then round the corners (two Chaikin
-// passes). The traced loop itself stays as is for labels and hit tests.
+// edge (turns stairs into diagonals), drop points within SMOOTH_TOLERANCE
+// cells of a straight line (Douglas-Peucker), then round each corner only
+// slightly, cutting at most SMOOTH_CORNER cells from it, so straight edges
+// stay straight and the shape isn't pulled in. The traced loop itself stays
+// as is for labels and hit tests.
+const SMOOTH_TOLERANCE = 0.75;
+const SMOOTH_CORNER = 0.75;
 export function smoothOutlineLoop(loop) {
   if (!loop || loop.length < 4) return loop;
   const [lat0, lng0] = loop[0];
@@ -899,7 +942,7 @@ export function smoothOutlineLoop(loop) {
 
   // Douglas-Peucker on the closed loop: split it at the point farthest from
   // the first, simplify each half.
-  const tolerance = step * 1.2;
+  const tolerance = step * SMOOTH_TOLERANCE;
   const distToSegment = (p, a, b) => {
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
@@ -944,15 +987,15 @@ export function smoothOutlineLoop(loop) {
   ];
   if (simplified.length >= 4) mids = simplified;
 
-  for (let pass = 0; pass < 2; pass++) {
-    const out = [];
-    for (let i = 0; i < mids.length; i++) {
-      const a = mids[i];
-      const b = mids[(i + 1) % mids.length];
-      out.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]]);
-      out.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
-    }
-    mids = out;
+  const out = [];
+  const maxCut = step * SMOOTH_CORNER;
+  for (let i = 0; i < mids.length; i++) {
+    const a = mids[i];
+    const b = mids[(i + 1) % mids.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const t = len ? Math.min(0.25, maxCut / len) : 0;
+    out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    out.push([b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t]);
   }
-  return mids.map(([x, y]) => [lat0 + y / ky, lng0 + x / kx]);
+  return out.map(([x, y]) => [lat0 + y / ky, lng0 + x / kx]);
 }

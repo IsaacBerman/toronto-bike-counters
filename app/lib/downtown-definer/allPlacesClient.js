@@ -1,7 +1,8 @@
 // Runs the "All neighbourhoods" computation in a web worker so the page never
 // blocks on it. Calls onResult(regions) with the areas and the quick
-// lattice-sized image (regions.image), then onRefined(url) with the image
-// with finer edges and shading. Returns a function that cancels it. Without
+// lattice-sized image (regions.image), then onRefined(url, fine) with the
+// image with finer edges and shading, and fine = { width, winner }: which
+// neighbourhood each of its pixels shows. Returns a function that cancels it. Without
 // worker support it runs on the main thread instead.
 
 import { computeAllPlaces, allPlacesPixels, allPlacesData } from './allPlaces.js';
@@ -33,7 +34,7 @@ export function computeAllPlacesInBackground(places, bbox, { onResult, onRefined
         if (!cancelled) onResult({ ...result, image });
       } else {
         const url = await pixelsToUrl(pixels);
-        if (!cancelled) onRefined(url);
+        if (!cancelled) onRefined(url, { width: pixels.width, winner: pixels.winner });
       }
     });
   };
