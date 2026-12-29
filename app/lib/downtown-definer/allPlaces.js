@@ -100,6 +100,50 @@ function countAt(g, lng, lat) {
   return g.counts[best];
 }
 
+// The count at (lng, lat) read smoothly: interpolated linearly between the
+// three hex centers around the point (hex centers form a triangular lattice,
+// and the three nearest are the corners of the triangle containing it). A
+// line drawn straight across the hexes then comes out straight where the
+// share crosses a threshold, instead of following the hex edges. Cells
+// outside the grid or the city count as 0.
+function smoothCountAt(g, lng, lat) {
+  const [x, y] = g.proj.toXY(lng, lat);
+  const { rMinX, rMinY, nx, ny } = g.params;
+  const ixA = Math.floor((x - rMinX) / g.col);
+  // The four centers around the point (two in each neighbouring column);
+  // keep the nearest three.
+  let ax = 0, ay = 0, ac = 0, ad = Infinity;
+  let bx = 0, by = 0, bc = 0, bd = Infinity;
+  let cx = 0, cy = 0, cc = 0, cd = Infinity;
+  for (let ix = ixA; ix <= ixA + 1; ix++) {
+    const px = rMinX + ix * g.col;
+    const cy0 = rMinY + (ix % 2 ? g.row / 2 : 0);
+    const iyA = Math.floor((y - cy0) / g.row);
+    for (let iy = iyA; iy <= iyA + 1; iy++) {
+      const py = cy0 + iy * g.row;
+      const v = ix >= 0 && ix < nx && iy >= 0 && iy < ny ? g.counts[iy * nx + ix] : 0;
+      const pc = v > 0 ? v : 0;
+      const pd = (px - x) ** 2 + (py - y) ** 2;
+      if (pd < ad) {
+        cx = bx; cy = by; cc = bc; cd = bd;
+        bx = ax; by = ay; bc = ac; bd = ad;
+        ax = px; ay = py; ac = pc; ad = pd;
+      } else if (pd < bd) {
+        cx = bx; cy = by; cc = bc; cd = bd;
+        bx = px; by = py; bc = pc; bd = pd;
+      } else if (pd < cd) {
+        cx = px; cy = py; cc = pc; cd = pd;
+      }
+    }
+  }
+  if (!ac && !bc && !cc) return 0;
+  const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+  if (!det) return ac;
+  const wa = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
+  const wb = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
+  return wa * ac + wb * bc + (1 - wa - wb) * cc;
+}
+
 export function computeAllPlaces(places, cityBbox) {
   const grids = placesForAll(places).map(prepare);
   if (!grids.length) return null;
@@ -211,6 +255,8 @@ export function computeAllPlaces(places, cityBbox) {
       (children[k].length >= UMBRELLA_MIN_CHILDREN ||
         (children[k].length >= 2 && covered[k] / area[k] >= UMBRELLA_COVER))
   );
+
+  const umbrellas = umbrella.flatMap((u, k) => (u ? [k] : []));
 
   // Pass 2: each spot goes to the SMALLEST non-umbrella neighbourhood with a
   // majority there, so a neighbourhood inside another always shows, and the
@@ -376,6 +422,49 @@ export function computeAllPlaces(places, cityBbox) {
     labels,
     outlines: outlines.map((o) => ({ name: o.name, slug: o.slug, loops: o.loops, labelAt: o.labelAt })),
     claimed: size.filter(Boolean).length,
+    // The same contest as pass 2 at any point, on smoothly read counts, for
+    // drawing the edges of the areas finer than the lattice (see
+    // renderAllPlacesImage). Only the neighbourhoods in `candidates` (indexes;
+    // the renderer passes the ones that win the lattice spots around the
+    // point) take part, which keeps it fast. Returns [index, share %] or null.
+    winnerAt(lng, lat, candidates) {
+      let best = -1;
+      let bestPct = 0;
+      let weak = -1;
+      let weakPct = 0;
+      for (const k of candidates) {
+        if (umbrella[k]) continue;
+        const w = grids[k].window;
+        if (lng < w[0] || lng > w[2] || lat < w[1] || lat > w[3]) continue;
+        const c = smoothCountAt(grids[k], lng, lat);
+        if (c <= 0) continue;
+        const s = c / grids[k].place.count;
+        if (s > 0.5) {
+          if (best < 0 || area[k] < area[best]) {
+            best = k;
+            bestPct = Math.round(s * 100);
+          }
+        } else if (s >= FALLBACK_SHARE && c >= FALLBACK_MIN_DRAWINGS) {
+          const sp = Math.round(s * 100);
+          if (weak < 0 || sp > weakPct || (sp === weakPct && area[k] < area[weak])) {
+            weak = k;
+            weakPct = sp;
+          }
+        }
+      }
+      if (best >= 0) return [best, bestPct];
+      // Like pass 2, the fallback only applies where no neighbourhood, an
+      // umbrella included, has a majority.
+      if (weak >= 0) {
+        for (const k of umbrellas) {
+          const w = grids[k].window;
+          if (lng < w[0] || lng > w[2] || lat < w[1] || lat > w[3]) continue;
+          if (smoothCountAt(grids[k], lng, lat) / grids[k].place.count > 0.5) return null;
+        }
+        return [weak, weakPct];
+      }
+      return null;
+    },
     frame: [minLng, minLat, maxLng, maxLat],
     // What the map says about a spot: the neighbourhood it's coloured as (or
     // null), and the umbrella neighbourhoods it's inside.
@@ -446,29 +535,84 @@ const SHARE_ALPHA_MIN = 0.3;
 const SHADE_LIGHT = 0.5;
 const SHADE_MID = 0.6;
 const SHADE_DARK = 0.12;
-export function renderAllPlacesImage(result) {
-  const { nx, ny, winner, colors, share } = result;
+// The image is drawn REFINE times finer than the lattice. Spots whose
+// neighbours all have the same colour copy the lattice; the rest, along the
+// edges of the areas, are worked out again at each fine pixel with
+// result.winnerAt, so an edge drawn as a straight line stays straight instead
+// of a blurry staircase of lattice cells. That takes a few hundred
+// milliseconds on a phone, so the map first shows the plain lattice image
+// (refine = false) and swaps in the refined one once it's on screen.
+const REFINE = 4;
+function shadeRGBA(rgb, pct, out, o) {
+  const t = Math.max(0, Math.min(1, (pct - 33) / 67));
+  const eased = 1 - (1 - t) * (1 - t);
+  const light = eased < SHADE_MID ? SHADE_LIGHT * (1 - eased / SHADE_MID) : 0;
+  const dark = eased > SHADE_MID ? (SHADE_DARK * (eased - SHADE_MID)) / (1 - SHADE_MID) : 0;
+  for (let c = 0; c < 3; c++) {
+    const v = rgb[c];
+    out[o + c] = Math.round((v + (255 - v) * light) * (1 - dark));
+  }
+  out[o + 3] = Math.round(255 * (SHARE_ALPHA_MIN + (1 - SHARE_ALPHA_MIN) * eased));
+}
+export function renderAllPlacesImage(result, refine = true) {
+  const { nx, ny, winner, colors, share, bounds, winnerAt } = result;
+  const F = refine && winnerAt ? REFINE : 1;
+  const W = nx * F;
+  const H = ny * F;
   const canvas = document.createElement('canvas');
-  canvas.width = nx;
-  canvas.height = ny;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(nx, ny);
+  const image = ctx.createImageData(W, H);
+  const data = image.data;
   const rgb = colors.map((hex) =>
     hex ? [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)] : null
   );
-  for (let p = 0; p < winner.length; p++) {
-    const k = winner[p];
-    if (k < 0 || !rgb[k]) continue;
-    const o = p * 4;
-    const t = Math.max(0, Math.min(1, (share[p] - 33) / 67));
-    const eased = 1 - (1 - t) * (1 - t);
-    const light = eased < SHADE_MID ? SHADE_LIGHT * (1 - eased / SHADE_MID) : 0;
-    const dark = eased > SHADE_MID ? (SHADE_DARK * (eased - SHADE_MID)) / (1 - SHADE_MID) : 0;
-    for (let c = 0; c < 3; c++) {
-      const v = rgb[k][c];
-      image.data[o + c] = Math.round((v + (255 - v) * light) * (1 - dark));
+  const [[minLat, minLng], [maxLat, maxLng]] = bounds;
+  const fLng = (maxLng - minLng) / W;
+  const fLat = (maxLat - minLat) / H;
+  const candidates = [];
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const p = j * nx + i;
+      const k = winner[p];
+      let edge = false;
+      candidates.length = 0;
+      if (F > 1) {
+        for (let dj = -1; dj <= 1; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            const ii = i + di;
+            const jj = j + dj;
+            if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+            const n = winner[jj * nx + ii];
+            if (n !== k) edge = true;
+            if (n >= 0 && !candidates.includes(n)) candidates.push(n);
+          }
+        }
+      }
+      if (!edge) {
+        if (k < 0 || !rgb[k]) continue;
+        const o0 = ((j * F) * W + i * F) * 4;
+        shadeRGBA(rgb[k], share[p], data, o0);
+        for (let y = 0; y < F; y++) {
+          for (let x = 0; x < F; x++) {
+            const o = ((j * F + y) * W + i * F + x) * 4;
+            if (o !== o0) data.set(data.subarray(o0, o0 + 4), o);
+          }
+        }
+        continue;
+      }
+      for (let y = 0; y < F; y++) {
+        const fy = j * F + y;
+        const lat = maxLat - (fy + 0.5) * fLat;
+        for (let x = 0; x < F; x++) {
+          const fx = i * F + x;
+          const hit = winnerAt(minLng + (fx + 0.5) * fLng, lat, candidates);
+          if (!hit || !rgb[hit[0]]) continue;
+          shadeRGBA(rgb[hit[0]], hit[1], data, (fy * W + fx) * 4);
+        }
+      }
     }
-    image.data[o + 3] = Math.round(255 * (SHARE_ALPHA_MIN + (1 - SHARE_ALPHA_MIN) * eased));
   }
   ctx.putImageData(image, 0, 0);
   return canvas.toDataURL('image/png');

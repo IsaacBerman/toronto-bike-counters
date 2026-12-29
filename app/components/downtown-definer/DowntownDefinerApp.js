@@ -692,7 +692,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
           Math.max(result.frame[3], downtown.bounds[3]),
         ]
       : result.frame;
-    return { ...result, frame, downtown, image: renderAllPlacesImage(result) };
+    return { ...result, frame, downtown, image: renderAllPlacesImage(result, false) };
   }, [phase, places, selectedCity]);
 
   // The official boundary is fetched (and shown) only after this browser has

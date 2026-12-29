@@ -6,7 +6,11 @@ import { buildDrawLayer } from './drawLayer';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { addRailLines } from '../../lib/railLines/layer';
 import { DOWNTOWN_SLUG } from '../../lib/downtown-definer/placeNames';
-import { smoothOutlineLoop } from '../../lib/downtown-definer/allPlaces';
+import { smoothOutlineLoop, renderAllPlacesImage } from '../../lib/downtown-definer/allPlaces';
+
+// Refined "All neighbourhoods" images, kept per regions object so coming
+// back to the map doesn't redo the work.
+const refinedImages = new WeakMap();
 
 // Dashed outlines on the All neighbourhoods map (Downtown, then umbrella
 // neighbourhoods), each with its name in the same colour. Dark shades that
@@ -346,7 +350,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
   }, [reference, mapReady]);
 
   // "All neighbourhoods": the coloured areas as one image (a lattice with a
-  // pixel per spot, smoothed by the browser when scaled), names on top, and a
+  // pixel per spot, then redrawn with finer edges; see renderAllPlacesImage), names on top, and a
   // tooltip saying whose area a spot is. Names that would overlap at the
   // current zoom are dropped, biggest areas first, so the map stays legible
   // zoomed out and fills in as you zoom.
@@ -355,7 +359,20 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
     const map = leafletMapRef.current;
     if (!L || !map || mode !== 'regions' || !regions) return undefined;
 
-    const overlay = L.imageOverlay(regions.image, regions.bounds, { opacity: 0.8, interactive: false }).addTo(map);
+    const refined = refinedImages.get(regions);
+    const overlay = L.imageOverlay(refined || regions.image, regions.bounds, { opacity: 0.8, interactive: false }).addTo(map);
+    // The quick lattice image shows first; the one with finer edges (slower to
+    // draw) replaces it once the map has painted.
+    let refineTimer = null;
+    const refineFrame = refined
+      ? null
+      : requestAnimationFrame(() => {
+          refineTimer = setTimeout(() => {
+            const image = renderAllPlacesImage(regions);
+            refinedImages.set(regions, image);
+            overlay.setUrl(image);
+          }, 0);
+        });
     // Downtown and any umbrella neighbourhoods (mostly covered by the ones
     // inside them): dashed outlines over the coloured areas.
     const downtown = regions.downtown;
@@ -457,6 +474,8 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       map.off('click', showAt);
       map.off('mouseout', hide);
       hide();
+      if (refineFrame) cancelAnimationFrame(refineFrame);
+      clearTimeout(refineTimer);
       overlay.remove();
       outlineLayer.remove();
       labelLayer.remove();
