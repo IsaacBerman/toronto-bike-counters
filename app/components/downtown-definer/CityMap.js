@@ -467,7 +467,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
 
     // Hover (or tap) a spot: a tooltip with the neighbourhood it's coloured
     // as, the next highest shares there, and the dashed outlines it's in, and
-    // an outline round all the ground in at least OUTLINE_SHARE of that
+    // an outline round all the ground in more than OUTLINE_SHARE of that
     // neighbourhood's drawings, even where another one wins it. A
     // click pins them until the next click.
     const umbrellaSlugs = new Set(regions.umbrellaSlugs || []);

@@ -45,7 +45,8 @@ const FALLBACK_SHARE = 0.33;
 // must come from at least this many drawings.
 const CONTESTED_MIN_DRAWINGS = 3;
 const FALLBACK_MIN_DRAWINGS = 2;
-// Share of a neighbourhood's drawings its hover outline goes round.
+// Share of a neighbourhood's drawings its hover outline goes round: more
+// than this, as for colouring (so 1 of 2 drawings is out).
 export const OUTLINE_SHARE = 0.5;
 // Most cells a hover outline (shareOutline) is traced on.
 const OUTLINE_MAX_CELLS = 60000;
@@ -583,7 +584,7 @@ export function makePlaceSampler(places) {
       }
       return out.sort((a, b) => b.pct - a.pct);
     },
-    // The edge of the ground at least OUTLINE_SHARE of a neighbourhood's
+    // The edge of the ground more than OUTLINE_SHARE of a neighbourhood's
     // drawings cover, as smoothed loops of [lat, lng], for highlighting it on
     // hover. Read smoothly (as the image's edges are) on a fine grid over the
     // neighbourhood's own window, so it goes round ground another
@@ -608,7 +609,7 @@ export function makePlaceSampler(places) {
         for (let j = 0; j < h; j++) {
           const lat = maxLat - (j + 0.5) * dLat;
           for (let i = 0; i < w; i++) {
-            if (smoothCountAt(g, minLng + (i + 0.5) * dLng, lat) >= min) mask[j * w + i] = 1;
+            if (smoothCountAt(g, minLng + (i + 0.5) * dLng, lat) > min) mask[j * w + i] = 1;
           }
         }
         // Drop specks of a few cells.

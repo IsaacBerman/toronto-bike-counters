@@ -1149,7 +1149,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
               {allRegions && (
                 <p className="text-sm" style={{ color: 'var(--ink-3)' }}>
                   <span className="dd-hint-hover">Hover over</span>
-                  <span className="dd-hint-tap">Tap</span> an area to outline where at least half of respondents defined that neighbourhood. <span className="dd-hint-hover">Click</span>
+                  <span className="dd-hint-tap">Tap</span> an area to outline where more than half of respondents defined that neighbourhood. <span className="dd-hint-hover">Click</span>
                   <span className="dd-hint-tap">Tap</span> a name to see that neighbourhood&apos;s heatmap.
                 </p>
               )}
