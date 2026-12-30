@@ -13,6 +13,11 @@ import { decodeRLE, makeLocalProjector, hexColSpacing, hexRowSpacing, hexCenterX
 // tell neighbouring areas apart (each area is labelled with its name), so
 // they're assigned by adjacency, not one per neighbourhood.
 export const REGION_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
+// Pairs of REGION_COLORS (by index) whose hues are close enough to blur
+// together once tinted toward white: blue/purple, orange/red, the two greens,
+// orange/yellow, pink/red. Touching areas avoid these when another colour is free.
+const SIMILAR_COLORS = [[0, 6], [1, 7], [2, 5], [1, 3], [4, 7]];
+const similarTo = REGION_COLORS.map((_, c) => new Set(SIMILAR_COLORS.flatMap(([a, b]) => (a === c ? [b] : b === c ? [a] : []))));
 
 const MAX_LATTICE_POINTS = 250000;
 const MIN_STEP_METERS = 30;
@@ -318,10 +323,22 @@ export function computeAllPlaces(places, cityBbox) {
   const order = grids.map((_, k) => k).sort((a, b) => size[b] - size[a]);
   for (const k of order) {
     if (!size[k]) continue;
-    const used = new Set([...touches[k]].map((n) => colorOf[n]));
-    let c = 0;
-    while (used.has(c) && c < REGION_COLORS.length - 1) c++;
-    colorOf[k] = c;
+    const used = [...touches[k]].map((n) => colorOf[n]).filter((c) => c >= 0);
+    const usedSet = new Set(used);
+    // Among colours no touching area has, take the first with the fewest
+    // touching areas in a similar colour; if all are taken, the last colour.
+    let best = REGION_COLORS.length - 1;
+    let bestClash = Infinity;
+    for (let c = 0; c < REGION_COLORS.length; c++) {
+      if (usedSet.has(c)) continue;
+      const clash = used.filter((u) => similarTo[c].has(u)).length;
+      if (clash < bestClash) {
+        best = c;
+        bestClash = clash;
+        if (!clash) break;
+      }
+    }
+    colorOf[k] = best;
   }
 
   // Each name goes on the spot deepest inside the area it's shown with (the
