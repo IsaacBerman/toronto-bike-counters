@@ -196,36 +196,59 @@ export function computeAllPlaces(places, cityBbox) {
   const area = new Array(grids.length).fill(0);
   const overlap = new Map(); // a * G + b (a < b) -> spots
   const G = grids.length;
+  // Each row only reads the neighbourhoods whose window crosses it, and each
+  // of those only across its window's columns, gathered per spot in k order.
+  const rowWho = Array.from({ length: nx }, () => []);
+  const rowPct = Array.from({ length: nx }, () => []);
+  const rowWeakWho = Array.from({ length: nx }, () => []);
+  const rowWeakPct = Array.from({ length: nx }, () => []);
   for (let j = 0; j < ny; j++) {
     const lat = maxLat - (j + 0.5) * dLat;
     for (let i = 0; i < nx; i++) {
-      const lng = minLng + (i + 0.5) * dLng;
-      const p = j * nx + i;
-      start[p] = who.length;
-      weakStart[p] = weakWho.length;
-      for (let k = 0; k < G; k++) {
-        const w = grids[k].window;
-        if (lng < w[0] || lng > w[2] || lat < w[1] || lat > w[3]) continue;
+      rowWho[i].length = 0;
+      rowPct[i].length = 0;
+      rowWeakWho[i].length = 0;
+      rowWeakPct[i].length = 0;
+    }
+    for (let k = 0; k < G; k++) {
+      const w = grids[k].window;
+      if (lat < w[1] || lat > w[3]) continue;
+      const i0 = Math.max(0, Math.floor((w[0] - minLng) / dLng - 0.5));
+      const i1 = Math.min(nx - 1, Math.ceil((w[2] - minLng) / dLng - 0.5));
+      for (let i = i0; i <= i1; i++) {
+        const lng = minLng + (i + 0.5) * dLng;
+        if (lng < w[0] || lng > w[2]) continue;
         const c = countAt(grids[k], lng, lat);
         if (c <= 0) continue;
         const s = c / grids[k].place.count;
         if (s <= 0.5) {
           if (s >= FALLBACK_SHARE && c >= FALLBACK_MIN_DRAWINGS) {
-            weakWho.push(k);
-            weakPct.push(Math.round(s * 100));
+            rowWeakWho[i].push(k);
+            rowWeakPct[i].push(Math.round(s * 100));
           }
           continue;
         }
-        who.push(k);
-        pct.push(Math.round(s * 100));
+        rowWho[i].push(k);
+        rowPct[i].push(Math.round(s * 100));
         area[k]++;
       }
-      for (let x = start[p]; x < who.length; x++) {
-        for (let y = x + 1; y < who.length; y++) {
-          const a = Math.min(who[x], who[y]);
-          const b = Math.max(who[x], who[y]);
-          overlap.set(a * G + b, (overlap.get(a * G + b) || 0) + 1);
+    }
+    for (let i = 0; i < nx; i++) {
+      const p = j * nx + i;
+      start[p] = who.length;
+      weakStart[p] = weakWho.length;
+      const ks = rowWho[i];
+      for (let x = 0; x < ks.length; x++) {
+        who.push(ks[x]);
+        pct.push(rowPct[i][x]);
+        for (let y = x + 1; y < ks.length; y++) {
+          const key = ks[x] * G + ks[y]; // ks is in k order, so ks[x] < ks[y]
+          overlap.set(key, (overlap.get(key) || 0) + 1);
         }
+      }
+      for (let x = 0; x < rowWeakWho[i].length; x++) {
+        weakWho.push(rowWeakWho[i][x]);
+        weakPct.push(rowWeakPct[i][x]);
       }
     }
   }

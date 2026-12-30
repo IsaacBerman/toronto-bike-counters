@@ -678,15 +678,18 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
     return entry;
   }, [phase, place, mine]);
 
-  // The "All neighbourhoods" map, computed only while it's on screen, in a
+  // The "All neighbourhoods" map, computed while it's on screen or once the
+  // neighbourhood list opens with it offered (a head start on the click), in a
   // web worker so the page never blocks on it. The quick image comes with the
   // areas; the refined one (allRegionsImage) replaces it when ready. Results
   // are kept per places list and city, so coming back doesn't redo them.
   const [allRegionsState, setAllRegionsState] = useState(null);
   const allRegionsCache = useRef(new WeakMap());
   const allKey = selectedCity?.slug;
+  const [allPrefetchKey, setAllPrefetchKey] = useState(null);
+  const wantAll = phase === 'all' || (allPrefetchKey != null && allPrefetchKey === allKey);
   useEffect(() => {
-    if (phase !== 'all' || !selectedCity) return undefined;
+    if (!wantAll || !selectedCity) return undefined;
     const byCity = allRegionsCache.current.get(places) || new Map();
     allRegionsCache.current.set(places, byCity);
     const cached = byCity.get(allKey);
@@ -729,7 +732,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
         setAllRegionsState(entry);
       },
     });
-  }, [phase, places, selectedCity, allKey]);
+  }, [wantAll, places, selectedCity, allKey]);
   const allCurrent = allRegionsState && allRegionsState.places === places && allRegionsState.key === allKey;
   const allRegions = allCurrent ? allRegionsState.regions : null;
   const allRegionsImage = allCurrent ? allRegionsState.image : null;
@@ -774,6 +777,9 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
       allKey={ALL}
       addKey={ADD}
       onSelect={onSelect}
+      onOpen={() => {
+        if (allAvailable) setAllPrefetchKey(allKey);
+      }}
       onAdd={(text) => {
         setAddDraft(text);
         setAddError(null);

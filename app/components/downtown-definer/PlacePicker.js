@@ -10,8 +10,9 @@ import { normalizeText } from '../../lib/cities-client';
 //
 // value: the selected key (a slug, `allKey` or `addKey`); ordered: the
 // { downtown, drawn, empty } lists from orderPlaces; onSelect(key) for a list
-// entry; onAdd(text) to add a neighbourhood, prefilled with what was typed.
-export default function PlacePicker({ label, value, ordered, allAvailable, allKey, addKey, onSelect, onAdd }) {
+// entry; onAdd(text) to add a neighbourhood, prefilled with what was typed;
+// onOpen() when the list opens.
+export default function PlacePicker({ label, value, ordered, allAvailable, allKey, addKey, onSelect, onAdd, onOpen }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -134,7 +135,10 @@ export default function PlacePicker({ label, value, ordered, allAvailable, allKe
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Neighbourhood: ${label}`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
       >
         {label}
       </button>
