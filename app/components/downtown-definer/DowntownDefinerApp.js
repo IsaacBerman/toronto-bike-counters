@@ -21,6 +21,7 @@ import {
 import PlacePicker from './PlacePicker';
 import { placesForAll, allPlacesAvailable, downtownOutline, makePlaceSampler } from '../../lib/downtown-definer/allPlaces';
 import { computeAllPlacesInBackground } from '../../lib/downtown-definer/allPlacesClient';
+import MapDrawingLoader from './MapDrawingLoader';
 
 const TOOL_NAME = 'Define the Neighbourhoods';
 const BASE_PATH = '/downtown-definer';
@@ -1136,9 +1137,7 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                 <SisterToolLinks current="downtown" slug={selectedCity.slug} onNewCity={resetToCityPicker} allNeighbourhoods={false} />
               </div>
               {allRegionsPending ? (
-                <div className="h-96 lg:h-[36rem] w-full rounded-sm flex items-center justify-center text-sm" style={{ color: 'var(--ink-3)' }} aria-busy="true">
-                  Drawing the map…
-                </div>
+                <MapDrawingLoader />
               ) : allRegions ? (
                 <CityMap
                   slug={selectedCity.slug}
