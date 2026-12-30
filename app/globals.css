@@ -933,7 +933,7 @@ input[type='range']:not(.ff-root *):focus-visible {
 }
 .dd-ad-band:has(ins.adsbygoogle[data-ad-status='filled']),
 .dd-ad-band.dd-ad-placeholder {
-  padding-block: 1.5rem;
+  padding-block: 0.5rem;
 }
 .dd-ad:has(ins.adsbygoogle[data-ad-status='unfilled']) {
   display: none;
