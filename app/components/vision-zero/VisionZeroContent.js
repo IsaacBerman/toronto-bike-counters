@@ -7,6 +7,7 @@ import {
 } from 'recharts';
 import { X } from 'lucide-react';
 import { addBasemap } from '../../lib/basemap';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import HatchPattern from '../hatch';
 import AdSlot from '../ad-slot';
 import { BETWEEN_AD_SLOT, FOOTER_AD_SLOT } from '../ad-slots';
@@ -316,6 +317,7 @@ function KsiMap({ people, places }) {
       leafletRef.current = L;
       const map = L.map(mapRef.current, { preferCanvas: true, zoomSnap: 0.5, scrollWheelZoom: false });
       map.fitBounds([[43.58, -79.64], [43.86, -79.12]]);
+      enableSmoothWheelZoom(map);
       addBasemap(L, map);
       layerRef.current = L.layerGroup().addTo(map);
       mapObj.current = map;

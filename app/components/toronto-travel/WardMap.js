@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { addBasemap } from '../../lib/basemap';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 // Choropleth of Toronto's 25 wards. Each ward is filled by `wardStyles[ward]`
 // (a { fillColor, label } computed by the parent from the current mode / year /
@@ -36,6 +37,7 @@ export default function WardMap({
       import('leaflet/dist/leaflet.css');
       if (cancelled || !elRef.current || mapRef.current) return;
       const map = L.map(elRef.current, { zoomSnap: 0.25, scrollWheelZoom: false });
+      enableSmoothWheelZoom(map);
       addBasemap(L, map);
       LRef.current = L;
       mapRef.current = map;

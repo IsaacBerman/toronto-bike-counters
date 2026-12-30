@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addBasemap } from '../../lib/basemap';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { MODES, peakTotals, sum, fmt, fmtDate, isModeOn, describeModes } from './modes';
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -194,6 +195,7 @@ export default function IntersectionMap({
         zoomSnap: 0.25,
         scrollWheelZoom: false,
       });
+      enableSmoothWheelZoom(map);
       addBasemap(L, map);
       LRef.current = L;
       PieRef.current = definePieMarker(L);

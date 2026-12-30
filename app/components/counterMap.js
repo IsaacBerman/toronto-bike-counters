@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadCounterSites } from '../lib/dataUtils';
 import { addBasemap } from '../lib/basemap';
+import { enableSmoothWheelZoom } from '../lib/smoothWheelZoom';
 
 // Sequential blue, light -> dark: one hue, because the circles encode a single
 // magnitude. The light end is the ordinal floor rather than the ramp's palest
@@ -78,6 +79,7 @@ export default function CounterMap({ counters, selected, onSelect, year }) {
       import('leaflet/dist/leaflet.css');
       if (cancelled || !elRef.current || mapRef.current) return;
       const map = L.map(elRef.current, { zoomSnap: 0.25, scrollWheelZoom: false });
+      enableSmoothWheelZoom(map);
       addBasemap(L, map);
       LRef.current = L;
       mapRef.current = map;

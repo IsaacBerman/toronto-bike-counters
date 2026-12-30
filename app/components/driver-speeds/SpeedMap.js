@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { addBasemap } from '../../lib/basemap';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { INK, PAPER, speedColor, kmh } from './speeds';
 
 const TORONTO = [[43.58, -79.64], [43.86, -79.12]];
@@ -45,6 +46,7 @@ export default function SpeedMap({ points, selected, onSelect, focus, fitTo }) {
       LRef.current = L;
       const map = L.map(el.current, { preferCanvas: true, zoomSnap: 0.5, scrollWheelZoom: false });
       map.fitBounds(TORONTO);
+      enableSmoothWheelZoom(map);
       addBasemap(L, map);
       layerRef.current = L.layerGroup().addTo(map);
       // Hover labels: one at a time, none while the map moves, and none left
