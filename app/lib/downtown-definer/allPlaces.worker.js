@@ -13,5 +13,5 @@ self.onmessage = (e) => {
   const coarse = allPlacesPixels(result, false);
   self.postMessage({ type: 'result', result: allPlacesData(result), pixels: coarse }, [coarse.data.buffer]);
   const fine = allPlacesPixels(result, true);
-  self.postMessage({ type: 'refined', pixels: fine }, [fine.data.buffer, fine.winner.buffer]);
+  self.postMessage({ type: 'refined', pixels: fine }, [fine.data.buffer]);
 };

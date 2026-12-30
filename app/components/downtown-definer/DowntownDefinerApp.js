@@ -721,13 +721,8 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
         byCity.set(allKey, entry);
         setAllRegionsState(entry);
       },
-      onRefined(image, fine) {
+      onRefined(image) {
         const prev = byCity.get(allKey);
-        // Hover outlines are traced on the refined pixels from now on.
-        if (prev?.regions) {
-          prev.regions.fine = fine;
-          prev.regions.areaOutlines = null;
-        }
         const entry = { ...prev, image, refined: true };
         byCity.set(allKey, entry);
         setAllRegionsState(entry);
