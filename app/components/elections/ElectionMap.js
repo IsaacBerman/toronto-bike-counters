@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { addBasemap } from '../../lib/basemap';
+import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 
 const BASE_STROKE = { color: '#ffffff', weight: 0.5, opacity: 0.9 };
 const HOVER_STROKE = { color: '#16150f', weight: 1.5, opacity: 1 };
@@ -70,6 +71,7 @@ export default function ElectionMap({
         zoomSnap: 0.25,
         scrollWheelZoom: false,
       });
+      enableSmoothWheelZoom(map);
       // Street and place names go on their own pane above the fills, so
       // they stay readable through a fully shaded poll.
       addBasemap(L, map, { labels: 'above' });
