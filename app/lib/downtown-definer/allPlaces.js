@@ -45,6 +45,8 @@ const FALLBACK_SHARE = 0.33;
 // must come from at least this many drawings.
 const CONTESTED_MIN_DRAWINGS = 3;
 const FALLBACK_MIN_DRAWINGS = 2;
+// Share of a neighbourhood's drawings its hover outline goes round.
+export const OUTLINE_SHARE = 0.5;
 // Most cells a hover outline (shareOutline) is traced on.
 const OUTLINE_MAX_CELLS = 60000;
 
@@ -559,7 +561,7 @@ export function allPlacesData(result) {
 
 // Reads the neighbourhoods' own grids on the main thread, for the map's
 // tooltip and hover outline: every drawn neighbourhood's share at a point,
-// and one neighbourhood's 33% outline. Grids are decoded
+// and one neighbourhood's OUTLINE_SHARE outline. Grids are decoded
 // on first use.
 export function makePlaceSampler(places) {
   let grids = null;
@@ -581,7 +583,7 @@ export function makePlaceSampler(places) {
       }
       return out.sort((a, b) => b.pct - a.pct);
     },
-    // The edge of the ground at least FALLBACK_SHARE of a neighbourhood's
+    // The edge of the ground at least OUTLINE_SHARE of a neighbourhood's
     // drawings cover, as smoothed loops of [lat, lng], for highlighting it on
     // hover. Read smoothly (as the image's edges are) on a fine grid over the
     // neighbourhood's own window, so it goes round ground another
@@ -601,7 +603,7 @@ export function makePlaceSampler(places) {
         const h = Math.max(1, Math.ceil(heightM / step));
         const dLng = (maxLng - minLng) / w;
         const dLat = (maxLat - minLat) / h;
-        const min = FALLBACK_SHARE * g.place.count;
+        const min = OUTLINE_SHARE * g.place.count;
         const mask = new Uint8Array(w * h);
         for (let j = 0; j < h; j++) {
           const lat = maxLat - (j + 0.5) * dLat;

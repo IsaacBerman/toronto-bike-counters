@@ -6,7 +6,7 @@ import { buildDrawLayer } from './drawLayer';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { addRailLines } from '../../lib/railLines/layer';
 import { DOWNTOWN_SLUG } from '../../lib/downtown-definer/placeNames';
-import { smoothOutlineLoop, regionAt } from '../../lib/downtown-definer/allPlaces';
+import { smoothOutlineLoop, regionAt, OUTLINE_SHARE } from '../../lib/downtown-definer/allPlaces';
 
 // Dashed outlines on the All neighbourhoods map (Downtown, then umbrella
 // neighbourhoods), each with its name in the same colour. Dark shades that
@@ -467,7 +467,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
 
     // Hover (or tap) a spot: a tooltip with the neighbourhood it's coloured
     // as, the next highest shares there, and the dashed outlines it's in, and
-    // an outline round all the ground in at least a third of that
+    // an outline round all the ground in at least OUTLINE_SHARE of that
     // neighbourhood's drawings, even where another one wins it. A
     // click pins them until the next click.
     const umbrellaSlugs = new Set(regions.umbrellaSlugs || []);
@@ -500,7 +500,8 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       const inside = within.length ? ` · in ${within.map(escapeHtml).join(', ')}` : '';
       tooltip.setContent(
         hit?.name
-          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${nextText}${inside}`
+          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${nextText}${inside}` +
+            `<br><span style="color:var(--ink-3)">Outline: ${Math.round(OUTLINE_SHARE * 100)}%+ of its drawings</span>`
           : `<strong>${within.map(escapeHtml).join(', ')}</strong>`
       );
       tooltip.setLatLng(latlng);
