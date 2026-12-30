@@ -6,7 +6,7 @@ import { buildDrawLayer } from './drawLayer';
 import { enableSmoothWheelZoom } from '../../lib/smoothWheelZoom';
 import { addRailLines } from '../../lib/railLines/layer';
 import { DOWNTOWN_SLUG } from '../../lib/downtown-definer/placeNames';
-import { smoothOutlineLoop, regionAt, OUTLINE_SHARE } from '../../lib/downtown-definer/allPlaces';
+import { smoothOutlineLoop, regionAt } from '../../lib/downtown-definer/allPlaces';
 
 // Dashed outlines on the All neighbourhoods map (Downtown, then umbrella
 // neighbourhoods), each with its name in the same colour. Dark shades that
@@ -500,8 +500,7 @@ export default function CityMap({ slug, boundary, bbox, fitBbox, mode, points, a
       const inside = within.length ? ` · in ${within.map(escapeHtml).join(', ')}` : '';
       tooltip.setContent(
         hit?.name
-          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${nextText}${inside}` +
-            `<br><span style="color:var(--ink-3)">Outline: ${Math.round(OUTLINE_SHARE * 100)}%+ of its drawings</span>`
+          ? `<strong>${escapeHtml(hit.name)}</strong> · in ${hit.pct}% of its drawings${nextText}${inside}`
           : `<strong>${within.map(escapeHtml).join(', ')}</strong>`
       );
       tooltip.setLatLng(latlng);

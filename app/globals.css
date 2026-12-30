@@ -1037,3 +1037,10 @@ input[type='range']:not(.ff-root *):focus-visible {
   .dd-mapload-area { animation: none; stroke-dashoffset: 0; fill-opacity: 0.45; }
   .dd-mapload-downtown { animation: none; opacity: 1; }
 }
+
+/* "Hover over" with a mouse, "Tap" on touch screens. */
+.dd-hint-tap { display: none; }
+@media (pointer: coarse) {
+  .dd-hint-hover { display: none; }
+  .dd-hint-tap { display: inline; }
+}

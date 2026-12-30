@@ -19,7 +19,7 @@ import {
   ALL_URL_SLUG,
 } from '../../lib/downtown-definer/placeNames';
 import PlacePicker from './PlacePicker';
-import { placesForAll, allPlacesAvailable, downtownOutline, makePlaceSampler } from '../../lib/downtown-definer/allPlaces';
+import { placesForAll, allPlacesAvailable, downtownOutline, makePlaceSampler, OUTLINE_SHARE } from '../../lib/downtown-definer/allPlaces';
 import { computeAllPlacesInBackground } from '../../lib/downtown-definer/allPlacesClient';
 import MapDrawingLoader from './MapDrawingLoader';
 
@@ -1145,7 +1145,16 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                   onRegionClick={(slug) => openPlace(slug, 'flip')}
                   className="h-96 lg:h-[36rem] w-full rounded-sm"
                 />
-              ) : (
+              ) : null}
+              {allRegions && (
+                <p className="text-sm" style={{ color: 'var(--ink-3)' }}>
+                  <span className="dd-hint-hover">Hover over</span>
+                  <span className="dd-hint-tap">Tap</span> an area to outline its neighbourhood: the ground at least{' '}
+                  {Math.round(OUTLINE_SHARE * 100)}% of its drawings cover. <span className="dd-hint-hover">Click</span>
+                  <span className="dd-hint-tap">Tap</span> a name to see that neighbourhood&apos;s heatmap.
+                </p>
+              )}
+              {!allRegionsPending && !allRegions && (
                 <p className="text-sm" style={{ color: 'var(--ink-3)' }}>
                   Not enough drawings yet.
                 </p>
