@@ -977,12 +977,15 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
 
               {!results.yourPoints && (
                 <div className="dd-btn-row flex items-center gap-2 flex-wrap">
+                  {/* Short labels on phones so both buttons fit on one row. */}
                   <button className="dd-btn dd-btn-primary" onClick={() => openPlace(place.slug, 'draw')}>
-                    Draw your definition of {nounFor(place)}
+                    <span className="hidden sm:inline">Draw your definition of {nounFor(place)}</span>
+                    <span className="sm:hidden">Draw yours</span>
                   </button>
                   {allAvailable && (
                     <button className="dd-btn dd-btn-ghost" onClick={() => onSelect(ALL)}>
-                      View All Neighbourhoods
+                      <span className="hidden sm:inline">View All Neighbourhoods</span>
+                      <span className="sm:hidden">All neighbourhoods</span>
                     </button>
                   )}
                 </div>
