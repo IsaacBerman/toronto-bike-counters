@@ -970,8 +970,8 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                   current="downtown"
                   slug={selectedCity.slug}
                   onNewCity={resetToCityPicker}
-                  allNeighbourhoods={allAvailable}
-                  onAllNeighbourhoods={() => onSelect(ALL)}
+                  // The All neighbourhoods map has its own button on this screen.
+                  allNeighbourhoods={false}
                 />
               </div>
 
@@ -1077,11 +1077,13 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                 {showOfficial && officialBoundaries[place.slug] === null && <> The City&apos;s boundary couldn&apos;t be loaded.</>}
               </p>
 
-              {results.yourPoints && nextToDraw && (
+              {results.yourPoints && (nextToDraw || allAvailable) && (
                 <div className="flex items-center gap-3 flex-wrap">
-                  <button className="dd-btn dd-btn-primary" onClick={() => openPlace(nextToDraw.slug, 'draw')}>
-                    Next: draw {nounFor(nextToDraw)} →
-                  </button>
+                  {nextToDraw && (
+                    <button className="dd-btn dd-btn-primary" onClick={() => openPlace(nextToDraw.slug, 'draw')}>
+                      Next: draw {nounFor(nextToDraw)} →
+                    </button>
+                  )}
                   {allAvailable && (
                     <button className="dd-btn dd-btn-ghost" onClick={() => onSelect(ALL)}>
                       View All Neighbourhoods
