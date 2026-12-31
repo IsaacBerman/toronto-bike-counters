@@ -976,13 +976,15 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
               </div>
 
               {!results.yourPoints && (
-                <div className="flex items-center gap-3 flex-wrap">
+                <div className="dd-btn-row flex items-center gap-2 flex-wrap">
                   <button className="dd-btn dd-btn-primary" onClick={() => openPlace(place.slug, 'draw')}>
                     Draw your definition of {nounFor(place)}
                   </button>
-                  <span className="text-sm" style={{ color: 'var(--ink-3)' }}>
-                    See how yours compares.
-                  </span>
+                  {allAvailable && (
+                    <button className="dd-btn dd-btn-ghost" onClick={() => onSelect(ALL)}>
+                      View All Neighbourhoods
+                    </button>
+                  )}
                 </div>
               )}
 
