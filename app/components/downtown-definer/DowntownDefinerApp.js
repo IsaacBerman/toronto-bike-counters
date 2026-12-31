@@ -970,8 +970,8 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                   current="downtown"
                   slug={selectedCity.slug}
                   onNewCity={resetToCityPicker}
-                  // The All neighbourhoods map has its own button on this screen.
-                  allNeighbourhoods={false}
+                  allNeighbourhoods={allAvailable}
+                  onAllNeighbourhoods={() => onSelect(ALL)}
                 />
               </div>
 
@@ -1078,19 +1078,24 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
               </p>
 
               {results.yourPoints && (nextToDraw || allAvailable) && (
-                <div className="flex items-center gap-3 flex-wrap">
+                // Compact like the header row, with short labels on phones.
+                <div className="dd-btn-row flex items-center gap-2 flex-wrap">
                   {nextToDraw && (
                     <button className="dd-btn dd-btn-primary" onClick={() => openPlace(nextToDraw.slug, 'draw')}>
-                      Next: draw {nounFor(nextToDraw)} →
+                      <span className="hidden sm:inline">Next: draw </span>
+                      <span className="sm:hidden">Draw </span>
+                      {nounFor(nextToDraw)} →
                     </button>
                   )}
                   {allAvailable && (
                     <button className="dd-btn dd-btn-ghost" onClick={() => onSelect(ALL)}>
-                      View All Neighbourhoods
+                      <span className="hidden sm:inline">View All Neighbourhoods</span>
+                      <span className="sm:hidden">All neighbourhoods</span>
                     </button>
                   )}
                   <button className="dd-btn dd-btn-ghost" onClick={() => onSelect(ADD)}>
-                    Add a neighbourhood
+                    <span className="hidden sm:inline">Add a neighbourhood</span>
+                    <span className="sm:hidden">Add new</span>
                   </button>
                 </div>
               )}
