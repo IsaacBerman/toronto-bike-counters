@@ -1082,9 +1082,10 @@ export default function DowntownDefinerApp({ initialCitySlug, initialPlaceSlug }
                 <div className="dd-btn-row flex items-center gap-2 flex-wrap">
                   {nextToDraw && (
                     <button className="dd-btn dd-btn-primary" onClick={() => openPlace(nextToDraw.slug, 'draw')}>
-                      <span className="hidden sm:inline">Next: draw </span>
-                      <span className="sm:hidden">Draw </span>
-                      {nounFor(nextToDraw)} →
+                      {/* Whole labels in each span: .dd-btn is a flex box with a
+                          gap, so a split label gets a gap on top of its space. */}
+                      <span className="hidden sm:inline">Next: draw {nounFor(nextToDraw)} →</span>
+                      <span className="sm:hidden">Draw {nounFor(nextToDraw)} →</span>
                     </button>
                   )}
                   {allAvailable && (
