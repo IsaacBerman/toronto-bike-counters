@@ -47,9 +47,10 @@ export default function SiteHeader({ current, width = 'max-w-6xl' }) {
   }, [open]);
 
   return (
-    // Above Leaflet's panes and controls (up to z 1000), so the tools menu
-    // isn't drawn under a map.
-    <header style={{ background: 'var(--panel)', borderBottom: '1px solid var(--line)', position: 'relative', zIndex: 1100 }}>
+    // Above Leaflet's panes and controls (up to z 1000) and the city tools'
+    // "More maps" (1100) and place picker (1200) menus, so the tools menu is
+    // never drawn under them.
+    <header style={{ background: 'var(--panel)', borderBottom: '1px solid var(--line)', position: 'relative', zIndex: 1300 }}>
       <div className={`container mx-auto px-4 ${width} py-2 flex items-center justify-between gap-x-4 gap-y-1 flex-wrap`}>
         <Link href="/" className="flex items-center gap-2">
           <SiteMark width={38} className="dd-mark shrink-0" />
