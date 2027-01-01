@@ -15,7 +15,10 @@
 
 // Zoom levels per pixel of wheel movement. A trackpad pinch arrives as wheel
 // events with ctrlKey set and much smaller deltas, so it gets a higher rate.
+// Safari sends no wheel events for a pinch, only its own gesturestart /
+// gesturechange / gestureend with a scale, so those are handled too.
 const WHEEL_RATE = 1 / 200;
+const TOUCH_EVENTS = ['touchstart', 'touchend', 'touchcancel'];
 const PINCH_RATE = 1 / 60;
 // Share of the remaining distance to the target zoom covered each frame.
 const EASE = 0.25;
@@ -62,31 +65,75 @@ export function enableSmoothWheelZoom(map) {
     frame = requestAnimationFrame(step);
   }
 
-  function onWheel(e) {
-    if (!e.deltaY) return; // sideways scrolling isn't a zoom
-    e.preventDefault(); // also stops a pinch from zooming the whole page
-    if (map._animatingZoom) return; // a +/- button zoom is finishing
+  function begin() {
+    if (active) return;
+    active = true;
+    map._stop();
+    zoom = map.getZoom();
+    goal = zoom;
+    map._moveStart(true, false);
+  }
 
-    if (!active) {
-      active = true;
-      map._stop();
-      zoom = map.getZoom();
-      goal = zoom;
-      map._moveStart(true, false);
-    }
-    const rate = e.ctrlKey ? PINCH_RATE : WHEEL_RATE;
-    goal = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), goal - wheelPixels(e) * rate));
-    // Re-anchor on the current pointer position, so moving the pointer
-    // mid-gesture zooms toward the new spot without a jump.
+  // Moves the target zoom and re-anchors on the current pointer position, so
+  // moving the pointer mid-gesture zooms toward the new spot without a jump.
+  function aim(nextGoal, e) {
+    goal = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), nextGoal));
     anchorPoint = map.mouseEventToContainerPoint(e);
     anchorLatLng = map.containerPointToLatLng(anchorPoint);
     lastInput = performance.now();
     if (!frame) frame = requestAnimationFrame(step);
   }
 
+  function onWheel(e) {
+    if (!e.deltaY) return; // sideways scrolling isn't a zoom
+    e.preventDefault(); // also stops a pinch from zooming the whole page
+    if (map._animatingZoom) return; // a +/- button zoom is finishing
+    begin();
+    aim(goal - wheelPixels(e) * (e.ctrlKey ? PINCH_RATE : WHEEL_RATE), e);
+  }
+
+  // Safari's pinch: scale is relative to the start of the gesture. iPhone and
+  // iPad Safari send the same gesture events for a two-finger touch pinch,
+  // which Leaflet's touch zoom already handles, so those are left alone.
+  let fingers = 0;
+  function onTouch(e) {
+    fingers = e.touches.length;
+  }
+  let gestureStartGoal = null;
+  function onGestureStart(e) {
+    if (fingers) return;
+    e.preventDefault();
+    if (map._animatingZoom) return;
+    begin();
+    gestureStartGoal = goal;
+  }
+  function onGestureChange(e) {
+    if (gestureStartGoal == null) return;
+    e.preventDefault();
+    if (!e.scale) return;
+    aim(gestureStartGoal + Math.log2(e.scale), e);
+  }
+  function onGestureEnd(e) {
+    if (gestureStartGoal == null) return;
+    e.preventDefault();
+    gestureStartGoal = null;
+  }
+
   container.addEventListener('wheel', onWheel, { passive: false });
+  for (const type of TOUCH_EVENTS) {
+    container.addEventListener(type, onTouch, { passive: true, capture: true });
+  }
+  container.addEventListener('gesturestart', onGestureStart, { passive: false });
+  container.addEventListener('gesturechange', onGestureChange, { passive: false });
+  container.addEventListener('gestureend', onGestureEnd, { passive: false });
   map.once('unload', () => {
     container.removeEventListener('wheel', onWheel);
+    container.removeEventListener('gesturestart', onGestureStart);
+    container.removeEventListener('gesturechange', onGestureChange);
+    container.removeEventListener('gestureend', onGestureEnd);
+    for (const type of TOUCH_EVENTS) {
+      container.removeEventListener(type, onTouch, { capture: true });
+    }
     if (frame) cancelAnimationFrame(frame);
   });
 }
