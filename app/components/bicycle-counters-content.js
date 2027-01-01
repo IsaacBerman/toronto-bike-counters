@@ -521,8 +521,16 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                 >
                   City of Toronto ridership data
                 </a>
-                . Later days are bikeraccoon estimates, which undercount by about 2%.
-                Bike model is recorded from January 2024.
+                . Later days are bikeraccoon estimates, inferred from{' '}
+                <a
+                  href="https://gbfs.org/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="dd-link-accent"
+                >
+                  GBFS
+                </a>
+                {' '}data.
                 {/* Only when the chart is filtered by rider type. */}
                 {userType !== 'all' && (
                   <>
@@ -634,7 +642,16 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
               >
                 bikeraccoon api
               </a>
-              , which estimates trips from station counts and undercounts by about 2%.
+              {': '}estimates inferred from{' '}
+              <a
+                href="https://gbfs.org/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="dd-link-accent"
+              >
+                GBFS
+              </a>
+              {' '}data.
             </p>
             <p className="text-xs mt-2" style={{ color: 'var(--ink-3)' }}>
               All times in Eastern Time (EST/EDT).
