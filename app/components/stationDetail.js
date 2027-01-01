@@ -152,7 +152,7 @@ export default function StationDetail({ stationId, stationIds, onBack, hourly = 
                   >
                     City of Toronto ridership data
                   </a>
-                  . Later days are bikeraccoon estimates from dock counts, which also count
+                  . {formatLongDate(nextDateKey(archiveEnd))}–present are bikeraccoon estimates from dock counts, which also count
                   bikes moved by staff.
                 </>
               ) : (
@@ -181,6 +181,13 @@ function toChartData(rows) {
     volume: point.trips,
     timestamp: new Date(point.datetime).getTime()
   })).sort((a, b) => a.timestamp - b.timestamp);
+}
+
+// "2026-09-30" -> "2026-10-01"
+function nextDateKey(dateKey) {
+  const d = new Date(`${dateKey}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
 }
 
 // "2026-09-30" -> "September 30, 2026"
