@@ -521,7 +521,7 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                 >
                   City of Toronto ridership data
                 </a>
-                . October 1–present are{' '}
+                . October 1, 2026–present are{' '}
                 <a
                   href="https://github.com/mjarrett/bikeraccoon"
                   target="_blank"
