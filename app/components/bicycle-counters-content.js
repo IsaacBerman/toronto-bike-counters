@@ -521,7 +521,16 @@ export default function BicycleCountersContent({ archive = null, live = [], coun
                 >
                   City of Toronto ridership data
                 </a>
-                . Later days are bikeraccoon estimates, inferred from{' '}
+                . Later days are{' '}
+                <a
+                  href="https://github.com/mjarrett/bikeraccoon"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="dd-link-accent"
+                >
+                  bikeraccoon
+                </a>
+                {' '}estimates, inferred from{' '}
                 <a
                   href="https://gbfs.org/"
                   target="_blank"
